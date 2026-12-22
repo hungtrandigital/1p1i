@@ -30,16 +30,28 @@ Quy ước: khóa `uuid` v7; giờ `timestamptz`; **S** sửa được, có `ver
 | Bảng | Loại | Cột chính |
 |---|---|---|
 | `org_units` | S | `name`, `kind`, `sees_all` (trung tâm ĐMST là `true`), `active` |
-| `portal_accounts` | S | `email` (duy nhất, chữ thường), `name`, `org`, `password_hash`, `email_verified_at`, `status` |
-| `staff_accounts` | S | `kind` (`officer`, `tech`, `expert`; cố định), `email`, `name`, `org_unit_id` (bắt buộc với cán bộ), `password_hash`, `status` |
+| `portal_accounts` | S | `email` (duy nhất, chữ thường), `name`, `org`, `phone` (không bắt buộc), `password_hash`, `email_verified_at`, `status` |
+| `staff_accounts` | S | `kind` (`officer`, `tech`, `expert`; cố định), `login` (duy nhất: email, số điện thoại hoặc tên ngắn), `email` (chuyên gia có thể trống), `name`, `org_unit_id` (bắt buộc với cán bộ), `password_hash`, `status` |
 | `staff_roles` | S | `account_id`, `role`; chỉ nhận vai trò thuộc `kind` |
 | `staff_totp` | S | khóa đã mã hóa bằng khóa ngoài cơ sở dữ liệu. Mất thiết bị thì quản trị kỹ thuật đặt lại |
 | `portal_sessions`, `staff_sessions` | S | `token_hash`, `expires_at`, `last_seen_at`; bên cán bộ thêm `mfa_at` |
+| `password_issues` | T | mỗi lần đặt mật khẩu bên làm việc: `how` (`issued`, `reissued`, `invite`, `reset`, `self`), `issued_by`, `issued_at` |
+| `staff_login_limits` | S | số lần đăng nhập sai theo tên đăng nhập và theo địa chỉ; chỉ lưu mã băm |
 | `portal_tokens`, `staff_tokens` | S | mã dùng một lần, chỉ lưu băm. Mã được tạo trong việc nền lúc gửi email; hàng đợi chỉ chứa ID |
-| `experts` | S | `name`, `title`, `org`, `field`, `sectors`, `email`, `status`, `paused_by`, `account_id` |
-| `staff_portal_links` | S | tài khoản làm việc (hoặc chuyên gia chưa có tài khoản) và `portal_account_id` của cùng một người, `source` (`email`, `declared`, `staff`) |
+| `experts` | S | `name`, `title`, `org`, `field`, `sectors`, `email`, `phone`, `status`, `paused_by`, `account_id` |
+| `staff_portal_links` | S | tài khoản làm việc (hoặc chuyên gia chưa có tài khoản) và `portal_account_id` của cùng một người, `source` (`email`, `phone`, `declared`, `staff`) |
 
-Một người một tài khoản làm việc, có thể nhiều vai trò. `kind` cố định nên cán bộ, chuyên gia và quản trị kỹ thuật tự loại trừ nhau. Điều phối viên và người có thẩm quyền giao chung một tài khoản được, nhưng một tài khoản không vừa lập biên bản vừa quyết định trên cùng một hồ sơ, tính cả các vòng trước; máy chủ kiểm và trigger kiểm lại. Quản trị kỹ thuật không sửa được tài khoản của chính mình. Loại nào nhận vai trò nào là dữ liệu (`STAFF_KINDS`).
+Một người một tài khoản làm việc, có thể nhiều vai trò. `kind` cố định nên cán bộ, chuyên gia và quản trị kỹ thuật tự loại trừ nhau. Điều phối viên và người có thẩm quyền giao chung một tài khoản được, kể cả trên cùng một hồ sơ; mỗi bước vẫn đòi đúng vai trò của bước đó. Quản trị kỹ thuật không sửa được tài khoản của chính mình. Loại nào nhận vai trò nào là dữ liệu (`STAFF_KINDS`).
+
+**Tài khoản chuyên gia do cán bộ tạo.** Chuyên gia không phải đăng ký, không cần email, không phải làm hai lớp hay đổi mật khẩu lần đầu. Cán bộ trung tâm có `expert.manage` đặt tên đăng nhập; máy chủ sinh mật khẩu và trả đúng một lần.
+
+- Tên đăng nhập là email, số điện thoại hoặc tên ngắn, chuẩn hóa ở `core/identity.ts` trước khi lưu và khi đăng nhập (`+84 912…` và `0912…` là một). Tên ngắn bắt đầu bằng chữ nên không lẫn với số.
+- Mật khẩu là ba nhóm bốn ký tự, không có `0 1 i l o`, cũng không có nguyên âm, `d`, `w`, `z` để bộ gõ Telex, VNI không biến thành chữ có dấu. Khoảng 55 bit. Gõ thiếu dấu gạch, thừa dấu cách hay viết hoa vẫn nhận.
+- Chỉ lưu mã băm scrypt. Mật khẩu không vào log, nhật ký, việc nền hay bản ghi chống gửi lặp; gửi lại cùng `Idempotency-Key` nhận `password: null`.
+- Quên mật khẩu thì cán bộ cấp lại; mật khẩu cũ và mọi phiên hết hiệu lực trong cùng giao dịch. Khóa, mở, tạo, cấp lại đều có nhật ký.
+- Cán bộ từng biết mật khẩu, nên mỗi phiếu nộp qua tài khoản giữ ID phiên, giờ bắt đầu phiên và lần đặt mật khẩu gần nhất do ai làm. Trigger tự ghi, và chỉ nhận phiên của chính người nộp.
+- Sau 10 lần sai cho một tên, hoặc 60 lần từ một địa chỉ, trong 15 phút thì trả `too_many`. Cấp lại mật khẩu thì mở giới hạn của tên đó. Các lần thử gửi cùng lúc có thể vượt mức này vài lần.
+- Lời mời qua email vẫn còn, là cách phụ. Cán bộ và quản trị kỹ thuật bắt buộc có email và hai lớp.
 
 **Bài toán**
 
@@ -72,11 +84,11 @@ Cổng chỉ đọc `published_revision_id`, nên bản đang sửa không lộ 
 
 | Bảng | Loại | Cột chính |
 |---|---|---|
-| `rule_sets` | T | `n`, `criteria` (mã, tên, mô tả, trọng số), `sla`, `min_reviews`, `published_by` |
+| `rule_sets` | T | `n`, `criteria` (mã, tên, mô tả, trọng số), `sla`, `min_reviews`, `separate_minutes_decision` (mặc định tắt), `published_by` |
 | `review_rounds` | S | `case_id`, `n`, `case_version_id`, `rule_set_id`, `state`. Ứng dụng chỉ sửa được `state`, `closed_at`, `version` |
 | `assignments` | S | `round_id`, `expert_id`, `state`, `assigned_by`, `accepted_at`, `ended_by`. Không sửa được vòng và chuyên gia |
 | `review_drafts` | S | `sheet`; xóa khi nộp, rút hoặc thu hồi; không có route nào cho cán bộ đọc |
-| `reviews` | T | `assignment_id` (duy nhất), `channel` (`account`, `paper`), `recommend`, `total`, `paper_file_id`, `submitted_at` |
+| `reviews` | T | `assignment_id` (duy nhất), `channel` (`account`, `paper`), `recommend`, `total`, `paper_file_id`, `submitted_at`, `session_id`, `session_started_at`, `password_issue_id` |
 | `review_scores` | T | `review_id`, `criterion`, `score` 0–5 |
 | `review_exclusions` | T | `review_id` (duy nhất), `excluded_by`: loại phiếu đã nộp khi phát hiện xung đột sau đó. Phiếu giữ nguyên nhưng không tính |
 | `minutes` | T | `round_id`, `seq`, `recommend`, `average` (trống khi chỉ có phiếu giấy), `spread`, `review_count`, `paper_count`, `created_by` |
@@ -109,7 +121,7 @@ Thứ tự khóa luôn là hồ sơ, rồi vòng, rồi phân công. Mọi lện
 
 1. Cổng gọi `request_erasure`: ghi yêu cầu, khóa tài khoản, kết thúc phiên, đặt `erasing` cho hồ sơ mình đứng tên và bài toán mình đề xuất. Từ lúc này lệnh trên các bản ghi đó bị từ chối, và trigger không nhận thêm chữ. Hồ sơ mà người đó chỉ là thành viên không bị khóa. Bên cán bộ không gọi được hàm này.
 2. Việc nền ở tiến trình cán bộ gọi `erase_account(request_id)`. Hàm chỉ nhận yêu cầu có thật và chưa chạy. Như vậy không bên nào tự mình xóa được.
-3. Hàm ghi trước mọi cặp trùng email giữa người này và cán bộ, chuyên gia vào `staff_portal_links`, rồi xóa trong một giao dịch theo bảng dưới, bỏ cờ `erasing` và ghi `erasure_log`. Tệp trong kho được xóa ở việc nền kế tiếp, có thử lại.
+3. Hàm ghi trước mọi cặp trùng email, số điện thoại giữa người này và cán bộ, chuyên gia vào `staff_portal_links`, rồi xóa trong một giao dịch theo bảng dưới, bỏ cờ `erasing` và ghi `erasure_log`. Tệp trong kho được xóa ở việc nền kế tiếp, có thử lại.
 
 | Phần | Xử lý |
 |---|---|
@@ -121,7 +133,7 @@ Thứ tự khóa luôn là hồ sơ, rồi vòng, rồi phân công. Mọi lện
 | Hồ sơ mình chỉ là thành viên | xóa tên, email của mình ở mọi phiên bản; nội dung hồ sơ giữ nguyên |
 | Bài toán đã công bố | giữ bản công khai; xóa đơn vị, liên hệ, các bản sửa khác và mọi chữ trao đổi; sau đó vẫn nhận phản hồi và đóng với lý do như thường |
 | Bài toán chưa công bố | xóa nội dung, thành `closed` |
-| Tài khoản | xóa tên, email, đơn vị, mật khẩu, phiên, mã, thông báo, khóa chống gửi lặp; giữ ID để khóa ngoại và liên kết xung đột còn đúng |
+| Tài khoản | xóa tên, email, số điện thoại, đơn vị, mật khẩu, phiên, mã, thông báo, khóa chống gửi lặp; giữ ID để khóa ngoại và liên kết xung đột còn đúng |
 
 Mọi cột chữ, JSON và nhị phân ở mọi schema, kể cả `pgboss`, phải được xếp vào một loại trong `db/columns.ts`: mã hệ thống, dữ liệu cán bộ, công khai, hoặc xóa kèm tên đường xóa. Test đọc catalog và báo lỗi khi có cột chưa xếp; một test khác tạo tác giả với chuỗi đánh dấu ở mọi ô, xóa, rồi tìm chuỗi đó trong toàn bộ cơ sở dữ liệu.
 
@@ -131,19 +143,19 @@ Bản sao lưu vẫn còn nội dung cho tới khi hết hạn giữ; thời h�
 
 ## 4. Không ai xử lý hồ sơ của mình
 
-Áp dụng cho cả cán bộ và chuyên gia. Hàm `core/own.ts` coi người gọi là người trong hồ sơ nếu khớp với bất kỳ ai **từng** đứng tên hoặc là thành viên, theo một trong hai cách: trùng email (tài khoản làm việc, hồ sơ chuyên gia so với tài khoản cổng và email thành viên), hoặc có dòng trong `staff_portal_links`.
+Áp dụng cho cả cán bộ và chuyên gia. Hàm `core/own.ts` coi người gọi là người trong hồ sơ nếu khớp với bất kỳ ai **từng** đứng tên hoặc là thành viên, theo một trong các cách: trùng email, trùng số điện thoại nếu cả hai bên có (tài khoản làm việc kể cả tên đăng nhập, hồ sơ chuyên gia so với tài khoản cổng và danh sách thành viên), hoặc có dòng trong `staff_portal_links`.
 
 - Mọi lệnh đọc và ghi trên một hồ sơ, vòng, phân công đi qua cùng một hàm mở hồ sơ; hàm này trả `own_case` khi khớp. Bảng quyền đánh dấu ngoại lệ duy nhất: chuyên gia khai xung đột. Danh sách bỏ qua các hồ sơ đó. Bài toán cũng vậy với người đề xuất.
 - Đính kèm phiếu giấy kiểm cả cán bộ đang thao tác lẫn chuyên gia ký phiếu.
 - Phân công, xác nhận và nộp phiếu đều kiểm lại, trong giao dịch đang khóa hồ sơ.
 
-Máy chủ không tự biết hai tài khoản khác email là một người. Vì vậy cán bộ và chuyên gia khai tài khoản cổng của mình (nếu có) khi nhận lời mời; chuyên gia còn cam kết không xung đột ở mỗi phân công. Phát hiện sau khi đã nộp thì điều phối viên loại phiếu đó.
+Máy chủ không tự biết hai tài khoản khác email và số điện thoại là một người. Người nhận lời mời khai tài khoản cổng của mình (nếu có); chuyên gia được cán bộ cấp tài khoản không qua bước đó, nên cam kết không xung đột ở mỗi phân công là bắt buộc với mọi chuyên gia. Phát hiện sau khi đã nộp thì điều phối viên loại phiếu đó.
 
-Dấu cùng một người không mất khi email mất: xóa tài khoản cổng hoặc đổi email bên làm việc đều ghi cặp trùng vào `staff_portal_links` trước. Còn một chỗ hở: chuyên gia được thêm **sau khi** tác giả đã xóa tài khoản thì không còn email để so, chỉ còn lời khai của họ.
+Dấu cùng một người không mất khi email hay số điện thoại mất: xóa tài khoản cổng, hoặc một trong hai bên đổi email, số, tên đăng nhập đều ghi cặp trùng vào `staff_portal_links` trước. Còn một chỗ hở: chuyên gia được thêm **sau khi** tác giả đã xóa tài khoản thì không còn gì để so, chỉ còn lời khai của họ.
 
 Chuyên gia được giao đúng hồ sơ của mình thấy một dòng rút gọn (`own: true`, không mã, không tên), đủ để khai xung đột.
 
-Lập biên bản xong mà không còn ai quyết định được thì hồ sơ kẹt. `minutes.create` hỏi hàm `deciders` trước; danh sách rỗng thì trả `rule_failed` với mã `no_decider_left`, và người khác phải lập biên bản.
+**Lập biên bản và quyết định** là hai bước, hai bản ghi, mỗi bản ghi rõ người làm. Một người làm được cả hai; khi đó dòng nhật ký của quyết định có `same_person`, và cơ sở dữ liệu từ chối quyết định thiếu dấu này. Quy chế đòi hai người thì ban hành bộ quy tắc mới có `separate_minutes_decision`. Mỗi vòng theo bộ quy tắc của chính nó, nên vòng đang chạy không đổi luật giữa chừng.
 
 ## 5. Hợp đồng API
 
@@ -197,7 +209,7 @@ Tác giả thấy: trạng thái, hạn, yêu cầu bổ sung, kết quả, lờ
 | Hồ sơ | `GET, POST /cases`; `GET /cases/counts`, `/cases/{id}`, `/cases/{id}/versions/{n}`; `POST /cases/{id}/versions`, `/start-review`, `/classify`, `/set-handler`, `/extend-due`, `/transfer-unit`, `/request-supplement`, `/mark-eligible`, `/close`, `/reopen` |
 | Quanh hồ sơ | `GET, POST /cases/{id}/notes`, `/records`, `/followups`; `POST /cases/{id}/recognition`, `/start-followup`, `/files`; `GET /cases/{id}/audit` |
 | Thẩm định | `GET /cases/{id}/rounds`; `POST /cases/{id}/assignments`; `POST /assignments/{id}/withdraw`, `/paper-review`; `GET /rounds/{id}/reviews`; `GET, POST /rounds/{id}/minutes`; `POST /rounds/{id}/return-minutes`, `/decision`, `/correct-decision`; `POST /reviews/{id}/exclude` |
-| Chuyên gia, quy tắc | `GET, POST /experts`; `GET, PUT /experts/{id}`; `POST /experts/{id}/pause`, `/resume`, `/invite`, `/revoke-invite`, `/unlink`; `GET /rules`, `/catalog`; `POST /rules` |
+| Chuyên gia, quy tắc | `GET, POST /experts`; `GET, PUT /experts/{id}`; `POST /experts/{id}/pause`, `/resume`, `/account`, `/account/password`, `/account/suspend`, `/account/restore`, `/invite`, `/revoke-invite`, `/unlink`; `GET /rules`, `/catalog`; `POST /rules` |
 | Tệp, thông báo | `GET /files/{id}/content`, `/reviews/{id}/paper`; `GET /notifications`; `POST /notifications/read` |
 | Hệ thống | `GET, POST /staff-accounts`; `POST /staff-accounts/{id}/roles`, `/suspend`, `/restore`, `/reset-mfa`; `GET, POST /org-units`; `PUT /org-units/{id}`; `GET /audit`, `/reports/summary` |
 
@@ -219,7 +231,7 @@ Tác giả thấy: trạng thái, hạn, yêu cầu bổ sung, kết quả, lờ
 ## 7. Đã chốt sau review
 
 1. Phiếu giấy tính vào số phiếu tối thiểu, không vào điểm trung bình; điểm trung bình được phép trống.
-2. Một người một tài khoản làm việc, nhiều vai trò; không vừa lập biên bản vừa quyết định trên một hồ sơ.
+2. Một người một tài khoản làm việc, nhiều vai trò; được vừa lập biên bản vừa quyết định, trừ khi bộ quy tắc bật tách người.
 3. Chuyển người đứng tên khi thành viên đồng ý; không chuyển thì cảnh báo rồi xóa.
 4. Người có thẩm quyền của trung tâm ban hành trọng số và thời hạn, một bước.
 5. Tác giả thấy kết quả ngay khi có quyết định.
