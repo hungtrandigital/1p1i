@@ -23,3 +23,6 @@ test('thông báo: mở từ thư, vào được hồ sơ, đánh dấu đã đ�
 test('dán chữ có tab vào ô một dòng: thành dấu cách, gửi được', async ({page}) => {
   await login(page, 'dieuphoi', '/#experts'); await page.getByRole('button', {name: 'Thêm chuyên gia'}).click(); const name = page.getByRole('dialog').getByLabel('Họ tên, học hàm, học vị'), tag = Date.now(); await name.focus(); await page.evaluate(t => document.execCommand('insertText', false, 'TS.\tNguy\u200bễn Dán ' + t), tag); await expect(name).toHaveValue('TS. Nguy\u200bễn Dán ' + tag); await page.getByRole('dialog').getByRole('checkbox').first().check(); await page.getByRole('dialog').getByRole('button', {name: 'Thêm chuyên gia'}).click(); await expect(page.getByRole('heading', {name: 'TS. Nguyễn Dán ' + tag})).toBeVisible();
 });
+test('địa chỉ trong thư bị lệch: vẫn nhận, mã không nằm lại trên thanh địa chỉ', async ({page}) => {
+  for (const x of ['#invite/' + CODE + '/', '#Invite/' + CODE]) { await page.goto('about:blank'); await page.goto('/' + x); await expect(page.getByRole('heading', {name: 'Nhận lời mời'})).toBeVisible(); expect(page.url()).not.toContain(CODE); }
+});

@@ -14,6 +14,7 @@ export function parse(hash: string): Route {
 
 /* Mã dùng một lần trong liên kết gửi qua thư. */
 export type Ticket = {kind: 'invite' | 'reset'; token: string};
+/* Nhận cả khi ứng dụng thư hay người dùng làm lệch địa chỉ (chữ hoa, dấu thừa ở cuối), để mã luôn được xóa khỏi thanh địa chỉ. */
 export function ticketOf(hash: string): Ticket | null {
-  const m = /^#(invite|reset-password)\/([^/]*)$/.exec(hash); return m && {kind: m[1] === 'invite' ? 'invite' : 'reset', token: m[2]!};
+  const m = /^#\/?(invite|reset-password)\/([\w-]*)/i.exec(hash); return m && {kind: m[1]!.toLowerCase() === 'invite' ? 'invite' : 'reset', token: m[2]!};
 }

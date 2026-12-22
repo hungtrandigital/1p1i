@@ -29,7 +29,7 @@ function Forgot({back}: {back(): void}) {
     <form noValidate onSubmit={submit} aria-busy={busy}><label className="field"><span>Email</span><input ref={input} type="email" name="email" autoComplete="email" maxLength={254} autoFocus aria-invalid={!!error || undefined} aria-describedby={error ? 'forgot-error' : undefined} /></label>{error && <p className="error" role="alert" id="forgot-error">{error}</p>}
       <div className="row"><button className="btn primary">{busy ? 'Đang gửi…' : 'Gửi liên kết'}</button><button type="button" className="btn secondary" onClick={back}>Quay lại</button></div></form><div className="hint gap"><Help /></div></Frame>;
 }
-/* Mở từ thư: đặt mật khẩu lần đầu hoặc đặt lại. Không dùng phiên đang mở trên máy, vì có thể là của người khác. */
+/* Mở từ thư: đặt mật khẩu lần đầu hoặc đặt lại. Không gửi X-Account, vì phiên đang mở trên máy có thể là của người khác. */
 export function TicketPage({t}: {t: Ticket}) {
   const invite = t.kind === 'invite', me = useSession().me, [error, setError] = useState(''), [busy, setBusy] = useState(false), [state, setState] = useState<'ask' | 'done' | 'dead'>(t.token.length < 20 || t.token.length > 200 ? 'dead' : 'ask'), form = useRef<HTMLFormElement>(null), doubt = useRef(false);
   async function submit(e: FormEvent) {

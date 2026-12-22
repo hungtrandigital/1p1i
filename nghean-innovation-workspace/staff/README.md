@@ -40,7 +40,7 @@ Tên tệp test là `*.spec.ts` và `*.e2e.ts`, không phải `*.test.ts`, vì `
   default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
   ```
 
-  Gửi thêm `Referrer-Policy: no-referrer` và `X-Content-Type-Options: nosniff`.
+  `vite preview` chỉ để thử; khi triển khai, proxy phải tự đặt. Gửi thêm `Referrer-Policy: no-referrer` và `X-Content-Type-Options: nosniff`.
 
 ## Quy ước cần giữ
 
@@ -53,6 +53,6 @@ Tên tệp test là `*.spec.ts` và `*.e2e.ts`, không phải `*.test.ts`, vì `
 - **Trang chuyên gia** (`src/pages/work.tsx`) dành cho người ít dùng web: mỗi màn hình một việc, chữ to, không thanh điều hướng, một việc thì vào thẳng. Phiếu tự lưu lên máy chủ (`src/rules/sheet.ts`), nên đổi máy vẫn vào đúng câu đang dở. Hai máy trả lời khác nhau cùng một câu thì dừng lưu và hỏi giữ câu nào. Ô xác nhận trước khi nộp gắn với đúng nội dung đang hiện; phiếu đổi thì phải xác nhận lại. Thêm gì vào đây thì phải bớt được việc cho họ. Xưng hô trang trọng: câu không có đại từ, cần gọi thì dùng “Quý chuyên gia”, không gọi “bạn”.
 - **Mật khẩu cấp cho chuyên gia** chỉ nằm trong hộp thoại đang mở, không vào `Drafts` và không ghi xuống máy. Đóng là hết, chỉ cấp lại được. Mất câu trả lời khi tạo thì cũng phải cấp lại.
 - **Đổi người trên cùng một máy**: chủ động đăng xuất hoặc người khác vào thì về trang đầu. Mọi lệnh và lượt tự lưu của người trước phải dừng, kiểm `session.account` ngay trước khi gửi.
-- **Mã trong liên kết thư** (`../backend/contracts/links.ts`) chỉ giữ trong bộ nhớ, xóa khỏi thanh địa chỉ trước khi trang vẽ, và gửi không kèm phiên đang mở.
+- **Mã trong liên kết thư** (`../backend/contracts/links.ts`) chỉ giữ trong bộ nhớ, xóa khỏi thanh địa chỉ trước khi trang vẽ, và gửi không kèm `X-Account`, vì máy có thể đang mở tài khoản của người khác. Trình duyệt vẫn gửi cookie phiên (cùng nguồn), nên máy chủ không được dùng phiên đó cho hai lệnh này.
 - **Ô một dòng** đổi tab và xuống dòng thành dấu cách khi dán (`oneLine`), bỏ hẳn ký tự vô hình khi gửi (`visible`), vì máy chủ không nhận. Đừng bỏ trong lúc gõ: có bộ gõ tiếng Việt dùng tạm ký tự đó.
 - **CSP** dự định nằm trong `vite.config.ts`: không script hay kiểu dáng chèn trong trang, không gọi ra ngoài. `npm run preview` và Playwright chạy với bộ này. Máy chủ thật cần gửi cùng bộ header.

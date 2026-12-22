@@ -9,7 +9,8 @@ test('mở được đúng các địa chỉ mà thư dẫn tới', () => {
   const at = (x: string) => x.slice(1), code = 'a'.repeat(43);
   assert.equal(parse(at(LINKS.staff.login)).page, 'home'); assert.equal(parse(at(LINKS.staff.notices)).page, 'notifications');
   assert.deepEqual(ticketOf(at(LINKS.staff.invite) + code), {kind: 'invite', token: code}); assert.deepEqual(ticketOf(at(LINKS.staff.resetPassword) + code), {kind: 'reset', token: code});
-  for (const x of ['', '#invite', '#invite/a/b', '#case/' + code]) assert.equal(ticketOf(x), null, x);
+  for (const x of ['#invite/' + code + '/', '#Invite/' + code, '#/invite/' + code + '.', '#INVITE/' + code + '?a=1']) assert.deepEqual(ticketOf(x), {kind: 'invite', token: code}, x);
+  for (const x of ['', '#invite', '#invited/' + code, '#case/' + code]) assert.equal(ticketOf(x), null, x);
 });
 test('ô một dòng: thứ gửi đi luôn hợp với mẫu của máy chủ; tiếng Việt giữ nguyên', () => {
   assert.equal(visible('TS.\tLê  Hoàng\r\nDuy'), 'TS. Lê  Hoàng Duy'); assert.equal(visible('Ng\u200buy\u00adễn\u200d V\ufeffăn\ufe0f'), 'Nguyễn Văn'); for (const x of ['Đỗ Thị Ngữ', 'Đỗ Thị Ngữ'.normalize('NFD')]) assert.equal(visible(x), x);
