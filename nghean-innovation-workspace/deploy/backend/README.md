@@ -5,7 +5,7 @@ Bộ này chạy `../../backend/` cạnh bản dev đang dùng. Chưa có gì tr
 | | Bản dev đang dùng | Backend mới |
 |---|---|---|
 | Thư mục | `~/apps/1p1i-dev` | `~/apps/1p1i-dev-api` |
-| Cổng máy chủ (cổng, quản trị) | 18172, 18173 | 18182, 18183 khi thử; 18172, 18173 sau khi chuyển |
+| Cổng máy chủ (cổng, quản trị) | 18172, 18173 | 18182, 18183 khi thử; mỗi địa chỉ sang 18172, 18173 khi được chuyển |
 | Lệnh | `deploy/deploy.sh dev` | `deploy/backend/backend.sh dev <lệnh>` |
 
 ## Lệnh
@@ -17,28 +17,40 @@ Bộ này chạy `../../backend/` cạnh bản dev đang dùng. Chưa có gì tr
 | `deploy --rollback <commit>` | Về bản cũ hơn. Bị từ chối nếu cơ sở dữ liệu đã có migration mà bản đó không biết; khi đó dùng `restore` |
 | `backup`, `restore <tên>` | Sao lưu tay; khôi phục cả cơ sở dữ liệu, tệp và bản mã của lúc đó |
 | `check`, `status` | Kiểm, không đổi gì; xem tình trạng, bản sao lưu, volume cũ |
-| `run scripts/<tệp>.ts …` | Lệnh một lần bằng tài khoản chủ bảng: dữ liệu mẫu, tạo cán bộ đầu tiên |
+| `run scripts/<tệp>.ts …` | Lệnh một lần: dữ liệu mẫu (`sample.ts load`), cán bộ đầu tiên (`staff-account.ts`) |
 | `scan on`, `scan off` | ClamAV ở `clamav:3310`, chỉ tiến trình cán bộ nối được. Mặc định tắt |
-| `switch`, `switch-back` | Đưa hai tên miền `dev-` sang bản này hoặc trả lại, gián đoạn vài chục giây. Không đổi Cloudflare |
+| `switch staff`, `switch portal` | Đưa một địa chỉ `dev-` sang bản này, gián đoạn vài giây, không đổi Cloudflare. Địa chỉ kia giữ nguyên. Bị từ chối khi bản này chưa có trang cho địa chỉ đó |
+| `switch-back staff`, `switch-back portal` | Trả riêng địa chỉ đó về bản cũ |
 
-Mỗi lần deploy có gián đoạn ngắn, vì hai tiến trình dừng trước khi sao lưu để không mất dữ liệu ghi giữa chừng.
+Mỗi lần deploy, API ngừng một lúc ngắn, vì hai tiến trình dừng trước khi sao lưu để không mất dữ liệu ghi giữa chừng. Trang vẫn mở được và API trả 503 với lời nhắn thử lại.
+
+## Lớp web
+
+Cloudflare → cloudflared → nginx (`web/`) → tiến trình. nginx là container duy nhất mở cổng, và chỉ trên 127.0.0.1.
+
+- Mỗi địa chỉ một cổng và một thư mục trang: quản trị là bản build của `staff/`, làm trong Docker từ `package-lock.json`. Trang của cổng còn trống cho tới khi giao diện nối xong. Chỉ `/api/v1/` và `/healthz` được chuyển tới tiến trình của đúng địa chỉ đó; tên miền lạ nhận 421.
+- `http` sang `https` bằng 302, giữ đường dẫn và query; gửi dữ liệu qua `http` nhận 403 `origin_refused`; `/healthz` không chuyển. HSTS một ngày, `NOINDEX=1` trong `.env` chặn công cụ tìm kiếm, cùng CSP, nosniff, chặn nhúng khung, Referrer-Policy.
+- **Địa chỉ người dùng.** Người dùng tự viết được phần đầu `X-Forwarded-For`, còn Cloudflare luôn nối địa chỉ thật vào cuối (đo ngày 2026-12-22). nginx chỉ tin kết nối từ tunnel, lấy phần cuối, rồi ghi đè thành một địa chỉ. `TRUST_PROXY` đếm số địa chỉ cuối do proxy của mình ghi, nên ở đây là 1; đổi nginx sang nối thêm thì phải là 2. Đặt thêm proxy trước nginx cũng phải xem lại chỗ này, vì giới hạn đăng nhập sai tính theo địa chỉ.
+- Tệp gửi lên đi thẳng tới tiến trình, tối đa 20 MB như `MAX_FILE` của backend. Đổi một bên thì đổi cả hai.
+- nginx không ghi log truy cập; tiến trình đã ghi một dòng mỗi yêu cầu API, không có IP.
 
 ## Trên máy chủ
 
-- `.env`: địa chỉ, cổng, ảnh, tên volume. `secrets/`: mỗi tiến trình một tệp, chỉ chứa mật khẩu của nó. `config/portal.env`, `config/staff.env`, `config/tool.env`: biến thêm, không bắt buộc, ví dụ `STAFF_MFA`; sửa xong thì chạy `docker compose up -d` trong thư mục. Dữ liệu mẫu cần `APP_ENV=dev` trong `config/tool.env`.
+- `.env`: địa chỉ, cổng, bản đang chạy, tên volume. `secrets/`: mỗi tiến trình một tệp, chỉ chứa mật khẩu của nó.
+- `config/common.env` có sẵn `APP_ENV=dev`. Biến riêng của tiến trình cán bộ đặt trong `config/staff.env`: `MAIL_MODE=outbox` để ghi thư ra hộp thư thử, `STAFF_MFA=off` để bỏ đăng nhập hai lớp. `STAFF_MFA=off` làm trang quản trị trên Internet chỉ còn một lớp mật khẩu, nên `init` không tự đặt. Sửa xong chạy `docker compose up -d` trong thư mục.
 - `private/`: tệp mật khẩu do lệnh `run` ghi ra. Giao cho người dùng rồi xóa.
 - Thư mục hộp thư thử: volume gắn ở `/data/outbox`, chỉ tiến trình cán bộ có.
 - `backups/`: mỗi bản có cơ sở dữ liệu, tệp, số dòng từng bảng và mã băm. Bản quá 14 ngày bị xóa ở lần sao lưu hoặc deploy kế tiếp, luôn giữ 5 bản mới nhất. Bản sao lưu chứa dữ liệu cá nhân và nằm cùng ổ đĩa với dữ liệu thật.
 - Mỗi lần khôi phục tạo cụm PostgreSQL và kho tệp mới; volume cũ giữ nguyên và hiện ở `status`. Volume cũ cũng chứa dữ liệu cá nhân: kiểm xong thì xóa tay bằng `docker volume rm`.
-- Giới hạn: PostgreSQL 1 GB RAM và 2 CPU, mỗi tiến trình 512 MB và 1 CPU, ClamAV 3 GB và 1 CPU.
-- Mạng `10.251.7.0/26`, khai sẵn vì máy chủ gần hết dải mạng mặc định của Docker. Cơ sở dữ liệu không mở cổng và không ra được Internet.
+- Giới hạn: PostgreSQL 1 GB RAM và 2 CPU, mỗi tiến trình 512 MB và 1 CPU, nginx 128 MB, ClamAV 3 GB và 1 CPU.
+- Mạng `10.251.7.0` tới `10.251.7.95`, khai sẵn vì máy chủ gần hết dải mạng mặc định của Docker. Cơ sở dữ liệu và tiến trình cổng không mở cổng, không ra được Internet, và cổng không gọi thẳng được tiến trình cán bộ.
 
-## Trước khi chuyển tên miền
+## Khi chuyển từng địa chỉ
 
-Backend mới chỉ có `/api/v1` và `/healthz`. Nó chưa phục vụ trang HTML, chưa chuyển http sang https, chưa gửi `Strict-Transport-Security` và `X-Robots-Tag`. Chuyển lúc này thì hai địa chỉ `dev-` mất giao diện. Cần có giao diện mới và ba phần đó trước.
+Địa chỉ quản trị chuyển trước. Trong lúc cổng còn ở bản cũ, hồ sơ gửi từ cổng nằm trong cơ sở dữ liệu cũ và không hiện ở trang quản trị mới. Tài khoản và dữ liệu hai bên tách hẳn.
 
-Sau khi chuyển, `deploy.sh dev` của bản cũ từ chối chạy cho tới khi `switch-back`.
+`deploy.sh dev` của bản cũ biết địa chỉ nào đã chuyển: chuyển quản trị rồi thì nó vẫn deploy và kiểm cổng cũ; chuyển cả cổng thì nó từ chối chạy.
 
 ## Diễn tập
 
-`rehearse.sh` dựng một máy chủ giả bằng Docker trên máy này rồi chạy đúng các lệnh ở trên, từ trống tới khôi phục sang máy mới. Chạy lại mỗi khi sửa thư mục này.
+`rehearse.sh` dựng một máy chủ giả bằng Docker trên máy này rồi chạy đúng các lệnh ở trên, từ trống tới khôi phục sang máy mới. Chạy lại mỗi khi sửa thư mục này. `WITH="ref ref" rehearse.sh` gộp thêm nhánh chưa vào `main`.

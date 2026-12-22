@@ -43,6 +43,8 @@ Script lấy mã từ commit trên `origin/main`, chạy `node --test`, sao lưu
 
 ## Hai môi trường
 
+Backend mới có bộ vận hành riêng, xem [backend/README.md](backend/README.md).
+
 | | Cổng | Quản trị và chuyên gia | Thư mục trên máy chủ | Cổng máy chủ |
 |---|---|---|---|---|
 | `dev` | https://dev-1p1i.prismate.online | https://dev-admin-1p1i.prismate.online | `~/apps/1p1i-dev` | 18172 và 18173 |

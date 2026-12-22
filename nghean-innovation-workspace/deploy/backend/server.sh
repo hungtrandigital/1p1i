@@ -114,7 +114,7 @@ check() {
     [ "$(code -H 'Host: la.example' "$x/api/v1/catalog")" = 421 ] || no "$a nhận tên miền lạ"
     [ "$(code -X POST -H "Host: $h" "$x/api/v1/auth/logout")" = 403 ] || no "$a nhận lệnh ghi thiếu Origin"
     [ "$(curl -s -m 10 -o /dev/null -w '%{http_code} %{redirect_url}' -H "Host: $h" -H 'X-Forwarded-Proto: http' "$x/a/b?c=1&d=2")" = "302 $u/a/b?c=1&d=2" ] || no "$u không chuyển http sang https cùng đường dẫn"
-    [[ $(curl -s -m 10 -d '{}' -H "Host: $h" -H "Origin: $u" -H 'X-Forwarded-Proto: http' "$x/api/v1/auth/login") == *'"https"'* ]] || no "$u nhận dữ liệu gửi qua http"
+    [[ $(curl -s -m 10 -d '{}' -H "Host: $h" -H "Origin: $u" -H 'X-Forwarded-Proto: http' "$x/api/v1/auth/login") == *'"origin_refused"'* ]] || no "$u nhận dữ liệu gửi qua http"
     page=$(curl -s -m 10 -D - -H "Host: $h" "$x/healthz" | tr -d '\r' | tr 'A-Z' 'a-z')
     for x in 'strict-transport-security: max-age=86400' 'x-content-type-options: nosniff' 'x-frame-options: deny' 'referrer-policy: no-referrer' "content-security-policy: default-src 'none'" $([ "$(get NOINDEX)" != 1 ] || echo x-robots-tag:); do [[ $page == *"$x"* ]] || no "$u thiếu header $x"; done
     x=http://127.0.0.1:$port; has_page $a || continue
