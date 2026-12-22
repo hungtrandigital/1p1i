@@ -59,7 +59,7 @@ want "mạng của nginx thì gọi được (phép thử trên có giá trị)"
 on 'cd apps/1p1i-dev-api && printf "services:\n  staff:\n    environment: {HOST: 0.0.0.0}\n" > compose.override.yaml && docker compose up -d --wait staff 2>/dev/null' </dev/null
 deny "tiến trình nghe mọi mạng thì lệnh kiểm báo lỗi" "staff nghe ở: " run check; from scan staff >/dev/null 2>&1 && ok "và đúng là khi đó mạng quét gọi được" || no "phép thử mạng không phân biệt được"
 on 'cd apps/1p1i-dev-api && rm compose.override.yaml && docker compose up -d --wait staff 2>/dev/null' </dev/null; want "trả lại thì đạt" run check
-on 'cd apps/1p1i-dev-api && c=$(docker compose ps -q web) && docker exec $c cat /etc/nginx/nginx.conf | sed "s/script-src .self./& '"'unsafe-inline'"'/" > /tmp/long.conf && printf "services:\n  web:\n    volumes: [\"/tmp/long.conf:/etc/nginx/nginx.conf:ro\"]\n" > compose.override.yaml && docker compose up -d --wait web 2>/dev/null' </dev/null
+on 'cd apps/1p1i-dev-api && c=$(docker compose ps -q web) && docker exec $c cat /etc/iw/nginx.conf | sed "s/script-src .self./& '"'unsafe-inline'"'/" > /tmp/long.conf && printf "services:\n  web:\n    volumes: [\"/tmp/long.conf:/etc/iw/nginx.conf:ro\"]\n" > compose.override.yaml && docker compose up -d --wait web 2>/dev/null' </dev/null
 deny "nới CSP của trang thì lệnh kiểm báo lỗi" "header content-security-policy khác thiết kế" run check
 on 'cd apps/1p1i-dev-api && rm compose.override.yaml && docker compose up -d --wait web 2>/dev/null' </dev/null; want "trả lại CSP thì đạt" run check
 want "nạp dữ liệu mẫu" run run scripts/sample.ts load; run run scripts/sample.ts load >/dev/null 2>&1 && no "nạp hai lần" || ok "nạp lần hai bị từ chối"
