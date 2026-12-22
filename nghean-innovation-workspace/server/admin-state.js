@@ -85,10 +85,12 @@ function guardSheets(state, was, linked) {
     const o = read(old.get(c.id)), n = read(c), left = {open: o.open.filter(x => firm(x.a)), past: o.past.filter(x => firm(x.a))};
     // Đổi chủ hồ sơ sang tài khoản không có thật sẽ bị settle() coi là tác giả đã xóa, rồi phiếu mất theo.
     if ([...o.open, ...o.past].some(x => firm(x.a)) && (old.get(c.id).userId ?? null) !== (c.userId ?? null)) refuse();
+    // via chỉ do API chuyên gia đặt: cán bộ gửi lên thì chỉ giữ nếu phân công đó đã có sẵn.
+    const had = a => [...o.open, ...o.past].some(x => x.a.via && x.a.expert === a.expert && x.a.at === a.at);
     const take = (from, key) => { const i = left[from].findIndex(x => x.key === key); return i >= 0 && !!left[from].splice(i, 1); };
     for (const where of ['past', 'open']) for (const {a, key} of n[where]) {
       delete a.draft; delete a.draftAt;
-      if (!firm(a)) { if (a.review) refuse(); } else if (!(where === 'past' && take('past', key)) && !take('open', key)) refuse();
+      if (!firm(a)) { if (a.review) refuse(); if (!had(a)) delete a.via; } else if (!(where === 'past' && take('past', key)) && !take('open', key)) refuse();
     }
     // Phần còn lại phải là phân công đã nhận mà cán bộ vừa thu hồi.
     const pulled = [...n.open, ...n.past].filter(x => x.a.state === 'withdrawn');
