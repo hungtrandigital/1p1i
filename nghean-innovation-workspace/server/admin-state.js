@@ -76,21 +76,23 @@ function checkOwners(state, was) {
 const canon = v => JSON.stringify(v, (k, x) => isObject(x) ? Object.fromEntries(Object.keys(x).sort().map(n => [n, x[n]])) : x);
 function guardSheets(state, was, linked) {
   const locked = a => a.via === 'account' || linked.has(a.expert), firm = a => !['pending', 'withdrawn'].includes(a.state);
-  const mark = (a, setup) => canon([a.expert, a.at, a.state, a.via ?? null, a.review ?? null, a.reason ?? null, setup?.weights ?? null, setup?.version ?? null]);
+  const own = a => a.via === 'account' ? 'account' : null;
+  const mark = (a, setup) => canon([a.expert, a.at, a.state, own(a), a.review ?? null, a.reason ?? null, setup?.weights ?? null, setup?.version ?? null]);
   const read = c => ({open: list(c?.assignments).filter(locked).map(a => ({a, key: mark(a, c.evalSetup)})), past: list(c?.rounds).flatMap(r => list(r.assignments).filter(locked).map(a => ({a, key: mark(a, r.evalSetup)})))});
   const refuse = () => { throw new Problem(403, 'expert_sheet'); }, next = new Map(state.cases.map(c => [c.id, c]));
   for (const c of list(was?.cases)) if (!next.has(c.id)) { const o = read(c); if ([...o.open, ...o.past].some(x => firm(x.a))) refuse(); }
   const old = new Map(list(was?.cases).map(c => [c.id, c]));
   for (const c of state.cases) {
+    for (const a of [...list(c.assignments), ...list(c.rounds).flatMap(r => list(r.assignments))]) if (!own(a)) delete a.via; // chỉ có một giá trị hợp lệ
     const o = read(old.get(c.id)), n = read(c), left = {open: o.open.filter(x => firm(x.a)), past: o.past.filter(x => firm(x.a))};
     // Đổi chủ hồ sơ sang tài khoản không có thật sẽ bị settle() coi là tác giả đã xóa, rồi phiếu mất theo.
     if ([...o.open, ...o.past].some(x => firm(x.a)) && (old.get(c.id).userId ?? null) !== (c.userId ?? null)) refuse();
     // via chỉ do API chuyên gia đặt: cán bộ gửi lên thì chỉ giữ nếu phân công đó đã có sẵn.
-    const had = a => [...o.open, ...o.past].some(x => x.a.via && x.a.expert === a.expert && x.a.at === a.at);
+    const had = a => [...o.open, ...o.past].some(x => own(x.a) && x.a.expert === a.expert && x.a.at === a.at);
     const take = (from, key) => { const i = left[from].findIndex(x => x.key === key); return i >= 0 && !!left[from].splice(i, 1); };
     for (const where of ['past', 'open']) for (const {a, key} of n[where]) {
       delete a.draft; delete a.draftAt;
-      if (!firm(a)) { if (a.review) refuse(); if (!had(a)) delete a.via; } else if (!(where === 'past' && take('past', key)) && !take('open', key)) refuse();
+      if (!firm(a)) { if (a.review) refuse(); if (a.state === 'pending' || !had(a)) delete a.via; } else if (!(where === 'past' && take('past', key)) && !take('open', key)) refuse();
     }
     // Phần còn lại phải là phân công đã nhận mà cán bộ vừa thu hồi.
     const pulled = [...n.open, ...n.past].filter(x => x.a.state === 'withdrawn');

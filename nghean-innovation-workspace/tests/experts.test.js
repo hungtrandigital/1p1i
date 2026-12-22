@@ -170,6 +170,23 @@ test('phân công thu hồi hay khai xung đột thêm sau không che phiếu đ
   assert.deepEqual((await state(btc)).state.cases.map(c => c.assignments.map(a => a.via ?? null)), [['account', null, null, null], [null]]);
   await act(lam, 'acceptReview', '2'); assert.equal((await put(btc, s => { Object.assign(s.cases[1].assignments[0], {state: 'withdrawn', reason: 'Đổi người chấm'}); })).status, 200); assert.equal((await state(btc)).state.cases[1].assignments[0].via, 'account');
 });
+test('đã nộp, nhận thêm phân công rồi tự khai xung đột: không thấy lại hồ sơ, gửi lại vẫn thành công', async t => {
+  const {btc, lam} = await start(t, [makeCase('1', [task('ex1')])]), later = '2026-12-02T00:00:00.000Z', again = {sheet: later + '|2'}, why = {...again, reason: 'Quen biết tác giả'};
+  await link(btc, lam); await act(lam, 'acceptReview', '1'); await act(lam, 'submitReview', '1', good); await put(btc, s => { s.cases[0].assignments.push(task('ex1', 'pending', {at: later})); });
+  await act(lam, 'acceptReview', '1', again); const first = await act(lam, 'recuse', '1', why), retry = await act(lam, 'recuse', '1', why);
+  assert.deepEqual([first.status, retry.status, retry.data.rev], [200, 200, first.data.rev]); assert.deepEqual(retry.data.state.cases, []);
+  assert.deepEqual((await state(btc)).state.cases[0].assignments.map(a => a.state), ['submitted', 'recused']);
+  await put(btc, s => { s.cases[0].assignments.push(task('ex1', 'pending', {via: 'account'})); }); assert.equal((await state(btc)).state.cases[0].assignments[2].via, undefined); // trùng giờ với phiếu đã nộp
+});
+test('via chỉ có một giá trị hợp lệ; giá trị lạ bị bỏ, kể cả giá trị đã lưu từ trước', async t => {
+  const {btc, lam, server} = await start(t, [makeCase('1'), makeCase('2')]), vias = async () => (await state(btc)).state.cases.map(c => [...c.assignments, ...c.rounds.flatMap(r => r.assignments)].map(a => a.via ?? null));
+  for (const via of ['x', 'Account', true, 1, {}, ['account']]) assert.equal((await put(btc, s => { s.cases[0].assignments = [task('ex1', 'pending', {via})]; s.cases[1].rounds = [{at: AT, version: 1, evalSetup: {weights, version: 1}, assignments: [task('ex2', 'submitted', {via, review: scored})]}]; })).status, 200);
+  assert.deepEqual(await vias(), [[null], [null]]);
+  // Kho lưu bởi bản trước còn giá trị lạ: liên kết xong vẫn lưu được, nhưng không nâng thành phiếu của chuyên gia.
+  server.accounts.admin.apply({id: lam.id}, s => { s.cases[0].assignments[0].via = 'x'; s.cases[1].assignments.push(task('ex1', 'submitted', {via: 'x', review: scored})); }); await link(btc, lam);
+  assert.equal((await put(btc, s => { s.cases[0].assignments[0].via = 'account'; })).status, 200); assert.deepEqual(await vias(), [[null], [null, null]]);
+  is(await put(btc, s => { s.cases[1].assignments[0].via = 'account'; }), 403, 'expert_sheet');
+});
 test('tạm ngừng: lý do tối đa 500 ký tự, 10 lần đổi mỗi giờ', async t => {
   const {btc, lam, clock} = await start(t, []); await link(btc, lam); const pause = n => act(lam, 'pauseExpert', 'ex1', {reason: 'x'.repeat(n)});
   is(await pause(501), 400, 'reason'); for (let i = 0; i < 5; i++) { assert.equal((await pause(500)).status, 200); assert.equal((await pause(500)).status, 200); assert.equal((await act(lam, 'resumeExpert', 'ex1')).status, 200); }
