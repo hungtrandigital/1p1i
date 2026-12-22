@@ -67,15 +67,19 @@ export function ExpertPage({id}: {id: string}) {
 
 /* Mật khẩu chỉ nằm trong hộp thoại này, không vào Drafts, không ghi xuống máy. Đóng là hết. */
 function Handover({made, help, close}: {made: Made; help: string | null; close(): void}) {
-  const {login, password, expert} = made, [copied, setCopied] = useState(false), box = useRef<HTMLTextAreaElement>(null), [text, setText] = useState(() => password ? inviteText({name: expert.name, address: location.origin, login, password, help}) : '');
+  const {login, password, expert} = made, [copied, setCopied] = useState(false), [away, setAway] = useState(() => !document.hasFocus()), box = useRef<HTMLTextAreaElement>(null), [text, setText] = useState(() => password ? inviteText({name: expert.name, address: location.origin, login, password, help}) : '');
   useEffect(() => { if (!password || copied) return; const stay = (e: BeforeUnloadEvent) => e.preventDefault(); addEventListener('beforeunload', stay); return () => removeEventListener('beforeunload', stay); }, [password, copied]);
+  useEffect(() => { const out = () => setAway(true), back = () => setAway(false); addEventListener('blur', out); addEventListener('focus', back); return () => { removeEventListener('blur', out); removeEventListener('focus', back); }; }, []);
   const settled = useRef(false); useEffect(() => { const who = session.account; return () => { if (password && !settled.current && session.account === who) toast('Hộp mật khẩu đã đóng khi chưa sao chép. Nếu chưa ghi lại, hãy cấp lại mật khẩu.', true); }; }, []);
   const shut = () => { if (copied || confirm('Bạn chưa sao chép. Đóng rồi thì không xem lại được mật khẩu này. Vẫn đóng?')) { settled.current = true; close(); } };
   if (!password) return <Dialog title="Tài khoản đã được tạo" close={close}><p>Kết nối bị đứt nên mật khẩu không hiện lại được. Hãy đóng hộp này rồi bấm “Cấp lại mật khẩu” để có mật khẩu mới.</p><div className="row end"><button type="button" className="btn primary" onClick={close}>Đã hiểu</button></div></Dialog>;
+  /* Đang ở cửa sổ khác thì che mật khẩu, kể cả khi trang vẫn nằm cạnh bên. */
+  const secret = (x: string) => <span className="secret">{away ? '••••••••' : x}</span>;
   const copy = () => navigator.clipboard.writeText(text).then(() => { setCopied(true); settled.current = true; toast('Đã sao chép. Dán vào Zalo hoặc email để gửi.'); }, () => { box.current?.select(); toast('Trình duyệt không cho sao chép tự động. Phần chữ đã được chọn, hãy sao chép bằng tay.', true); });
   return <Dialog title={'Gửi tài khoản cho ' + expert.name} close={shut}>
     <p className="notice"><b>Mật khẩu chỉ hiện một lần.</b> Đóng hộp này là không xem lại được, chỉ có thể cấp mật khẩu mới.</p>
-    <Facts rows={[['Trang đăng nhập', location.origin], ['Tên đăng nhập', <span className="secret">{login}</span>], ['Mật khẩu', <span className="secret">{password}</span>]]} />
-    <div className="field gap"><label htmlFor="handover">Tin nhắn gửi chuyên gia</label><textarea id="handover" ref={box} rows={9} autoComplete="off" value={text} onChange={e => setText(e.target.value)} /></div>
+    <Facts rows={[['Trang đăng nhập', location.origin], ['Tên đăng nhập', <span className="secret">{login}</span>], ['Mật khẩu', secret(password)]]} />
+    {away && <p className="muted" role="status">Đang che mật khẩu vì cửa sổ khác được chọn. Bấm vào trang này để hiện lại.</p>}
+    <div className="field gap"><label htmlFor="handover">Tin nhắn gửi chuyên gia</label><textarea id="handover" ref={box} rows={9} autoComplete="off" className={away ? 'veiled' : undefined} value={text} onChange={e => setText(e.target.value)} /></div>
     <div className="row end"><button type="button" className="btn primary" onClick={() => void copy()} autoFocus>Sao chép tin nhắn gửi chuyên gia</button><button type="button" className="btn secondary" onClick={shut}>Đóng</button></div></Dialog>;
 }

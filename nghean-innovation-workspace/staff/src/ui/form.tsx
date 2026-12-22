@@ -42,7 +42,11 @@ export function CommandForm<T>({command: c, tone = 'primary', dialog = false, pa
   useEffect(() => { if (!saving && aim.current) { form.current?.querySelector<HTMLElement>(aim.current)?.focus(); aim.current = null; } }, [saving]);
   const named = (keys: string[]) => keys.map(k => fields.find(f => f.name === k)?.label).filter(Boolean).join(', ');
   useEffect(() => {
-    const d = drafts.get(c.id); if (!d || d.pending) return;
+    const d = drafts.get(c.id); if (!d || d.pending || saving) return;
+    /* Trang vừa tự lấy bản khác của thứ đang được ký: dấu xác nhận cũ là cho bản cũ. Bỏ dấu và nói rõ, chữ đã gõ thì giữ. */
+    if (d.at.basis?.length && c.basis?.length && d.at.basis.join() !== c.basis.join()) {
+      drafts.set(c.id, {...d, at, note: [c.staleNote, fields.some(f => f.kind === 'agree' && d.values[f.name]) && 'Hãy đánh dấu xác nhận lại.'].filter(Boolean).join(' '), values: {...d.values, ...Object.fromEntries(fields.filter(f => f.kind === 'agree').map(f => [f.name, '']))}}); return;
+    }
     /* Lựa chọn không còn trong danh sách thì không bỏ chọn được, nên phải tự bỏ và nói rõ. */
     for (const f of fields) if (f.kind === 'checks' && f.options) {
       const on = (d.values[f.name] ?? '').split(',').filter(Boolean), left = on.filter(v => f.options!.some(o => o.value === v));
