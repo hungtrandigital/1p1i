@@ -9,7 +9,7 @@ import {useCan, useLoad} from '../ui/hooks.ts';
 const KEYS = (Object.keys(FIELDS) as (keyof typeof FIELDS)[]).sort((a, b) => Number(FIELDS[b].required) - Number(FIELDS[a].required));
 type Content = NonNullable<CaseDetail['content']>;
 /* Mục bắt buộc còn trống vẫn nhập được: hồ sơ giấy thiếu gì thì yêu cầu bổ sung ở bước rà soát. */
-export const contentFields = (): Field[] => KEYS.map(k => ({name: k, label: FIELDS[k].label, optional: !FIELDS[k].required, kind: k === 'title' ? 'text' : 'area', rule: {required: FIELDS[k].required && k === 'title'}}));
+export const contentFields = (): Field[] => KEYS.map(k => ({name: k, label: FIELDS[k].label, optional: !FIELDS[k].required, kind: k === 'title' ? 'text' : 'area', rule: {required: FIELDS[k].required && k === 'title', max: k === 'title' ? 300 : 20000}}));
 export const contentOf = (v: Values) => Object.fromEntries(KEYS.map(k => [k, v[k] ?? ''])) as Content;
 
 export function NewCasePage() {

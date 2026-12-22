@@ -50,3 +50,7 @@ test('tải lại hồ sơ bị lỗi: báo đang hiện bản cũ, thử lại 
   const {p} = await begin(page, browser); await p.getByLabel(WHY).fill('Đang gõ dở'); await saved(p); await p.route(/my\/assignments\/[^/]+$/, r => r.abort()); await setHidden(p, true); await setHidden(p, false); await expect(p.getByText('Chưa cập nhật được hồ sơ này.')).toBeVisible(); await expect(p.getByLabel(WHY)).toHaveValue('Đang gõ dở'); await fits(p);
   await p.unroute(/my\/assignments\/[^/]+$/); await p.getByRole('button', {name: 'Thử lại'}).click(); await expect(p.getByText('Chưa cập nhật được hồ sơ này.')).toHaveCount(0); await expect(p.getByLabel(WHY)).toHaveValue('Đang gõ dở'); await p.context().close();
 });
+test('dán chữ có dấu dạng tách rời, kèm ký tự ép chiều: lưu đúng một lần, bản lưu sạch', async ({page, browser}) => {
+  const {p, read} = await begin(page, browser); let saves = 0; p.on('request', r => { if (r.method() === 'PUT' && r.url().endsWith('/draft')) saves++; });
+  await p.getByLabel(WHY).fill('Đề tài có cơ sở \u202evà cách kiểm chứng'.normalize('NFD')); await saved(p); await p.waitForTimeout(2500); expect(saves).toBe(1); expect((await read()).draft.scores[0].reason).toBe('Đề tài có cơ sở và cách kiểm chứng'); await expect(p.getByText('Cần giữ câu nào?')).toHaveCount(0); await p.context().close();
+});

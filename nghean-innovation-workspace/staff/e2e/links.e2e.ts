@@ -1,4 +1,4 @@
-import {expect, fits, login, shot, test} from './help.ts';
+import {expect, fits, login, newCase, openCase, shot, test} from './help.ts';
 
 const CODE = 'Mau'.repeat(14);
 test('lời mời: mã rời thanh địa chỉ ngay, đặt mật khẩu rồi về đăng nhập', async ({page}) => {
@@ -25,4 +25,7 @@ test('dán chữ có tab vào ô một dòng: thành dấu cách, gửi được
 });
 test('địa chỉ trong thư bị lệch: vẫn nhận, mã không nằm lại trên thanh địa chỉ', async ({page}) => {
   for (const x of ['#invite/' + CODE + '/', '#Invite/' + CODE]) { await page.goto('about:blank'); await page.goto('/' + x); await expect(page.getByRole('heading', {name: 'Nhận lời mời'})).toBeVisible(); expect(page.url()).not.toContain(CODE); }
+});
+test('lý do dán từ nơi khác có ký tự ép chiều và dấu tách rời: máy chủ nhận ngay', async ({page}) => {
+  await login(page, 'dieuphoi'); const c = await newCase(page, 'review'); await openCase(page, c.id); const codes: number[] = []; page.on('response', r => { if (r.url().endsWith('/extend-due')) codes.push(r.status()); }); await page.getByRole('button', {name: 'Gia hạn', exact: true}).click(); const box = page.getByRole('dialog'); await box.getByLabel('Lý do').fill('Cần thêm \u202ethời gian\nrà soát.'.normalize('NFD')); await box.getByRole('button', {name: 'Gia hạn'}).click(); await expect(page.locator('#toast')).toContainText('Đã gia hạn'); expect(codes).toEqual([200]);
 });

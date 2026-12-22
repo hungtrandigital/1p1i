@@ -31,9 +31,11 @@ export class Drafts {
   snapshot = () => this.#count;
   #changed() { this.#count++; for (const f of this.#listeners) f(); }
 }
-const trimmed = (v: Values) => JSON.stringify(Object.entries(v).map(([k, x]) => [k, x.trim()]).filter(([, x]) => x).sort(([a], [b]) => a! < b! ? -1 : 1));
+/* Đoạn văn đúng như máy chủ sẽ lưu: dạng NFC, không có ký tự ép chiều chữ, NUL hay nửa cặp thay thế. So sánh cũng dùng dạng này, để bản đọc lại không bị coi là nội dung khác. */
+export const plain = (v: string) => v.replace(/[\u0000\p{Cs}\u202a-\u202e\u2066-\u2069]/gu, '').normalize('NFC').trim();
+const trimmed = (v: Values) => JSON.stringify(Object.entries(v).map(([k, x]) => [k, plain(x)]).filter(([, x]) => x).sort(([a], [b]) => a! < b! ? -1 : 1));
 export const same = (a: Values, b: Values) => trimmed(a) === trimmed(b);
-const text = (v: Values, k: string) => (v[k] ?? '').trim();
+const text = (v: Values, k: string) => plain(v[k] ?? '');
 /* Gộp phần đang gõ vào bản vừa tải. Ô người dùng chưa đụng tới thì theo bản mới, để không ghi đè việc của người khác mà không hay.
    taken: ô vừa đổi theo bản mới. clash: ô cả hai cùng sửa, giữ chữ của người đang gõ nhưng phải báo. */
 export function rebase(d: Pick<Draft, 'values' | 'base'>, fresh: Values) {

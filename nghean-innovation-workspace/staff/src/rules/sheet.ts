@@ -1,4 +1,4 @@
-import {rebase, same, type Values} from './drafts.ts';
+import {plain, rebase, same, type Values} from './drafts.ts';
 import type {Schemas} from '../api/client.ts';
 import {ApiError} from '../api/client.ts';
 import {check} from './submit.ts';
@@ -6,8 +6,8 @@ import {check} from './submit.ts';
 export type Task = Schemas['MyAssignment']; export type Criterion = Task['criteria'][number]; type Outcome = NonNullable<Schemas['Review']['recommend']>;
 /* Phiếu đang chấm, dạng phẳng: d.<tiêu chí> là điểm, r.<tiêu chí> là căn cứ. */
 export const sheetOf = (t: Task): Values => ({...Object.fromEntries(t.criteria.flatMap(k => { const s = t.draft?.scores.find(x => x.criterion === k.id); return [['d.' + k.id, s?.score == null ? '' : String(s.score)], ['r.' + k.id, s?.reason ?? '']]; })), recommend: t.draft?.recommend ?? '', comment: t.draft?.comment ?? ''});
-export const draftBody = (v: Values, criteria: Criterion[]) => ({scores: criteria.map(k => ({criterion: k.id, score: v['d.' + k.id] ? Number(v['d.' + k.id]) : null, reason: (v['r.' + k.id] ?? '').trim()})), recommend: (v.recommend || null) as Outcome | null, comment: (v.comment ?? '').trim()});
-export const finalBody = (v: Values, criteria: Criterion[]) => ({scores: criteria.map(k => ({criterion: k.id, score: Number(v['d.' + k.id]), reason: (v['r.' + k.id] ?? '').trim()})), recommend: v.recommend as Outcome, comment: (v.comment ?? '').trim()});
+export const draftBody = (v: Values, criteria: Criterion[]) => ({scores: criteria.map(k => ({criterion: k.id, score: v['d.' + k.id] ? Number(v['d.' + k.id]) : null, reason: plain(v['r.' + k.id] ?? '')})), recommend: (v.recommend || null) as Outcome | null, comment: plain(v.comment ?? '')});
+export const finalBody = (v: Values, criteria: Criterion[]) => ({scores: criteria.map(k => ({criterion: k.id, score: Number(v['d.' + k.id]), reason: plain(v['r.' + k.id] ?? '')})), recommend: v.recommend as Outcome, comment: plain(v.comment ?? '')});
 export const SCORES = ['Không đáp ứng', 'Rất yếu', 'Yếu', 'Đạt', 'Tốt', 'Rất tốt'];
 /* Còn thiếu gì ở một tiêu chí; rỗng là xong. */
 export function gaps(v: Values, id: string) { const e: {score?: string; reason?: string} = {}; if (!v['d.' + id]) e.score = 'Hãy chọn một mức điểm.'; const r = check({required: true, min: 10}, v['r.' + id] ?? ''); if (r) e.reason = v['r.' + id]?.trim() ? r : 'Hãy viết ngắn gọn lý do chọn mức này.'; return e; }
@@ -52,8 +52,8 @@ export class Sheet {
     /* Chính bản mình vừa lưu quay lại qua trang: không có gì mới. */
     if (task.version === this.#version && same(fresh, base)) return;
     /* Lần lưu bị mất câu trả lời nhưng máy chủ đã nhận: đó là chữ của chính mình, không phải của máy khác. */
-    for (const k of Object.keys(fresh)) if (this.#sent.some(x => (x[k] ?? '').trim() === fresh[k]!.trim())) base[k] = fresh[k]!;
-    const r = rebase({values: this.#state.values, base}, fresh), waiting = [...new Set([...Object.keys(this.#state.theirs), ...r.clash])].filter(k => (r.values[k] ?? '').trim() !== (fresh[k] ?? '').trim());
+    for (const k of Object.keys(fresh)) if (this.#sent.some(x => plain(x[k] ?? '') === plain(fresh[k]!))) base[k] = fresh[k]!;
+    const r = rebase({values: this.#state.values, base}, fresh), waiting = [...new Set([...Object.keys(this.#state.theirs), ...r.clash])].filter(k => plain(r.values[k] ?? '') !== plain(fresh[k] ?? ''));
     this.#base = fresh; this.#version = task.version; this.#set({values: r.values, theirs: pick(fresh, waiting), ...(r.taken.length && {note: 'Phiếu vừa được cập nhật từ máy khác.'})}); this.#set({status: this.#rest});
   }
   flush(): Promise<boolean> { return this.#running ??= this.#flush().finally(() => { this.#running = null; /* Bản mới có thể tới đúng lúc lượt lưu đang đóng lại; đừng để kẹt ở “Đang lưu”. */ if (this.#state.status === 'saving') this.#set({status: this.#rest}); }); }
@@ -63,7 +63,9 @@ export class Sheet {
       if (this.#closed) return false;
       if (Object.keys(this.#state.theirs).length) { this.#set({status: 'clash'}); return false; }
       const sent = this.#state.values; this.#set({status: 'saving'});
-      try { const t = (this.#sent.push(sent), await this.#io.save(this.#version, sent)); this.#sent = []; if (t.version >= this.#version) { this.#base = sheetOf(t); this.#version = t.version; } /* Chữ gõ thêm trong lúc chờ vẫn nằm trong values. */ this.#set({}); this.#io.got(t); }
+      try { const t = (this.#sent.push(sent), await this.#io.save(this.#version, sent)); this.#sent = []; if (t.version >= this.#version) { this.#base = sheetOf(t); this.#version = t.version; }
+        /* Chữ gõ thêm trong lúc chờ vẫn nằm trong values. Ô không gõ thêm mà máy chủ lưu khác đi thì theo bản đã lưu, nếu không sẽ lưu lặp mãi. */
+        const now = this.#state.values; this.#set({values: {...now, ...pick(this.#base, Object.keys(this.#base).filter(k => now[k] === sent[k] && plain(now[k] ?? '') !== plain(this.#base[k]!)))}}); this.#io.got(t); }
       catch (e) {
         if (!(e instanceof ApiError)) return stuck();
         if (LOST.includes(e.code)) return stuck();
