@@ -186,7 +186,7 @@ const slimItem = ({lost, ...x}) => {
 };
 const slim = store => ({...store, cases: store.cases.map(slimItem), problems: store.problems.map(slimItem)});
 /* Chưa cán bộ nào rà soát: bản gửi lại thay bản cũ thay vì cộng thêm phiên bản. */
-const isUnseen = c => !!c.userId && (c.status === 'received' || (c.status === 'closed' && !c.firstResponseAt));
+const isUnseen = c => !!c.userId && !c.evalSetup && !c.rounds.length && (c.status === 'received' || (c.status === 'closed' && !c.firstResponseAt));
 const fromBrowser = ({customChallenges, ideas, profile}) => ({
   problems: items(customChallenges).map(p => ({id: p.id, at: pastDate(p.at), data: p})),
   ideas: items(ideas).filter(i => i.submitted).map(i => [i, i.submission || {version: 1, author: profile, data: i}]).filter(([, s]) => isData(s.data))
@@ -303,7 +303,7 @@ async function pull() {
   for (let i = 0; i < 5; i++) {
     const store = await request('GET', '/admin-state');
     if (store.state && store.state.v !== 2) throw fail(500);
-    if (db && store.state && someoneLeft(db, store.state)) remote.inbox = emptyInbox();
+    if (store.rev < remote.rev || (db && store.state && someoneLeft(db, store.state))) remote.inbox = emptyInbox(); // số lùi lại: máy chủ vừa khôi phục bản sao lưu
     await readInbox(); // đọc sau kho, để không thiếu nội dung của mục đã có trong kho
     const old = db, known = remote.rev;
     let next, missing = 0, changes = store.state ? 0 : 1, before;
@@ -828,7 +828,7 @@ const COMMANDS = {
     if (c.authorGone) return {error: 'Hồ sơ không còn nội dung nên không mở lại được.'};
     const e = need(p.reason, 'Lý do'); if (e) return {error: e};
     if (c.records.some(r => r.type === 'recognition')) return {error: 'Hồ sơ đã có quyết định công nhận, không thể mở lại.'};
-    archiveRound(c, text(p.reason)); c.closing = null; setStatus(c, 'review');
+    archiveRound(c, text(p.reason)); c.closing = null; c.firstResponseAt ??= new Date().toISOString(); setStatus(c, 'review');
     return {detail: text(p.reason)};
   }},
   closeCase: {on: 'case', roles: ['coord'], from: ['received', 'review', 'supplement', 'eligible', 'evaluating', 'decided', 'followup'], label: 'Kết thúc hồ sơ', run(c, p) {

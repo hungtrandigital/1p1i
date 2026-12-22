@@ -39,7 +39,7 @@ function browser(srv, hostname = 'localhost') {
     return out(404, {error: 'not_found'});
   };
   const localStorage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k)};
-  const api = vm.runInNewContext(source + ';({get db(){return db},get remote(){return remote},connect,pull,change,execute,findCase,findProblem,findActor,outdated,aiFindings,MOVED,loadStore,bulk:globalThis.bulk})', {console, TextEncoder, localStorage, fetch, location: {protocol: 'https:', hostname}});
+  const api = vm.runInNewContext(source + ';({get db(){return db},get remote(){return remote},connect,pull,change,execute,findCase,findProblem,findActor,outdated,aiFindings,MOVED,CRITERIA,DIMS,loadStore,bulk:globalThis.bulk})', {console, TextEncoder, localStorage, fetch, location: {protocol: 'https:', hostname}});
   /* Như trang thật: base là kho lúc người dùng nhìn thấy trang. */
   const run = (who, cmd, id, p, base = api.db, op) => api.change(() => api.outdated(base, cmd, id) ? api.MOVED : api.execute(cmd, id, p, api.findActor(who)), op, JSON.stringify(p));
   return {api, store, run};
@@ -341,4 +341,27 @@ test('trường tác giả tự ghi trong nội dung không thay được trư�
 test('kho gần đầy: nêu tên mục chưa vào kho', async () => {
   const srv = fakeServer(samples); srv.state.log.push({at: '', actor: 'system', ref: '', code: '', action: '', detail: 'x'.repeat(6e6)}); srv.submissions = [from('u1', [idea({}, {title: 'Chưa vào được'})])]; const a = browser(srv); await a.api.connect();
   assert.deepEqual(copy(a.api.remote.skipped), [{title: 'Chưa vào được', author: 'u1'}]); assert.match(a.api.remote.warning, /1 mục/); assert.equal(srv.puts, 0);
+});
+
+/* ---------- Từ review b5b368d ---------- */
+test('hồ sơ đóng ngay khi mới nhận, mở lại, đã chấm và quyết định rồi đóng: bản gửi lại không thay bản đã chấm', async () => {
+  const srv = fakeServer(), id = 'p-u1-x1', long = 'Nội dung đủ dài để hợp lệ', v = n => { srv.submissions = [from('u1', [idea({submission: {...idea().submission, version: n, data: {...idea().submission.data, users: 'U', outcome: 'O', deliverables: 'D', type: 'Ý tưởng', title: 'BẢN' + n}}})])]; ledger(srv, 0); };
+  v(1); const a = browser(srv); await a.api.connect(); const ok = async (...p) => assert.equal((await a.run(...p)).error, undefined, p[1]);
+  const [e1, e2] = ['ex-t1', 'ex-t2'], sheet = {recommend: 'approved', ...Object.fromEntries(a.api.CRITERIA.flatMap(k => [['s_' + k.id, '4'], ['r_' + k.id, long]]))};
+  await a.api.change(() => { for (const [i, x] of [e1, e2].entries()) a.api.db.experts.push({...copy(samples.experts[i]), id: x, status: 'active', pause: null}); return {}; });
+  await ok('coord', 'closeCase', id, {kind: 'done', reason: long}); await ok('coord', 'reopen', id, {reason: long});
+  await ok('coord', 'classify', id, Object.fromEntries(Object.entries(a.api.DIMS).map(([k, d]) => [k, d[1][0]]))); await ok('coord', 'markEligible', id); await ok('coord', 'assign', id, {experts: [e1, e2]});
+  for (const x of [e1, e2]) { await ok(x, 'acceptReview', id); await ok(x, 'submitReview', id, sheet); }
+  await ok('coord', 'saveMinutes', id, {summary: long, recommend: 'approved'}); await ok('auth', 'decide', id, {outcome: 'approved', reason: long}); await ok('coord', 'closeCase', id, {kind: 'done', reason: long});
+  const seen = () => { const c = a.api.findCase(id); return [c.evalSetup.version, copy(c.versions.map(x => x.data.title)), a.api.db.log.filter(l => l.ref === id && l.action === 'Gửi phiên bản mới').length]; };
+  v(2); await a.api.pull(); assert.deepEqual(seen(), [1, ['BẢN1', 'BẢN2'], 1]); assert.ok(a.api.findCase(id).firstResponseAt);
+  srv.state.cases.find(c => c.id === id).firstResponseAt = null; srv.rev++; // dữ liệu lưu từ trước khi sửa lệnh mở lại
+  v(3); await a.api.pull(); assert.deepEqual(seen(), [1, ['BẢN1', 'BẢN2', 'BẢN3'], 2]);
+});
+test('máy chủ khôi phục bản sao lưu cũ: trang đang mở bỏ nội dung đang giữ và đọc lại từ đầu', async () => {
+  const srv = fakeServer(), v = (n, title) => { srv.submissions = [from('u1', [idea({submission: {...idea().submission, version: n, data: {title}}})])]; ledger(srv, 0); };
+  v(1, 'BẢN1'); const a = browser(srv); await a.api.connect(); await a.run('coord', 'startReview', 'p-u1-x1'); const saved = copy({state: srv.state, rev: srv.rev, rows: srv.rows, seq: srv.seq});
+  v(2, 'ĐÃ MẤT'); await a.api.pull(); assert.equal(a.api.findCase('p-u1-x1').versions.length, 2);
+  Object.assign(srv, saved); srv.submissions = [from('u1', [idea({submission: {...idea().submission, data: {title: 'BẢN1'}}})])];
+  await a.api.pull(); assert.deepEqual(copy(a.api.findCase('p-u1-x1').versions.map(x => x.data.title)), ['BẢN1']); assert.equal(JSON.stringify(srv.state).includes('"n":2'), false);
 });
