@@ -321,7 +321,7 @@ function change(run, op, sent) {
       if (op) next.ops = [...(next.ops || []), {op, sent: mark(sent), result: r}].slice(-200);
       try { const {rev} = await request('PUT', '/admin-state', {user: remote.user, rev: remote.rev, state: slim(next)}); db = next; remote.rev = rev; return r; }
       catch (e) {
-        if (switched(e)) return {error: explain(e)};
+        if (switched(e) || [401, 403].includes(e.status)) return {error: explain(e)}; // máy chủ đã từ chối, không phải mất kết nối
         try { await pull(); } catch (e2) { return {error: explain(e2) + ' Chưa rõ thao tác đã được lưu chưa. Khi có kết nối, bấm lại: thao tác không bị ghi hai lần.', unsure: true}; }
         if (e.status !== 409 && !doneBefore(op)) return {error: explain(e) + ' Thao tác chưa được lưu, bạn có thể làm lại.'};
       }
