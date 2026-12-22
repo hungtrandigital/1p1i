@@ -12,6 +12,7 @@ Commit nguồn: `4f8956452eb0ed06def3add732821117025f0db8`.
 - `dist/index.html` — HTML chính của ứng dụng.
 - `dist/app.js` — dữ liệu mẫu, điều hướng, luồng sáng kiến, tương tác, lưu trạng thái.
 - `dist/data-province.js` — 28 đề bài mẫu của khối địa phương.
+- `dist/data-heritage.js` — lịch sử và sáng kiến có thật của xứ Nghệ ở trang Bảng vàng, mỗi mục kèm nguồn.
 - `dist/data-business.js` — 50 đề bài khối doanh nghiệp (5 bài tóm tắt từ chương trình công khai của Nestlé, 45 bài mẫu).
 - `dist/data.js` — ghép danh mục, bộ icon và logo; dùng chung cho cổng và trang quản trị.
 - `dist/i18n.js`, `dist/i18n-en.js` — chọn ngôn ngữ và bản tiếng Anh của giao diện.
