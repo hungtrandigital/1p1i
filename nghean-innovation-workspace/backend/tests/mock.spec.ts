@@ -4,6 +4,8 @@ import {STAFF} from '../contracts/staff.ts';
 import {readConfig} from '../core/config.ts';
 import {uid} from '../mock/data.ts';
 import {createMock} from '../mock/staff.ts';
+import {EXPERT_EVENTS} from '../contracts/staff/notifications.ts';
+import {permissionsOf} from '../contracts/permissions.ts';
 import {listed} from './listed.ts';
 
 const origin = 'http://localhost:5173', config = readConfig({APP: 'staff', STAFF_URL: origin, STAFF_DATABASE_URL: 'x', LOG_LEVEL: 'silent'});
@@ -146,6 +148,27 @@ test('chuyên gia không nhận được tên cán bộ cấp mật khẩu, phi�
   const e = db.experts.find(x => x.id === me.expertId)!, a = db.cases.flatMap(c => c.rounds).flatMap(r => r.assignments).find(x => x.expertId === e.id && x.review)!; a.review!.signedIn = {at: new Date().toISOString(), password: me.password}; a.review!.excluded = {reason: mark, by: boss.id, at: new Date().toISOString()}; Object.assign(e, {status: 'paused', pausedBy: 'staff', pauseReason: mark});
   const mine = await ok(who, 'GET', '/my/availability'), one = await ok(who, 'GET', '/my/assignments/' + a.id); assert.deepEqual(Object.keys(mine).sort(), ['id', 'openAssignments', 'pausedBy', 'status', 'version']); assert.ok(one.review); assert.ok(!('signedIn' in one.review || 'excluded' in one.review));
   assert.ok(!JSON.stringify([mine, one, await ok(who, 'GET', '/my/assignments'), await ok(who, 'GET', '/me')]).includes(mark));
+});
+test('chuyên gia đọc quy tắc không thấy người ban hành; thông báo chỉ về phân công của chính mình', async () => {
+  const {ok, login, db} = start(), auth = await login('thamquyen'), coord = await login('dieuphoi'), one = await login('chuyengia2'), old = await ok(auth, 'GET', '/rules'), boss = db.people.find(p => p.id === auth.id)!;
+  const made = await ok(auth, 'POST', '/rules', {basedOn: old.n, criteria: old.criteria, minReviews: 1, separateMinutesDecision: false, sla: old.sla}); assert.equal(made.by.name, boss.name); assert.equal((await ok(coord, 'GET', '/rules')).by.name, boss.name);
+  const seen = [await ok(one, 'GET', '/rules'), ...(await ok(one, 'GET', '/rules/history')).items]; assert.equal(seen.length, 3); assert.ok(seen.every(r => r.by === null && r.criteria.length)); assert.ok(!JSON.stringify(seen).includes(boss.name)); assert.equal(db.rules.at(-1)!.by!.name, boss.name, 'dữ liệu gốc không đổi');
+  /* Chuyên gia 2 đã nộp, chuyên gia 1 chưa: loại phiếu của 2, thu hồi người khác. */
+  const mine = db.people.find(p => p.id === one.id)!.expertId!, c = db.cases[5]!, r = c.rounds.at(-1)!, before = (await ok(one, 'GET', '/notifications?limit=100')).items; r.rules = {...r.rules, minReviews: 1};
+  await ok(coord, 'POST', `/reviews/${r.assignments.find(a => a.expertId === mine)!.review!.id}/exclude`, {version: r.version, reason: 'Phát hiện quan hệ với nhóm tác giả.'}); const other = r.assignments.find(a => a.expertId !== mine && ['pending', 'accepted'].includes(a.state))!; await ok(coord, 'POST', `/assignments/${other.id}/withdraw`, {version: r.version, reason: 'Không còn thời gian chấm hồ sơ.'});
+  const after = (await ok(one, 'GET', '/notifications?limit=100')).items; assert.deepEqual(after, before, 'loại phiếu và thu hồi người khác không để lại dấu'); assert.ok(after.length > 0 && after.every((n: {event: string; caseId: null}) => (EXPERT_EVENTS as readonly string[]).includes(n.event) && n.caseId === null));
+  const items = (await ok(await login('chuyengia1'), 'GET', '/notifications?limit=100')).items.filter((n: {event: string}) => n.event === 'assignment.withdraw'); assert.deepEqual(items.map((n: {code: string}) => n.code), [c.code], 'người bị thu hồi thì được báo');
+  assert.ok((await ok(coord, 'GET', '/notifications?limit=100')).items.some((n: {event: string}) => n.event === 'review.exclude'), 'cán bộ vẫn nhận');
+});
+test('quét mọi route chuyên gia đọc được: không có tên cán bộ, tên chuyên gia khác hay chữ nội bộ', async () => {
+  const {call, ok, login, db} = start(), mark = 'NOIBO', auth = await login('thamquyen'), who = ['chuyengia1', 'chuyengia2', 'chuyengia3', 'chuyengia4'], people = await Promise.all(who.map(login)), id = (w: {id: string}) => db.people.find(p => p.id === w.id)!.expertId!;
+  for (const p of db.people) if (!p.expertId) p.name = mark + ' cán bộ'; for (const e of db.experts) { e.name = mark + ' ' + e.id; e.pauseReason = mark; }
+  for (const c of db.cases) { for (const n of c.notes) n.text = mark; for (const r of c.rounds) { for (const m of r.minutes) { m.summary = mark; if (m.returned) m.returned.reason = mark; } if (r.decision) r.decision.reason = mark; for (const a of r.assignments) if (a.review) { a.review.excluded = {reason: mark, by: auth.id, at: new Date().toISOString()}; a.review.signedIn = {at: new Date().toISOString(), password: {how: 'issued', by: auth.id, at: new Date().toISOString()}}; } } }
+  const now = await ok(auth, 'GET', '/rules'); await ok(auth, 'POST', '/rules', {basedOn: now.n, criteria: now.criteria, minReviews: 2, separateMinutesDecision: false, sla: now.sla});
+  const reads = Object.values(STAFF).filter(r => r.method === 'GET' && !('download' in r) && (r.access === 'public' || r.access === 'pre_mfa' || (permissionsOf({roles: ['expert']} as never) as string[]).includes(r.access))); assert.ok(reads.length >= 8, String(reads.length));
+  for (const w of people) for (const r of reads) for (const url of r.path.includes('{id}') ? db.cases.flatMap(c => c.rounds.flatMap(x => x.assignments)).filter(a => a.expertId === id(w)).map(a => r.path.replace('{id}', a.id)) : [r.path]) {
+    const text = JSON.stringify((await call(w, 'GET', url)).body).replaceAll(mark + ' ' + id(w), ''); assert.ok(!text.includes(mark), url + ' lộ chữ nội bộ: ' + text.slice(Math.max(0, text.indexOf(mark) - 80), text.indexOf(mark) + 60)); for (const o of db.experts) if (o.id !== id(w)) assert.ok(!text.includes(o.id), url + ' lộ chuyên gia khác');
+  }
 });
 test('việc của tôi: máy chủ tính theo quyền; người có thẩm quyền chỉ thấy vòng đã có biên bản', async () => {
   const {ok, login, db} = start(), mine = async (who: string) => { const w = await login(who), rows = (await ok(w, 'GET', '/cases?limit=100&mine=true')).items as {code: string; status: string; round: {state: string; ready: boolean} | null; handler: {id: string} | null}[]; assert.equal((await ok(w, 'GET', '/cases/counts?mine=true')).total, rows.length, who); return {w, rows}; };

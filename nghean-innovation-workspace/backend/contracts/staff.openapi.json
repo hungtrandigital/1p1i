@@ -266,7 +266,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 160,
-            "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+            "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
            },
            {
             "type": "null"
@@ -1751,12 +1751,12 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "contact": {
           "type": "string",
           "maxLength": 300,
-          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "sector": {
           "enum": [
@@ -2062,12 +2062,12 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "contact": {
           "type": "string",
           "maxLength": 300,
-          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "sector": {
           "enum": [
@@ -3904,12 +3904,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+            "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
            },
            "org": {
             "type": "string",
             "maxLength": 200,
-            "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+            "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
            },
            "email": {
             "anyOf": [
@@ -7025,7 +7025,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 100,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "date": {
           "type": "string",
@@ -7216,7 +7216,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 100,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "date": {
           "type": "string",
@@ -9883,7 +9883,8 @@
          },
          "ref": {
           "type": "string",
-          "maxLength": 100
+          "maxLength": 100,
+          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "reason": {
           "type": "string",
@@ -10062,7 +10063,8 @@
          },
          "ref": {
           "type": "string",
-          "maxLength": 100
+          "maxLength": 100,
+          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "reason": {
           "type": "string",
@@ -11779,22 +11781,22 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 160,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "title": {
           "type": "string",
           "maxLength": 160,
-          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "org": {
           "type": "string",
           "maxLength": 160,
-          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "field": {
           "type": "string",
           "maxLength": 160,
-          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "sectors": {
           "type": "array",
@@ -12115,22 +12117,22 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 160,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "title": {
           "type": "string",
           "maxLength": 160,
-          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "org": {
           "type": "string",
           "maxLength": 160,
-          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "field": {
           "type": "string",
           "maxLength": 160,
-          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "sectors": {
           "type": "array",
@@ -14602,7 +14604,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "kind": {
           "enum": [
@@ -15584,7 +15586,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "kind": {
           "enum": [
@@ -15762,7 +15764,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "active": {
           "type": "boolean"
@@ -16616,7 +16618,7 @@
   "/notifications": {
    "get": {
     "operationId": "listNotifications",
-    "summary": "Thông báo",
+    "summary": "Thông báo. Chuyên gia chỉ nhận assignment.create và assignment.withdraw của chính mình, caseId là null",
     "description": "Ai gọi được: Điều phối viên, Người có thẩm quyền, Chuyên gia, Quản trị kỹ thuật.",
     "x-permission": "me.notifications",
     "parameters": [
@@ -17207,7 +17209,8 @@
     "properties": {
      "title": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 300,
+      "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
      },
      "problem": {
       "type": "string",
@@ -17939,7 +17942,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 100,
-      "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+      "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
      },
      "description": {
       "type": "string",
@@ -18858,7 +18861,8 @@
     "properties": {
      "title": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 300,
+      "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
      },
      "summary": {
       "type": "string",
@@ -19613,7 +19617,8 @@
        {
         "type": "null"
        }
-      ]
+      ],
+      "description": "Người ban hành. Chuyên gia luôn nhận null"
      }
     },
     "additionalProperties": false

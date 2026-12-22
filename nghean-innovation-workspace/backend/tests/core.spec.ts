@@ -6,7 +6,8 @@ import {Readable} from 'node:stream';
 import {text} from 'node:stream/consumers';
 import {test} from 'node:test';
 import {Value} from 'typebox/value';
-import {FileName, line, lineOrEmpty} from '../contracts/models.ts';
+import {CaseContent, FileName, line, lineOrEmpty, ProblemContent} from '../contracts/models.ts';
+import {STAFF} from '../contracts/staff.ts';
 import {addressKey} from '../core/address.ts';
 import {hashToken, newToken, readToken, setToken} from '../core/cookies.ts';
 import {decodeCursor, encodeCursor, page} from '../core/cursor.ts';
@@ -43,8 +44,10 @@ test('tên một dòng: không nhận xuống dòng, ký tự điều khiển, k
   for (const ok of ['Nguyễn Văn Mẫu', 'Nguyễn Văn Mẫu'.normalize('NFD'), 'Đỗ-Mẫu (A&B) 🔬', ' x ', 'Tổ 5', '李明', 'O’Mẫu\u00a0B']) { assert.equal(Value.Check(line(), ok), true, ok); assert.equal(Value.Check(lineOrEmpty(), ok), true); }
   for (const bad of ['A\nhttps://x.test', 'A\r\nB', 'A\tB', 'A\u2028B', 'A\u0000', 'A\u0085B', 'A\u202eB', 'A\n']) { assert.equal(Value.Check(line(), bad), false, JSON.stringify(bad)); assert.equal(Value.Check(lineOrEmpty(), bad), false); }
   /* ZWNJ (200C) và ZWJ (200D) cũng bị từ chối: tên tiếng Việt không dùng, mà chèn vào thì hai tên trông y hệt lại khác nhau. */
-  for (const c of [0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x061c, 0x2060, 0x00ad, 0xfeff, 0x3164, 0x115f, 0xffa0, 0x034f, 0xfe0f, 0xe0041, 0xe007f]) for (const make of [line, lineOrEmpty]) assert.equal(Value.Check(make(), 'A' + String.fromCodePoint(c) + 'B'), false, c.toString(16));
+  for (const c of [0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x061c, 0x2060, 0x00ad, 0xfeff, 0x3164, 0x115f, 0xffa0, 0x034f, 0xfe0f, 0xe0041, 0xe007f, 0x2800, 0xfff9, 0xfffa, 0xfffb]) for (const make of [line, lineOrEmpty]) assert.equal(Value.Check(make(), 'A' + String.fromCodePoint(c) + 'B'), false, c.toString(16));
   for (const blank of ['\u00a0', '\u2800', '\u0301', '---', '\u3164', '\u3000']) assert.equal(Value.Check(line(), blank), false, 'không có gì để đọc'); assert.equal(Value.Check(lineOrEmpty(), '---'), true);
   for (const [name, ok] of [['ban-ve.pdf', true], ['👩\u200d🔬 anh.png', true], ['a\u202efdp.exe', false], ['a\nb.pdf', false], ['  ', false]] as const) assert.equal(Value.Check(FileName, {name}), ok, name);
+  for (const S of [CaseContent, ProblemContent]) { const all = (title: string, rest = 'Đoạn một\n\nĐoạn hai') => Object.fromEntries(Object.keys(S.properties).map(k => [k, k === 'title' ? title : rest])); assert.deepEqual([Value.Check(S, all('Tên sáng kiến')), Value.Check(S, all('')), Value.Check(S, all('A\u202eB')), Value.Check(S, all('A\u200bB')), Value.Check(S, all('A\nB'))], [true, true, false, false, false]); }
+  for (const route of ['decideCase', 'correctDecision'] as const) assert.deepEqual(['12/QĐ-TT', '', '12\u200b', '12\u202e', '12\n'].map(x => Value.Check(STAFF[route].body.properties.ref, x)), [true, true, false, false, false]);
   assert.deepEqual([Value.Check(line(), '  '), Value.Check(line(), ''), Value.Check(lineOrEmpty(), '')], [false, false, true]);
 });

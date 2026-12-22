@@ -5,9 +5,9 @@ import * as S from './states.ts';
 export const keys = <T extends object>(x: T) => Object.keys(x) as (keyof T & string)[];
 export const oneOf = <T extends object>(x: T) => Type.Enum(keys(x));
 export const orNull = <T extends TSchema>(s: T) => Type.Union([s, Type.Null()]);
-/* Một dòng: không xuống dòng, không ký tự điều khiển, và không ký tự vô hình (Default_Ignorable_Code_Point của Unicode: khoảng trắng rộng 0, đảo chiều chữ, gạch nối mềm, chữ Hangul trống, ký tự thẻ, cả ZWJ và ZWNJ vì tên tiếng Việt không dùng).
+/* Một dòng: không xuống dòng, không ký tự điều khiển, và không ký tự vô hình (Default_Ignorable_Code_Point và nhóm định dạng Cf của Unicode, cùng ô Braille trống: khoảng trắng rộng 0, đảo chiều chữ, gạch nối mềm, chữ Hangul trống, ký tự thẻ, cả ZWJ và ZWNJ vì tên tiếng Việt không dùng).
    Tên đi vào thư, nhật ký và danh sách nên không được tự tạo thêm dòng, giấu chữ hay trông giống tên khác. Tên phải có ít nhất một chữ hoặc số. Mẫu viết cho RegExp có cờ u. */
-const CONTROL = '\\p{Cc}\\u2028\\u2029', PLAIN = '[^' + CONTROL + '\\p{Default_Ignorable_Code_Point}]*$';
+const CONTROL = '\\p{Cc}\\u2028\\u2029', PLAIN = '[^' + CONTROL + '\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$';
 export const line = (max = 200) => Type.String({minLength: 1, maxLength: max, pattern: '^(?=.*[\\p{L}\\p{N}])' + PLAIN});
 export const lineOrEmpty = (max = 200) => Type.String({maxLength: max, pattern: '^' + PLAIN});
 export const words = Type.String({minLength: 10, maxLength: 5000, description: 'Ít nhất 10 ký tự'});
@@ -16,7 +16,7 @@ export const Email = Type.String({format: 'email', maxLength: 254});
 export const Phone = Type.String({minLength: 8, maxLength: 30, description: 'Số điện thoại, viết kiểu nào cũng được; trả về dạng 0xxxxxxxxx hoặc +xx'});
 export const LoginName = Type.String({minLength: 3, maxLength: 254, description: 'Email, số điện thoại hoặc tên ngắn (3 đến 30 ký tự không dấu, bắt đầu bằng chữ). Không phân biệt hoa thường'});
 export const Password = Type.String({minLength: 10, maxLength: 200});
-const Text = Type.String({maxLength: 20000}), record = <T extends object>(x: T) => obj(Object.fromEntries(keys(x).map(k => [k, Text])) as Record<keyof T & string, typeof Text>);
+const Text = Type.String({maxLength: 20000}), /* Tên sáng kiến, tên bài toán hiện trong danh sách nên là một dòng; các mục khác là đoạn văn. */ record = <T extends object>(x: T) => obj(Object.fromEntries(keys(x).map(k => [k, k === 'title' ? lineOrEmpty(300) : Text])) as Record<keyof T & string, typeof Text>);
 
 /* Người và đơn vị. Chỉ có tên, không có liên hệ, trừ nơi cần. */
 export const Ref = obj({id: Uuid, name: Type.String()});

@@ -51,12 +51,12 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "org": {
           "type": "string",
           "maxLength": 200,
-          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "phone": {
           "anyOf": [
@@ -811,12 +811,12 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "org": {
           "type": "string",
           "maxLength": 200,
-          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "phone": {
           "anyOf": [
@@ -1943,13 +1943,13 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "contact": {
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "sector": {
           "enum": [
@@ -2352,13 +2352,13 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "contact": {
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "sector": {
           "enum": [
@@ -2834,7 +2834,7 @@
          "title": {
           "type": "string",
           "maxLength": 300,
-          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          }
         },
         "additionalProperties": false
@@ -3848,7 +3848,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "email": {
           "type": "string",
@@ -5249,7 +5249,8 @@
     "properties": {
      "title": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 300,
+      "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
      },
      "problem": {
       "type": "string",
@@ -5966,7 +5967,8 @@
     "properties": {
      "title": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 300,
+      "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
      },
      "summary": {
       "type": "string",
