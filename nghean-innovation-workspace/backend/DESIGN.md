@@ -137,6 +137,8 @@ Thứ tự khóa luôn là hồ sơ, rồi vòng, rồi phân công. Mọi lện
 
 Mọi cột chữ, JSON và nhị phân ở mọi schema, kể cả `pgboss`, phải được xếp vào một loại trong `db/columns.ts`: mã hệ thống, dữ liệu cán bộ, công khai, hoặc xóa kèm tên đường xóa. Test đọc catalog và báo lỗi khi có cột chưa xếp; một test khác tạo tác giả với chuỗi đánh dấu ở mọi ô, xóa, rồi tìm chuỗi đó trong toàn bộ cơ sở dữ liệu.
 
+Tài khoản cổng chưa xác minh email vẫn đăng nhập và soạn được, nhưng gửi hồ sơ, đề xuất bài toán, mời người và nhận lời mời thì nhận `rule_failed` với `account/email`, `unverified`. So xung đột dựa vào email, nên email phải là của người đó thật.
+
 Người đứng tên có thể mời một thành viên nhận đứng tên trước khi xóa tài khoản; người đó đồng ý thì hồ sơ chuyển sang họ. Không chuyển thì màn hình cảnh báo nội dung sẽ mất với cả nhóm rồi mới cho xóa.
 
 Bản sao lưu vẫn còn nội dung cho tới khi hết hạn giữ; thời hạn này thuộc phần vận hành.

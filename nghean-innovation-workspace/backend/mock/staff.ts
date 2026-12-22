@@ -2,7 +2,6 @@
    Có thật: quyền, phạm vi, bước, version, Idempotency-Key, phân trang. Không có: cơ sở dữ liệu, email, quét tệp, kiểm mật khẩu. */
 import {randomUUID} from 'node:crypto';
 import {buffer} from 'node:stream/consumers';
-import {Compile} from 'typebox/compile';
 import {CASE_FIELDS, PROBLEM_FIELDS, type FOLLOW_TYPES} from '../contracts/catalog.ts';
 import {catalogView, keys} from '../contracts/models.ts';
 import {PERMISSIONS, STAFF_KINDS, widest, type Action, type Scope} from '../contracts/permissions.ts';
@@ -12,11 +11,11 @@ import type {Actor} from '../core/actor.ts';
 import {allowed, sameVersion, step} from '../core/allowed.ts';
 import type {Config} from '../core/config.ts';
 import {clearToken, newToken, readToken, setToken} from '../core/cookies.ts';
-import {decodeCursor, page} from '../core/cursor.ts';
 import {fails, Problem} from '../core/errors.ts';
 import {loginName, phone} from '../core/identity.ts';
 import {newPassword} from '../core/password.ts';
 import {createServer, type Handlers} from '../core/server.ts';
+import {list, mockRun} from './base.ts';
 import {seed, type Assignment, type Case, type Expert, type Issue, type Person, type ProblemRow, type Review, type Round} from './data.ts';
 
 type Ctx = {actor: Actor | null; scope: Scope | null; requestId: string};
@@ -25,7 +24,7 @@ const DECISION = ['decision.correct'];
 const missing = (value: Record<string, string>, fields: Record<string, {required: boolean}>) => Object.keys(fields).filter(k => fields[k]!.required && !value[k]?.trim());
 
 export function createMock(config: Config, db = seed()) {
-  const sessions = new Map<string, {person: string; mfa: boolean; at: string}>(), done = new Map<string, {hash: string; out: unknown}>();
+  const sessions = new Map<string, {person: string; mfa: boolean; at: string}>();
   const by = <T extends {id: string}>(list: T[], id: string | null) => list.find(x => x.id === id);
   const get = <T extends {id: string}>(list: T[], id: string) => { const x = by(list, id); if (!x) throw new Problem('not_found'); return x; };
   const ref = (list: {id: string; name: string}[], id: string) => ({id, name: by(list, id)?.name ?? 'Hệ thống'}), who = (id: string) => ref(db.people, id), unit = (id: string) => ref(db.units, id);
@@ -35,11 +34,6 @@ export function createMock(config: Config, db = seed()) {
   const issueView = (p: Issue | null) => p && {...p, by: who(p.by)};
   const isOwn = (x: Ctx, c: Case) => !!c.ownOf?.some(id => id === x.actor!.accountId || id === x.actor!.expertId);
   const phoneOf = (text: string | null, path: string) => { const p = text && phone(text); if (text && !p) throw fails(path, 'format'); return p || null; };
-  const list = <T extends {id: string}, V>(rows: T[], q: {limit?: number; cursor?: string}, sort: (x: T) => string, view: (x: T) => V, desc = true) => {
-    const {limit = 25, cursor, ...filter} = q, after = decodeCursor(cursor, filter), order = (a: string[], b: string[]) => (a[0]! < b[0]! ? -1 : a[0]! > b[0]! ? 1 : a[1]! < b[1]! ? -1 : a[1]! > b[1]! ? 1 : 0) * (desc ? -1 : 1);
-    const sorted = [...rows].sort((a, b) => order([sort(a), a.id], [sort(b), b.id])).filter(x => !after || order([sort(x), x.id], after) > 0), p = page(sorted.slice(0, limit + 1), limit, x => [sort(x), x.id], filter);
-    return {items: p.items.map(view), nextCursor: p.nextCursor};
-  };
 
   /* ---------- Hồ sơ ---------- */
   const title = (c: Case) => c.versions.at(-1)!.content.title, overdue = (at: string | null) => !!at && at < now(), current = (c: Case) => { const r = c.rounds.at(-1); return r && (r.state === 'open' || r.state === 'minuted' || (r.state === 'decided' && ['decided', 'followup', 'closed'].includes(c.status))) ? r : null; };
@@ -224,21 +218,13 @@ export function createMock(config: Config, db = seed()) {
     listAudit: async c => { const q = c.query; return list(db.log.filter(l => (!q.action || l.action === q.action) && (!q.actorId || l.by === q.actorId) && (!q.code || l.code === q.code) && day(l.at, q.from, q.to)), q, l => l.at, auditView); },
   };
 
-  const checks = new Map(Object.entries(STAFF).filter(([, r]) => !('download' in r)).map(([n, r]) => [n, Compile(r.response)]));
   const app = createServer<typeof STAFF, null>({
     config, healthy: async () => true,
     authenticate: async cookie => {
       const t = readToken('staff', cookie), s = t && sessions.get(t), p = s && by(db.people, s.person); if (!t || !s || !p || p.status !== 'active') return null;
       const u = by(db.units, p.unitId); return {app: 'staff', accountId: p.id, sessionId: t, roles: p.roles, ...(u && {unit: {id: u.id, seesAll: u.seesAll}}), ...(p.expertId && {expertId: p.expertId}), verified: staffMe(p, s.mfa).mfa === 'ok'};
     },
-    run: async (call, handle) => {
-      const slot = call.key && call.actor!.accountId + ' ' + call.key, hash = JSON.stringify([call.name, call.input.params, call.route.upload ? null : call.input.body]), old = slot ? done.get(slot) : undefined;
-      if (old) { if (old.hash !== hash) throw new Problem('idempotency_mismatch'); return old.out; }
-      const keep = (out: unknown) => ['createExpertAccount', 'reissueExpertPassword'].includes(call.name) ? {...out as object, password: null} : out;
-      const out = structuredClone(await handle(null)), check = checks.get(call.name);
-      if (check && !check.Check(out)) throw new Error('Phản hồi giả của ' + call.name + ' lệch hợp đồng: ' + JSON.stringify([...check.Errors(out)].slice(0, 3)));
-      if (slot) done.set(slot, {hash, out: keep(out)}); return out;
-    },
+    run: mockRun(STAFF, (name, out) => ['createExpertAccount', 'reissueExpertPassword'].includes(name) ? {...out as object, password: null} : out),
   }, STAFF, handlers);
   return {app, db, handlers};
 }

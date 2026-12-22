@@ -1,6 +1,6 @@
 # Backend mới
 
-Thiết kế: [DESIGN.md](DESIGN.md). Đã có: khung HTTP, hợp đồng từng route và OpenAPI, bảng quyền, máy trạng thái, migration, quyền cơ sở dữ liệu, phiên, giao dịch chống gửi lặp, nhật ký, hàng đợi, hai tiến trình, API giả bên cán bộ. Bên cán bộ chạy thật: đăng nhập, `GET /me`, `GET /catalog`, đổi mật khẩu, đăng xuất, và cấp, cấp lại, khóa, mở tài khoản chuyên gia. Bên cổng: `GET /me`, `GET /catalog`, đăng xuất. Route khác trả 501. Chưa có bước hai lớp, nên cán bộ đăng nhập xong chưa làm gì tiếp được trên máy chủ thật. Chưa có email, quét tệp. Staging vẫn dùng `../server/`.
+Thiết kế: [DESIGN.md](DESIGN.md). Đã có: khung HTTP, hợp đồng từng route và OpenAPI, bảng quyền, máy trạng thái, migration, quyền cơ sở dữ liệu, phiên, giao dịch chống gửi lặp, nhật ký, hàng đợi, hai tiến trình, API giả cho cả hai bên. Bên cán bộ chạy thật: đăng nhập, `GET /me`, `GET /catalog`, đổi mật khẩu, đăng xuất, và cấp, cấp lại, khóa, mở tài khoản chuyên gia. Bên cổng: `GET /me`, `GET /catalog`, đăng xuất. Route khác trả 501. Chưa có bước hai lớp, nên cán bộ đăng nhập xong chưa làm gì tiếp được trên máy chủ thật. Chưa có email, quét tệp. Staging vẫn dùng `../server/`.
 
 ## Chạy trên máy phát triển
 
@@ -78,4 +78,17 @@ npm run mock   # http://127.0.0.1:8290, không cần Docker hay .env
 - Giao diện gọi `/api` cùng địa chỉ với mình: để máy chủ dev của giao diện chuyển tiếp `/api` sang cổng 8290 và **giữ nguyên Host**. Mặc định giao diện ở `http://localhost:5173`; khác thì đặt `STAFF_URL`. Cổng của API giả đặt bằng `PORT`.
 - Lệnh ghi cần `Origin` đúng (trình duyệt tự gửi), `X-Account` là `id` từ `GET /me`, và `Idempotency-Key` với các lệnh hợp đồng có đánh dấu.
 - Cookie có `Secure`: dùng Chrome, Edge hoặc Firefox với `localhost`; Safari không nhận.
-- Chưa giả lập: email, quét tệp, nội dung tệp thật, thời hạn phiên. Chưa có API giả cho cổng tác giả.
+- Chưa giả lập: email, quét tệp, nội dung tệp thật, thời hạn phiên.
+
+## API giả cho cổng tác giả
+
+```bash
+npm run mock -- portal   # http://127.0.0.1:8291, giao diện mặc định ở http://localhost:5174
+```
+
+Cách nối, `Origin`, `X-Account`, `Idempotency-Key` và cookie giống mục trên; đổi địa chỉ bằng `PORTAL_URL`. Có đủ mọi route của cổng. Dữ liệu tách khỏi API giả bên cán bộ: hồ sơ gửi ở đây không hiện ở bên kia.
+
+- Mật khẩu bất kỳ; gõ `sai` để thử báo lỗi sai mật khẩu. Tài khoản `@example.test`: `tacgia1` đứng tên hồ sơ ở mọi bước, `tacgia2` là thành viên, `tacgia3` chưa có hồ sơ và đang được mời vào một nhóm, `chuaxacminh` chưa xác minh email.
+- Mã thay cho liên kết trong thư: xác minh email `xac-minh-email-mau-0001` (cho tài khoản chưa xác minh mới nhất), đặt lại mật khẩu `dat-lai-mat-khau-mau-0001`, vào nhóm `loi-moi-vao-nhom-mau-0001`.
+- Tình huống dựng sẵn: bản nháp "Bản đồ điểm ngập" báo `version_conflict` ở lần lưu đầu; `tacgia1` đang được mời đứng tên "Tủ sách dùng chung"; `BT-2026-001` đang nhận hồ sơ, `BT-2026-002` đã quá hạn, `BT-2026-003` chỉ hiện khi đã đăng nhập.
+- Tệp vừa thêm ở trạng thái `pending` ba giây rồi thành `clean`; tên có chữ `virus` thì thành `infected`.
