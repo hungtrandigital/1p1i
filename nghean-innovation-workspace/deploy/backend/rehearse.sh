@@ -2,6 +2,7 @@
 # Diễn tập trên máy này, từ máy chủ trống: dựng, deploy, dữ liệu mẫu, sao lưu, bản hỏng, lùi, khôi phục, chuyển tên miền.
 # Máy chủ giả là một container có Docker và SSH riêng, nên chạy đúng backend.sh và server.sh thật. Xong thì xóa hết.
 #   rehearse.sh          chạy cả bài (10 đến 15 phút); KEEP=1 để giữ máy chủ giả lại xem
+#   IW_SKIP_TESTS=1      bỏ bộ kiểm thử của backend ở lần deploy đầu, khi đã chạy riêng
 # Chỉ thử mã đã commit ở nhánh hiện tại. WITH="ref ref" gộp thêm nhánh chưa vào main, ví dụ PR đang chờ.
 set -euo pipefail
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.autocrlf GIT_CONFIG_VALUE_0=false
@@ -45,7 +46,7 @@ echo "== Dựng và deploy lần đầu"
 want "init từ trống" run init
 sum() { on 'cd apps/1p1i-dev-api && sha256sum .env secrets/*'; }; before=$(sum); want "init lần hai" run init; [ "$before" = "$(sum)" ] && ok "init lần hai không đổi mật khẩu hay cấu hình" || no "init đổi tệp"
 [ -z "$(on 'find apps/1p1i-dev-api -maxdepth 2 \( -path "*/secrets*" -o -name .env -o -name private -o -name backups \) -perm /077')" ] && ok "bí mật, sao lưu chỉ chủ thư mục đọc được" || no "quyền tệp"
-want "deploy lần đầu, có chạy đủ kiểm thử" run deploy; grep -E 'pass|Đạt' "$t/out"
+want "deploy lần đầu${IW_SKIP_TESTS:+ (bỏ kiểm thử backend)}" run deploy; grep -E 'pass|Đạt' "$t/out"
 want "kiểm lại độc lập" run check; want "bản cũ không bị ảnh hưởng" old_up
 want "nạp dữ liệu mẫu" run run scripts/sample.ts load; run run scripts/sample.ts load >/dev/null 2>&1 && no "nạp hai lần" || ok "nạp lần hai bị từ chối"
 [ "$(on 'stat -c %a apps/1p1i-dev-api/private/sample-accounts.txt')" = 600 ] && ok "tệp mật khẩu mẫu quyền 600" || no "quyền tệp mẫu"
@@ -67,6 +68,8 @@ last=$(try 200 203.0.113.10); [ "$last" != 429 ] && ok "người ở địa ch�
 up() { on "head -c $1 /dev/zero | curl -s -m 60 -w ' %{http_code}' -X POST -H 'Host: $S' -H 'Origin: https://$S' -H 'Content-Type: application/octet-stream' $2 --data-binary @- http://127.0.0.1:18183/api/v1/cases/019b0000-0001-7000-8000-000000000001/files"; }
 [[ $(up 15000000 '') == *'"unauthenticated"'*401 ]] && ok "tệp 15 MB chưa đăng nhập: bị từ chối đúng mã, không phải 502" || no "tải tệp: $(up 15000000 '')"
 [[ $(up 22000000 '') == *'"too_large"'*413 ]] && ok "tệp quá 20 MB: 413 đúng dạng lỗi" || no "tệp quá lớn: $(up 22000000 '')"
+web -D - -d '{}' -H "'Origin: https://$S'" -H "'X-Forwarded-Proto: http'" http://127.0.0.1:18183/api/v1/auth/login | tr -d '\r' > "$t/plain"
+id=$(sed -n 's/^X-Request-Id: //Ip' "$t/plain"); grep -q '^HTTP.* 403' "$t/plain" && grep -qi '^cache-control: no-store' "$t/plain" && [ -n "$id" ] && grep -q "\"code\":\"origin_refused\".*\"requestId\":\"$id\"" "$t/plain" && ok "gửi qua http bị từ chối, thân lỗi đúng hợp đồng" || { cat "$t/plain"; no "gửi qua http"; }
 on 'cd apps/1p1i-dev-api && docker compose stop staff 2>/dev/null' </dev/null; [[ $(web -w ' %{http_code}' http://127.0.0.1:18183/api/v1/me) == *'"unavailable"'*503 ]] && ok "tiến trình tắt: 503 đúng dạng lỗi" || no "503"
 on 'cd apps/1p1i-dev-api && docker compose up -d --wait staff 2>/dev/null' </dev/null; [ "$(login 18183)" = 200 ] && ok "tiến trình chạy lại thì web nối lại được" || no "web không nối lại"
 [ "$(on "cd apps/1p1i-dev-api && docker compose logs --no-log-prefix web 2>&1 | grep -c '203.0.113'" </dev/null)" = 0 ] && ok "log web không có địa chỉ người dùng" || no "log có IP"
