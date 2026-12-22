@@ -55,9 +55,9 @@ const HERITAGE = {
   recent: [
     {
       when: ['2014', '2014'],
-      name: ['Bàn nâng tự hãm khi đứt cáp', 'A lift that stops itself if the cable snaps'],
+      name: ['Thang nâng tự hãm khi đứt cáp', 'A lift that stops itself if the cable snaps'],
       place: ['Lê Duy Hoan, vùng Nghĩa Đàn', 'Lê Duy Hoan, Nghĩa Đàn area'],
-      text: ['Sau gần 30 lần thử, ông làm ra chiếc bàn nâng đầu tiên vào năm 2014. Bộ hãm dùng chính sức nặng của tải để ghìm lại, nên khi đứt cáp, cabin dừng ngay chứ không rơi. Người dùng thang được an toàn hơn.', 'After almost 30 attempts, he completed his first lift in 2014. Its brake uses the weight of the load itself, so if the cable snaps the cabin stops at once instead of falling. That makes it safer for the people who use it.'],
+      text: ['Sau gần 30 lần thử, ông làm ra chiếc thang nâng đầu tiên vào năm 2014. Bộ hãm dùng chính sức nặng của tải để ghìm lại, nên khi đứt cáp, cabin dừng ngay chứ không rơi. Người dùng thang được an toàn hơn.', 'After almost 30 attempts, he completed his first lift in 2014. Its brake uses the weight of the load itself, so if the cable snaps the cabin stops at once instead of falling. That makes it safer for the people who use it.'],
       by: ['Bằng giải pháp hữu ích số 2-0001296, năm 2015. Giải Nhì một cuộc thi đổi mới sáng tạo của tỉnh năm 2018.', 'Utility solution patent no. 2-0001296, 2015. Second prize in a provincial innovation contest in 2018.'],
       src: [['Báo Nghệ An', 'https://baonghean.vn/cu-ong-huyen-mien-nui-nghe-an-sang-che-thanh-cong-thang-nang-ha-an-toan-10183584.html'], ['Cục Sở hữu trí tuệ', 'https://ipvietnam.gov.vn/en/sang-che-giai-phap-huu-ich-cua-tung-tinh-thanh/-/asset_publisher/RabsG6XgXCAK/content/sang-che-giai-phap-huu-ich-nghe-an?inheritRedirect=false']]
     },
