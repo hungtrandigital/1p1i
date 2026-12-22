@@ -34,7 +34,7 @@ async function boot(t, opts = {}) {
 const is = (r, status, error) => assert.deepEqual([r.status, r.data?.error], [status, error]);
 
 test('khai sai địa chỉ thì không khởi động; bỏ trống thì chạy chung một địa chỉ', async t => {
-  for (const [siteUrl, staffUrl] of [['', STAFF], [PORTAL, PORTAL], [PORTAL, STAFF + '/'], [PORTAL, 'staff.localhost'], [PORTAL, 'http://admin.example.com'], [PORTAL, 'https://a.example.com/x']]) assert.throws(() => createServer({dbFile: ':memory:', siteUrl, staffUrl}), /SITE_URL|STAFF_URL/, siteUrl + ' ' + staffUrl);
+  for (const [siteUrl, staffUrl] of [['', STAFF], [PORTAL, PORTAL], [PORTAL, PORTAL + '.'], [PORTAL + '.', STAFF], ['https://a.example.com', 'https://a.example.com.'], [PORTAL, STAFF + '/'], [PORTAL, 'staff.localhost'], [PORTAL, 'http://admin.example.com'], [PORTAL, 'https://a.example.com/x']]) assert.throws(() => createServer({dbFile: ':memory:', siteUrl, staffUrl}), /SITE_URL|STAFF_URL/, siteUrl + ' ' + staffUrl);
   const server = createServer({dbFile: ':memory:', siteUrl: PORTAL, staffUrl: ''}); await new Promise(r => server.listen(0, '127.0.0.1', r)); t.after(() => { server.close(); server.closeAllConnections(); });
   const base = 'http://127.0.0.1:' + server.address().port, get = p => fetch(base + p, {redirect: 'manual'});
   assert.deepEqual(await (await get('/api/me')).json(), {user: null});
@@ -127,6 +127,7 @@ test('gỡ quyền: phiên chỉ còn đọc được lý do, cấp lại quyề
   assert.equal((await btc.staff('POST', '/expert-accounts/unlink', {user: id.btc, expert: 'ex1'})).status, 200);
   const dead = async () => {
     assert.deepEqual((await s.staff('GET', '/me')).data, {user: null, apart: true, ended: 'removed'}); assert.deepEqual((await s.staff('GET', '/me', undefined, {'X-Account': id.lam})).data.ended, 'removed');
+    assert.equal((await s.staff('GET', '/me', undefined, {'X-Account': ''})).data.ended, 'removed', 'trang đăng nhập không gửi mã tài khoản');
     assert.deepEqual((await s.staff('GET', '/me', undefined, {'X-Account': id.btc})).data, {user: null, apart: true}, 'trang của người khác không nhận lý do này');
     for (const k of [...MANAGE, ...REVIEW]) { const [m, u] = k.split(' '); is(await s.staff(m, u, m === 'GET' ? undefined : {user: id.lam}), 401, 'signed_out'); }
     assert.equal((await s.call(STAFF, 'GET', '/admin.html')).headers.location, '/staff-login.html');
@@ -137,5 +138,14 @@ test('gỡ quyền: phiên chỉ còn đọc được lý do, cấp lại quyề
   // Cán bộ, và quyền bị gỡ bởi bản mã cũ (không đánh dấu dòng).
   const c = await into('btc'); accounts.setStaff('btc@example.com', false); assert.equal((await c.staff('GET', '/me')).data.ended, 'removed'); accounts.setStaff('btc@example.com', true); assert.equal((await c.staff('GET', '/me')).data.user, null);
   const q = await into('btc'), qp = await into('btc', PORTAL); accounts.setStaff('btc@example.com', false); accounts.setStaff('btc@example.com', true); assert.equal((await q.staff('GET', '/me')).data.user, null, 'gỡ rồi cấp lại ngay'); assert.equal((await qp.portal('GET', '/me')).data.user, null);
-  const o = await into('btc'); db.prepare('UPDATE users SET staff=0 WHERE id=?').run(id.btc); is(await o.staff('GET', '/admin-state'), 401, 'signed_out'); db.prepare('UPDATE users SET staff=1 WHERE id=?').run(id.btc); is(await o.staff('GET', '/admin-state'), 401, 'signed_out');
+});
+test('quyền bị gỡ rồi cấp lại bởi bản mã cũ, không biết bảng staff_sessions: phiên trước đó không sống lại', async t => {
+  const {into, id, link, db} = await boot(t), row = who => db.prepare('SELECT * FROM expert_accounts WHERE user_id=?').get(id[who]); await link('lam', 'ex1'); await link('an', 'ex2');
+  const c = await into('btc'), s = await into('lam'), other = await into('an'), link1 = row('lam');
+  db.prepare('UPDATE users SET staff=0 WHERE id=?').run(id.btc); db.prepare('UPDATE users SET staff=1 WHERE id=?').run(id.btc);
+  db.prepare('DELETE FROM expert_accounts WHERE user_id=?').run(id.lam); db.prepare('INSERT INTO expert_accounts VALUES(?,?,?)').run(...Object.values(link1)); assert.deepEqual(row('lam'), link1);
+  is(await c.staff('GET', '/admin-state'), 401, 'signed_out'); is(await s.staff('GET', '/expert/state'), 401, 'signed_out'); assert.equal((await s.staff('GET', '/me')).data.ended, 'removed');
+  assert.equal((await other.staff('GET', '/expert/state')).status, 200, 'người khác không bị ảnh hưởng');
+  const again = await into('btc'); db.prepare('UPDATE users SET staff=1 WHERE id=?').run(id.btc); assert.equal((await again.staff('GET', '/admin-state')).status, 200, 'cấp quyền lần nữa không kết thúc phiên');
+  db.prepare('DELETE FROM users WHERE id=?').run(id.an); assert.equal(db.prepare('SELECT count(*) n FROM staff_sessions WHERE user_id=?').get(id.an).n, 0);
 });

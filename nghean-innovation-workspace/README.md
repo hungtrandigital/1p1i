@@ -133,6 +133,8 @@ Nối với trang quản trị:
   - Chuyên gia đã nộp phiếu rồi tự khai xung đột ở phân công sau: nếu cán bộ gửi yêu cầu tự tạo để thêm một phân công `withdrawn` cùng vòng thì hồ sơ lại hiện với họ. Gợi ý chưa thử: `lastOf` trả về lần tự khai khi nó mới hơn phiếu đã nộp.
 - Xác minh email khi đăng ký: hiện một địa chỉ IP tạo được 200 tài khoản mỗi giờ, và hạn mức hồ sơ tính theo từng tài khoản.
 - Phân trang `GET /api/submissions?after=`: hiện trả hết phần còn lại trong một lần.
+- Cookie phiên của cổng (`iw_session`) chưa có tiền tố `__Host-` như cookie ở địa chỉ quản trị.
+- Dòng phiên quản trị quá hạn không dùng được nữa nhưng chỉ được dọn ở lần đăng nhập quản trị kế tiếp.
 - Thời hạn giữ bản sao lưu: bản sao lưu cũ còn nội dung của tài khoản đã xóa cho tới khi bị xóa.
 
 ### Điểm AI

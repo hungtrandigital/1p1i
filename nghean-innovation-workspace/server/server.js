@@ -47,7 +47,7 @@ function readSites(siteUrl, staffUrl) {
   const [portal, staff] = [['SITE_URL', siteUrl], ['STAFF_URL', staffUrl]].map(([name, v]) => {
     let u; try { u = new URL(v); } catch { }
     const local = u && /^(localhost|127\.0\.0\.1|.+\.localhost)$/.test(u.hostname);
-    if (!u || u.origin !== v || !(u.protocol === 'https:' || u.protocol === 'http:' && local)) throw new Error(name + ' phải có dạng https://ten-mien, không có / cuối. Đang là: ' + (v || '(trống)'));
+    if (!u || u.origin !== v || u.hostname.endsWith('.') || !(u.protocol === 'https:' || u.protocol === 'http:' && local)) throw new Error(name + ' phải có dạng https://ten-mien, không có / cuối. Đang là: ' + (v || '(trống)'));
     return {origin: u.origin, host: u.host, port: u.protocol === 'https:' ? ':443' : ':80'};
   });
   if (portal.host === staff.host) throw new Error('STAFF_URL phải khác SITE_URL');

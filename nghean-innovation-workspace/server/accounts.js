@@ -72,6 +72,10 @@ function createAccounts(file, {now, demoEmail, split = false} = {}) {
   /* ---------- Phiên ở địa chỉ quản trị ----------
      pw: dấu của mật khẩu lúc đăng nhập. Bản mã cũ không biết bảng này, nên mật khẩu đổi trong lúc lùi bản vẫn làm phiên hết hiệu lực.
      ended: đã mất quyền. Dòng ở lại tới lúc hết hạn chỉ để trả lời lý do, không bao giờ dùng lại được, kể cả khi được cấp lại quyền. */
+  /* Trigger nằm trong cơ sở dữ liệu nên vẫn chạy khi lùi về bản mã không biết bảng staff_sessions. */
+  const END = "BEGIN UPDATE staff_sessions SET ended='removed' WHERE user_id=OLD.";
+  db.exec(`CREATE TRIGGER IF NOT EXISTS staff_rights_removed AFTER UPDATE OF staff ON users WHEN OLD.staff<>0 AND NEW.staff=0 ${END}id; END;
+    CREATE TRIGGER IF NOT EXISTS expert_rights_removed AFTER DELETE ON expert_accounts ${END}user_id; END;`);
   const clock = now || Date.now, mayManage = u => !!u.staff || !!experts.idOf(u);
   function openStaff(u) {
     const t = token();
@@ -83,13 +87,10 @@ function createAccounts(file, {now, demoEmail, split = false} = {}) {
   function staffSession(t, asked) {
     const s = t && get('SELECT * FROM staff_sessions WHERE hash=? AND expires>?', sha(t), clock()), u = s && row(s.user_id);
     if (!u || s.pw !== sha(u.password)) return {};
-    if (!s.ended && !mayManage(u)) run("UPDATE staff_sessions SET ended='removed' WHERE hash=?", s.hash); // quyền bị gỡ bởi bản mã cũ
     return s.ended || !mayManage(u) ? asked && asked !== u.id ? {} : {ended: 'removed'} : {user: u};
   }
-  function endRights(userId) {
-    run("UPDATE staff_sessions SET ended='removed' WHERE user_id=?", userId);
-    if (split) run('DELETE FROM sessions WHERE user_id=?', userId);
-  }
+  /* Mất quyền thì phiên ở cổng cũng kết thúc; phiên quản trị do trigger ở trên đánh dấu. */
+  const endRights = userId => { if (split) run('DELETE FROM sessions WHERE user_id=?', userId); };
   const signOutAll = userId => { for (const x of ['sessions', 'staff_sessions']) run('DELETE FROM ' + x + ' WHERE user_id=?', userId); };
   async function confirm(user, pw) {
     if (typeof pw !== 'string' || pw.length > 200 || !await checkPassword(pw, user.password)) throw new Problem(403, 'password_wrong');
