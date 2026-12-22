@@ -11,7 +11,7 @@ docker compose up -d --wait  # PostgreSQL 18 ở 127.0.0.1:15437
 npm run check && npm test
 ```
 
-File test đặt tên `*.spec.ts`, không phải `*.test.ts`: `deploy/staging.sh` chạy `node --test` ở thư mục cha, nơi không cài thư viện của backend, nên `*.test.ts` sẽ làm hỏng lần deploy staging.
+File test đặt tên `*.spec.ts`, không phải `*.test.ts`: `deploy/deploy.sh` chạy `node --test` ở thư mục cha, nơi không cài thư viện của backend, nên `*.test.ts` sẽ làm hỏng lần deploy.
 
 ## Hợp đồng
 
