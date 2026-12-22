@@ -38,6 +38,14 @@ Script lấy mã từ commit trên `origin/main`, chạy `node --test`, sao lưu
 - Bản đang chạy: file `DEPLOYED` trong thư mục ứng dụng trên máy chủ.
 - Máy chạy script cần khóa SSH và `git config staging.ssh <user@host>`. Địa chỉ máy chủ không ghi trong repo.
 
+## Tài khoản xem thử trên staging
+
+`DEMO_EMAIL` và `DEMO_PASSWORD` nằm trong file `.env` ở thư mục ứng dụng trên máy chủ (quyền 600), không nằm trong repo. Script deploy không đọc hay ghi file này. Sửa `.env` xong thì chạy `docker compose up -d`.
+
+Đặt hai biến là công khai một tài khoản vào được trang quản trị cho bất kỳ ai có link.
+
+**Bắt buộc trước khi đưa kho dữ liệu chung của trang quản trị (PR 16) lên staging:** xóa hai biến khỏi `.env`, chạy `docker compose up -d`, rồi đổi mật khẩu tài khoản đó bằng liên kết từ `cli.js reset` và kiểm tra mật khẩu cũ không còn đăng nhập được. Từ lúc đó trang quản trị hiện hồ sơ và email thật của người gửi.
+
 ## Quay lại bản cũ
 
 ```bash

@@ -36,6 +36,7 @@ function readBody(req) {
   });
 }
 
+const DEMO_API = new Set(['POST /lang', 'GET /state', 'PUT /state', 'POST /credits/visit', 'POST /credits/spend', 'POST /credits/topup']);
 function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustProxy = false, adminOpen = false, demoEmail = '', demoPassword = '', now}) {
   const accounts = createAccounts(dbFile, {now}), limit = limiter(), cache = new Map();
   // Tài khoản xem thử: ai cũng đọc được mật khẩu, nên không cho đổi, đặt lại hay xóa qua web. Lệnh reset trong cli.js vẫn dùng được.
@@ -74,7 +75,8 @@ function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustP
     if (!user) throw new Problem(401, 'signed_out');
     // Trình duyệt có thể đang hiện tài khoản khác với cookie: chỉ sửa khi hai bên khớp.
     if (['PATCH /me', 'DELETE /me', 'POST /lang', 'POST /password', 'POST /credits/visit', 'POST /credits/spend', 'POST /credits/topup'].includes(key) && body.user !== user.id) throw new Problem(409, 'account_changed');
-    if (['POST /password', 'DELETE /me'].includes(key) && isDemo(user.email)) throw new Problem(403, 'demo_locked');
+    // Tài khoản xem thử chỉ dùng được các API trong DEMO_API. API mới, nhất là API cán bộ, mặc định bị chặn.
+    if (isDemo(user.email) && !DEMO_API.has(key)) throw new Problem(403, 'demo_locked');
     if (key === 'PATCH /me') return json(res, 200, {user: accounts.update(user, body)});
     if (key === 'POST /lang') { accounts.setLang(user, body.lang); return json(res, 200, {ok: true}); }
     if (key === 'POST /password') { limit('pw ' + user.id, 10, 15); const t = await accounts.changePassword(user, body); return json(res, 200, {ok: true}, {'Set-Cookie': cookie(req, t, accounts.sessionSeconds)}); }

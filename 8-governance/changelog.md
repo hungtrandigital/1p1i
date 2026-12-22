@@ -4,6 +4,7 @@ For each change, record the date, reason, affected paths, and verification.
 
 | Date | Change | Verification |
 |---|---|---|
+| 2026-12-22 | The shared demo account is limited to an allow-list of APIs, so it cannot read other people's submissions, edit its profile, change its password or be deleted; new APIs are blocked for it by default. Staging passes its credentials from a server-side `.env`, with a mandatory removal step before the shared admin store goes live. | `node --test`, including a staff demo account refused by each blocked API |
 | 2026-12-22 | AI points moved to a server ledger: 1,000 points a day that expire after 7 days, soonest-to-expire used first, retries charged once. Adds two database tables and converts old balances once, capped at 100,000. | `node --test` including failing-first tests for the review findings; browser check |
 | 2026-12-22 | Rehearsed staging recovery and documented it in `nghean-innovation-workspace/deploy/README.md`: automatic restore after a broken build, database restore, code rollback, and what to do after a database structure change. The deploy script now also checks the restored build. | Broken build and database restore in a temporary container; `--rollback` on staging and back |
 | 2026-12-22 | Replaced the portal's challenge cards with ruled rows (who needs it, what they need, how it is measured) and one featured challenge on the home page. | `node --test`; browser check of filter, search, load more, open and back at 1440, 920 and 375px |
