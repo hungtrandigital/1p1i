@@ -84,7 +84,10 @@ echo "Sao lưu: ~/$1/$b"; [ $restart = 1 ] && echo "Đã khởi động lại m�
 R
 fi
 
-staff=$(staff_url); where=$SITE${staff:+ và $staff}
+staff=$(staff_url)
+# Lùi về bản chưa hiểu STAFF_URL thì cả hai địa chỉ lại chạy như cổng, dù biến còn đặt.
+if [ -n "$staff" ] && ! grep -q STAFF_URL server/server.js; then echo "Bản $v chưa hiểu STAFF_URL: trang admin nằm chung với cổng."; staff=; fi
+where=$SITE${staff:+ và $staff}
 echo "== Kiểm tra trang thật: $where"
 bad=0; bash "$(dirname "$self")/check.sh" dist "$v" "$SITE" "$staff" || bad=1
 [ "$(demo "${staff:-$SITE}")" = "$demo_before" ] || { echo "Sai: khung tài khoản xem thử trước đó $demo_before, giờ không còn như vậy. Xem ~/$APP/.env."; bad=1; }

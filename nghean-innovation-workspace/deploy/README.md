@@ -46,11 +46,15 @@ Script lấy mã từ commit trên `origin/main`, chạy `node --test`, sao lưu
 
 Bật theo thứ tự:
 
-1. Deploy bản máy chủ đã hiểu `STAFF_URL`.
+1. Deploy bản máy chủ đã hiểu `STAFF_URL`, chưa đặt biến. Người dùng không thấy gì đổi.
 2. Trên Cloudflare, trong tunnel đang phục vụ cổng, thêm public hostname trỏ tới đúng dịch vụ của cổng (`http://127.0.0.1:18171`), không đặt HTTP Host Header: máy chủ phân biệt hai địa chỉ bằng Host.
-3. Thêm `STAFF_URL` vào `.env`, chạy `docker compose up -d`, rồi `deploy/staging.sh --check`.
+3. Nhờ cán bộ mở trang admin ở địa chỉ cũ và bấm nút tải dữ liệu nếu trang có hiện. Dữ liệu cũ lưu trong trình duyệt không theo sang địa chỉ mới.
+4. Báo cán bộ và chuyên gia rằng họ sẽ đăng nhập lại ở địa chỉ mới.
+5. Thêm `STAFF_URL` vào `.env`, chạy `docker compose up -d`, xem `docker compose ps` rồi chạy `deploy/staging.sh --check`. Giá trị sai thì máy chủ từ chối khởi động và **cả cổng cũng ngừng**: xóa biến, chạy lại `docker compose up -d`.
 
-Tắt: xóa biến, chạy `docker compose up -d`, rồi `--check`. Script đọc `STAFF_URL` từ container đang chạy. Khi có biến này, script kiểm thêm: file `admin*` ở cổng phải chuyển sang địa chỉ quản trị, khách ở địa chỉ quản trị phải bị chuyển về một trang cũng ở đó, và khung tài khoản xem thử chỉ có ở địa chỉ quản trị.
+Tắt: xóa biến, chạy `docker compose up -d`, rồi `--check`.
+
+Script đọc `STAFF_URL` từ container đang chạy. Khi có biến này, `deploy/check.sh` kiểm từng file ở cả hai địa chỉ: cổng không phục vụ file admin nào, địa chỉ quản trị chỉ phục vụ trang đăng nhập và các file dùng chung cho khách, API cán bộ và khung tài khoản xem thử chỉ có ở địa chỉ quản trị.
 
 ## Tài khoản xem thử trên staging
 
