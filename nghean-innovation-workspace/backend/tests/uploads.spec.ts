@@ -67,5 +67,5 @@ test('bản quét phiếu giấy: điều phối mở được, người có th�
   await t.minutes(k, r.id, coord); assert.deepEqual([await open(A, scan), await open(A, loose)], ['ok', 'not_found']);
 });
 test('mỗi worktree một tên Docker, một cổng, một dải mạng', () => {
-  const x = placeOf('F:\\a\\backend\\'), y = placeOf('F:/b/backend/'); assert.deepEqual(placeOf('f:/a/backend/'), x); assert.notEqual(x.name, y.name); assert.notEqual(x.port, y.port); assert.notEqual(x.subnet, y.subnet); assert.match(x.subnet, /^10\.250\.\d{1,3}\.\d{1,3}\/28$/);
+  const x = placeOf('F:\\a\\backend\\'), y = placeOf('F:/b/backend/'); assert.deepEqual(placeOf('f:/a/backend/'), x); assert.notEqual(x.name, y.name); assert.notEqual(x.port, y.port); assert.notEqual(x.app, y.app); assert.ok(x.app >= 30000 && x.app < 40000 && x.app % 2 === 0); assert.notEqual(x.subnet, y.subnet); assert.match(x.subnet, /^10\.250\.\d{1,3}\.\d{1,3}\/28$/);
 });

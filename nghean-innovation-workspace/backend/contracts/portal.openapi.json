@@ -16,6 +16,1267 @@
   }
  ],
  "paths": {
+  "/auth/register": {
+   "post": {
+    "operationId": "register",
+    "summary": "Đăng ký; luôn trả 202",
+    "description": "Ai gọi được: Mọi người.",
+    "x-permission": "public",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "email",
+         "password",
+         "name",
+         "org",
+         "phone"
+        ],
+        "properties": {
+         "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+         },
+         "password": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 200
+         },
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+         },
+         "org": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "phone": {
+          "anyOf": [
+           {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 30,
+            "description": "Số điện thoại, viết kiểu nào cũng được; trả về dạng 0xxxxxxxxx hoặc +xx"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Thành công"
+     },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`too_many`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/auth/verify-email": {
+   "post": {
+    "operationId": "verifyEmail",
+    "summary": "Xác minh email",
+    "description": "Ai gọi được: Mọi người.",
+    "x-permission": "public",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "token"
+        ],
+        "properties": {
+         "token": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 200
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Thành công"
+     },
+     "400": {
+      "description": "`invalid_request`, `token_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/auth/login": {
+   "post": {
+    "operationId": "login",
+    "summary": "Đăng nhập",
+    "description": "Ai gọi được: Mọi người.",
+    "x-permission": "public",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "email",
+         "password"
+        ],
+        "properties": {
+         "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+         },
+         "password": {
+          "type": "string",
+          "maxLength": 200
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PortalAccount"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`too_many`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/auth/logout": {
+   "post": {
+    "operationId": "logout",
+    "summary": "Đăng xuất",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "account.read",
+    "parameters": [
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Thành công"
+     },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`, `duplicate`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/auth/password/forgot": {
+   "post": {
+    "operationId": "forgotPassword",
+    "summary": "Xin đặt lại mật khẩu; luôn trả 202",
+    "description": "Ai gọi được: Mọi người.",
+    "x-permission": "public",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "email"
+        ],
+        "properties": {
+         "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Thành công"
+     },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`too_many`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/auth/password/reset": {
+   "post": {
+    "operationId": "resetPassword",
+    "summary": "Đặt lại mật khẩu",
+    "description": "Ai gọi được: Mọi người.",
+    "x-permission": "public",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "token",
+         "password"
+        ],
+        "properties": {
+         "token": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 200
+         },
+         "password": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 200
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Thành công"
+     },
+     "400": {
+      "description": "`invalid_request`, `token_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`too_many`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/me": {
+   "get": {
+    "operationId": "getMe",
+    "summary": "Tài khoản của tôi",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "account.read",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PortalAccount"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateMe",
+    "summary": "Sửa thông tin",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "account.update",
+    "parameters": [
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "version",
+         "name",
+         "org",
+         "phone"
+        ],
+        "properties": {
+         "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+         },
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+         },
+         "org": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "phone": {
+          "anyOf": [
+           {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 30,
+            "description": "Số điện thoại, viết kiểu nào cũng được; trả về dạng 0xxxxxxxxx hoặc +xx"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PortalAccount"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/me/password": {
+   "post": {
+    "operationId": "changePassword",
+    "summary": "Đổi mật khẩu, đăng xuất nơi khác",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "account.update",
+    "parameters": [
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "current",
+         "next"
+        ],
+        "properties": {
+         "current": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "next": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 200
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Thành công"
+     },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`, `duplicate`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`too_many`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/me/erase": {
+   "post": {
+    "operationId": "eraseMe",
+    "summary": "Xóa tài khoản và nội dung",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "account.erase",
+    "parameters": [
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "Mới cho mỗi lần bấm, giữ nguyên khi gửi lại",
+      "schema": {
+       "type": "string",
+       "pattern": "^[\\w-]{8,100}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "password"
+        ],
+        "properties": {
+         "password": {
+          "type": "string",
+          "maxLength": 200
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Thành công"
+     },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`too_many`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/catalog": {
+   "get": {
+    "operationId": "getCatalog",
+    "summary": "Danh mục",
+    "description": "Ai gọi được: Mọi người.",
+    "x-permission": "public",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CatalogView"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
   "/problems": {
    "get": {
     "operationId": "listProblems",
@@ -224,8 +1485,48 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `cursor_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -360,8 +1661,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -372,740 +1723,6 @@
      }
     },
     "security": []
-   }
-  },
-  "/catalog": {
-   "get": {
-    "operationId": "getCatalog",
-    "summary": "Danh mục",
-    "description": "Ai gọi được: Mọi người.",
-    "x-permission": "public",
-    "parameters": [],
-    "responses": {
-     "200": {
-      "description": "Thành công",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/CatalogView"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    },
-    "security": []
-   }
-  },
-  "/auth/register": {
-   "post": {
-    "operationId": "register",
-    "summary": "Đăng ký; luôn trả 202",
-    "description": "Ai gọi được: Mọi người.",
-    "x-permission": "public",
-    "parameters": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "required": [
-         "email",
-         "password",
-         "name",
-         "org",
-         "phone"
-        ],
-        "properties": {
-         "email": {
-          "type": "string",
-          "format": "email",
-          "maxLength": 254
-         },
-         "password": {
-          "type": "string",
-          "minLength": 10,
-          "maxLength": 200
-         },
-         "name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200,
-          "pattern": "\\S"
-         },
-         "org": {
-          "type": "string",
-          "maxLength": 200
-         },
-         "phone": {
-          "anyOf": [
-           {
-            "type": "string",
-            "minLength": 8,
-            "maxLength": 30,
-            "description": "Số điện thoại, viết kiểu nào cũng được; trả về dạng 0xxxxxxxxx hoặc +xx"
-           },
-           {
-            "type": "null"
-           }
-          ]
-         }
-        },
-        "additionalProperties": false
-       }
-      }
-     }
-    },
-    "responses": {
-     "202": {
-      "description": "Thành công"
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    },
-    "security": []
-   }
-  },
-  "/auth/verify-email": {
-   "post": {
-    "operationId": "verifyEmail",
-    "summary": "Xác minh email",
-    "description": "Ai gọi được: Mọi người.",
-    "x-permission": "public",
-    "parameters": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "required": [
-         "token"
-        ],
-        "properties": {
-         "token": {
-          "type": "string",
-          "minLength": 20,
-          "maxLength": 200
-         }
-        },
-        "additionalProperties": false
-       }
-      }
-     }
-    },
-    "responses": {
-     "204": {
-      "description": "Thành công"
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    },
-    "security": []
-   }
-  },
-  "/auth/login": {
-   "post": {
-    "operationId": "login",
-    "summary": "Đăng nhập",
-    "description": "Ai gọi được: Mọi người.",
-    "x-permission": "public",
-    "parameters": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "required": [
-         "email",
-         "password"
-        ],
-        "properties": {
-         "email": {
-          "type": "string",
-          "format": "email",
-          "maxLength": 254
-         },
-         "password": {
-          "type": "string",
-          "maxLength": 200
-         }
-        },
-        "additionalProperties": false
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Thành công",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/PortalAccount"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    },
-    "security": []
-   }
-  },
-  "/auth/logout": {
-   "post": {
-    "operationId": "logout",
-    "summary": "Đăng xuất",
-    "description": "Ai gọi được: Tác giả.",
-    "x-permission": "account.read",
-    "parameters": [
-     {
-      "name": "X-Account",
-      "in": "header",
-      "required": true,
-      "description": "ID tài khoản đang hiện trên trang",
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     }
-    ],
-    "responses": {
-     "204": {
-      "description": "Thành công"
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/auth/password/forgot": {
-   "post": {
-    "operationId": "forgotPassword",
-    "summary": "Xin đặt lại mật khẩu; luôn trả 202",
-    "description": "Ai gọi được: Mọi người.",
-    "x-permission": "public",
-    "parameters": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "required": [
-         "email"
-        ],
-        "properties": {
-         "email": {
-          "type": "string",
-          "format": "email",
-          "maxLength": 254
-         }
-        },
-        "additionalProperties": false
-       }
-      }
-     }
-    },
-    "responses": {
-     "202": {
-      "description": "Thành công"
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    },
-    "security": []
-   }
-  },
-  "/auth/password/reset": {
-   "post": {
-    "operationId": "resetPassword",
-    "summary": "Đặt lại mật khẩu",
-    "description": "Ai gọi được: Mọi người.",
-    "x-permission": "public",
-    "parameters": [],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "required": [
-         "token",
-         "password"
-        ],
-        "properties": {
-         "token": {
-          "type": "string",
-          "minLength": 20,
-          "maxLength": 200
-         },
-         "password": {
-          "type": "string",
-          "minLength": 10,
-          "maxLength": 200
-         }
-        },
-        "additionalProperties": false
-       }
-      }
-     }
-    },
-    "responses": {
-     "204": {
-      "description": "Thành công"
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    },
-    "security": []
-   }
-  },
-  "/me": {
-   "get": {
-    "operationId": "getMe",
-    "summary": "Tài khoản của tôi",
-    "description": "Ai gọi được: Tác giả.",
-    "x-permission": "account.read",
-    "parameters": [],
-    "responses": {
-     "200": {
-      "description": "Thành công",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/PortalAccount"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   },
-   "put": {
-    "operationId": "updateMe",
-    "summary": "Sửa thông tin",
-    "description": "Ai gọi được: Tác giả.",
-    "x-permission": "account.update",
-    "parameters": [
-     {
-      "name": "X-Account",
-      "in": "header",
-      "required": true,
-      "description": "ID tài khoản đang hiện trên trang",
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "required": [
-         "version",
-         "name",
-         "org",
-         "phone"
-        ],
-        "properties": {
-         "version": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
-         },
-         "name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200,
-          "pattern": "\\S"
-         },
-         "org": {
-          "type": "string",
-          "maxLength": 200
-         },
-         "phone": {
-          "anyOf": [
-           {
-            "type": "string",
-            "minLength": 8,
-            "maxLength": 30,
-            "description": "Số điện thoại, viết kiểu nào cũng được; trả về dạng 0xxxxxxxxx hoặc +xx"
-           },
-           {
-            "type": "null"
-           }
-          ]
-         }
-        },
-        "additionalProperties": false
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Thành công",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/PortalAccount"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/me/password": {
-   "post": {
-    "operationId": "changePassword",
-    "summary": "Đổi mật khẩu, đăng xuất nơi khác",
-    "description": "Ai gọi được: Tác giả.",
-    "x-permission": "account.update",
-    "parameters": [
-     {
-      "name": "X-Account",
-      "in": "header",
-      "required": true,
-      "description": "ID tài khoản đang hiện trên trang",
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "required": [
-         "current",
-         "next"
-        ],
-        "properties": {
-         "current": {
-          "type": "string",
-          "maxLength": 200
-         },
-         "next": {
-          "type": "string",
-          "minLength": 10,
-          "maxLength": 200
-         }
-        },
-        "additionalProperties": false
-       }
-      }
-     }
-    },
-    "responses": {
-     "204": {
-      "description": "Thành công"
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/me/erase": {
-   "post": {
-    "operationId": "eraseMe",
-    "summary": "Xóa tài khoản và nội dung",
-    "description": "Ai gọi được: Tác giả.",
-    "x-permission": "account.erase",
-    "parameters": [
-     {
-      "name": "X-Account",
-      "in": "header",
-      "required": true,
-      "description": "ID tài khoản đang hiện trên trang",
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     },
-     {
-      "name": "Idempotency-Key",
-      "in": "header",
-      "required": true,
-      "description": "Mới cho mỗi lần bấm, giữ nguyên khi gửi lại",
-      "schema": {
-       "type": "string",
-       "pattern": "^[\\w-]{8,100}$"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "required": [
-         "password"
-        ],
-        "properties": {
-         "password": {
-          "type": "string",
-          "maxLength": 200
-         }
-        },
-        "additionalProperties": false
-       }
-      }
-     }
-    },
-    "responses": {
-     "202": {
-      "description": "Thành công"
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/notifications": {
-   "get": {
-    "operationId": "listNotifications",
-    "summary": "Thông báo",
-    "description": "Ai gọi được: Tác giả.",
-    "x-permission": "notification.read",
-    "parameters": [
-     {
-      "name": "limit",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "minimum": 1,
-       "maximum": 100,
-       "default": 25
-      }
-     },
-     {
-      "name": "cursor",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "maxLength": 500
-      }
-     },
-     {
-      "name": "unread",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "boolean"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Thành công",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "required": [
-          "items",
-          "nextCursor"
-         ],
-         "properties": {
-          "items": {
-           "type": "array",
-           "items": {
-            "$ref": "#/components/schemas/Notification"
-           }
-          },
-          "nextCursor": {
-           "anyOf": [
-            {
-             "type": "string"
-            },
-            {
-             "type": "null"
-            }
-           ]
-          }
-         },
-         "additionalProperties": false
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/notifications/read": {
-   "post": {
-    "operationId": "readNotifications",
-    "summary": "Đánh dấu đã đọc",
-    "description": "Ai gọi được: Tác giả.",
-    "x-permission": "notification.read",
-    "parameters": [
-     {
-      "name": "X-Account",
-      "in": "header",
-      "required": true,
-      "description": "ID tài khoản đang hiện trên trang",
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "required": [
-         "ids"
-        ],
-        "properties": {
-         "ids": {
-          "type": "array",
-          "items": {
-           "type": "string",
-           "format": "uuid"
-          },
-          "minItems": 1,
-          "maxItems": 100
-         }
-        },
-        "additionalProperties": false
-       }
-      }
-     }
-    },
-    "responses": {
-     "204": {
-      "description": "Thành công"
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
    }
   },
   "/proposals": {
@@ -1227,8 +1844,48 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `cursor_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -1391,8 +2048,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -1489,8 +2226,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -1670,8 +2457,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -1861,8 +2728,48 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `cursor_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -1943,8 +2850,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -1984,8 +2971,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2047,8 +3084,68 @@
      "204": {
       "description": "Thành công"
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2123,8 +3220,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2181,7 +3358,8 @@
         "type": "object",
         "required": [
          "version",
-         "draftVersion"
+         "draftVersion",
+         "fileIds"
         ],
         "properties": {
          "version": {
@@ -2193,6 +3371,16 @@
           "type": "integer",
           "minimum": 1,
           "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+         },
+         "fileIds": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "maxItems": 100,
+          "uniqueItems": true,
+          "description": "Các tệp đang hiện trong bản soạn. Thành viên khác vừa thêm hay bỏ tệp thì version_conflict"
          }
         },
         "additionalProperties": false
@@ -2211,8 +3399,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2300,8 +3568,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2376,8 +3724,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2471,8 +3869,98 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`too_many`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2542,8 +4030,68 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2629,8 +4177,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2711,8 +4339,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2784,8 +4492,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`, `token_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2866,8 +4654,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2919,8 +4787,68 @@
      "204": {
       "description": "Thành công"
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`, `duplicate`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2961,8 +4889,321 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/notifications": {
+   "get": {
+    "operationId": "listNotifications",
+    "summary": "Thông báo",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "notification.read",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     {
+      "name": "unread",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "items",
+          "nextCursor"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Notification"
+           }
+          },
+          "nextCursor": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`invalid_request`, `cursor_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/notifications/read": {
+   "post": {
+    "operationId": "readNotifications",
+    "summary": "Đánh dấu đã đọc",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "notification.read",
+    "parameters": [
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "ids"
+        ],
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "minItems": 1,
+          "maxItems": 100
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Thành công"
+     },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`, `duplicate`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {

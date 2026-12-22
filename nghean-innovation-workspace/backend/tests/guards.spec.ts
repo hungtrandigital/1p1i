@@ -105,6 +105,19 @@ test('phiếu giấy chỉ trỏ được tới bản quét sạch của chính 
   const {u, coord} = await people(), a = await t.author(), c = await t.draft(a, u), other = await t.draft(a, u); await t.submit(c, a); const r = await t.round(c, coord, [await t.expert()]);
   for (const [f, want] of [[await t.file(t.staff, c, coord, false), 'file_ref'], [await t.file(t.staff, other, coord), 'file_ref'], [await t.file(t.staff, c, coord), 'ok']] as const) assert.equal(await by(t.inTx(t.staff, async tx => { const audit_id = await audit(tx, t.actor('staff', coord), {action: 'assignment.attach_paper', subject: ['assignment', r.assignments[0]!], caseId: c}), x = await tx.selectFrom('files').selectAll().where('id', '=', f).executeTakeFirstOrThrow(); await tx.insertInto('reviews').values({assignment_id: r.assignments[0]!, channel: 'paper', submitted_by: coord, audit_id, paper_file_id: f, paper_sha256: x.sha256, paper_size: x.size_bytes}).execute(); })), want);
 });
+test('gỡ tài khoản chuyên gia: dấu cùng một người của tài khoản đó chuyển sang chuyên gia', async () => {
+  const {u} = await people(), s = await t.person('expert', ['expert']), e = await t.expert(s), a = await t.author(), c = await t.draft(a, u); await t.submit(c, a);
+  await t.staff.insertInto('staff_portal_links').values({staff_account_id: s, portal_account_id: a, source: 'declared'}).execute(); await t.staff.updateTable('experts').set({account_id: null}).where('id', '=', e).execute(); assert.equal(await own({expert: e}, c), true);
+});
+test('xóa tài khoản: email chỉ còn ở phiên bản đã nộp vẫn được nhận ra', async () => {
+  const {u, coord} = await people(), mark = 'emailbancu', mail = mark + '@example.test', c = await direct(u, coord, [{name: mark, email: mail}]), a = await t.author(mail, mark); await verify(a);
+  await t.owner.updateTable('case_members').set({email: 'emailmoi@example.test'}).where('case_id', '=', c).execute(); await erase(a); assert.deepEqual(await columnsWith(mark), []);
+});
+test('số điện thoại chỉ có một dạng ở mọi bảng; nơi hỗ trợ nhận số nước ngoài', async () => {
+  const put = (phone: string) => by(t.staff.insertInto('experts').values({name: 'x', phone, sectors: sql`ARRAY['urban']` as never}).execute()); assert.deepEqual([await put('+84912345678'), await put('0912345678'), await put('+12025550100')], ['23514', 'ok', 'ok']);
+  const support = (phone: string) => by(t.staff.updateTable('support_contact').set({phone}).execute()); assert.deepEqual([await support('+84912345678'), await support('+12025550100'), await support('02380000000')], ['23514', 'ok', 'ok']);
+  const {rows} = await sql<{t: string; d: string}>`SELECT conrelid::regclass::text t, pg_get_constraintdef(oid) d FROM pg_constraint WHERE contype = 'c' AND pg_get_constraintdef(oid) ~ '(phone|login) ~'`.execute(t.owner); assert.equal(rows.length, 5); for (const r of rows) assert.ok(r.d.includes('(?!84)'), r.t);
+});
 test('mã hồ sơ đã cấp không đổi được; cột ngoài phần việc thì không sửa được', async () => {
   const {u} = await people(), a = await t.author(), c = await t.draft(a, u); await t.submit(c, a); assert.equal(await by(t.portal.updateTable('cases').set({code: 'SK-2026-9999'}).where('id', '=', c).execute()), 'keep_code');
   const d = await t.draft(a, u); assert.equal(await t.code(t.portal.updateTable('cases').set({code: 'SK-GIA'}).where('id', '=', d).execute()), '23514');

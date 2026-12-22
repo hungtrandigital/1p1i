@@ -28,4 +28,8 @@ export function waitsForMe(who: Who & {accountId: string}, c: Pending): boolean 
   if (!widest(who, 'case.classify') || (c.handlerId && c.handlerId !== who.accountId)) return false;
   return ['received', 'review', 'eligible', 'decided'].includes(c.status) || (r?.state === 'open' && (r.ready || r.short));
 }
+/* Căn cứ của lệnh nằm ở bản ghi con mà trang có thể tải riêng (biên bản, tập phiếu, tệp): người gọi gửi đúng cái họ đang xem. So sau sameVersion, trong khóa dòng cha. */
+export function sameBasis(path: string, sent: string | readonly string[], current: string | readonly string[], version: number) {
+  const a = new Set([sent].flat()), b = new Set([current].flat()); if (a.size !== b.size || [...b].some(x => !a.has(x))) throw new Problem('version_conflict', {currentVersion: version, fields: [{path: 'body/' + path, code: 'stale'}]});
+}
 export function sameVersion(sent: number, current: number) { if (sent !== current) throw new Problem('version_conflict', {currentVersion: current}); }

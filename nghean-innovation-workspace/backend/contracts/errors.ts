@@ -1,4 +1,5 @@
 import {Type} from 'typebox';
+import type {Route} from './route.ts';
 /* Mã lỗi và HTTP tương ứng. Giao diện rẽ nhánh theo mã; câu chữ ở đây là câu mặc định. */
 export const ERRORS = {
   invalid_request: [400, 'Dữ liệu gửi lên chưa đúng.'],
@@ -29,6 +30,16 @@ export const ERRORS = {
   unavailable: [503, 'Máy chủ tạm thời chưa sẵn sàng.'],
 } as const satisfies Record<string, readonly [number, string]>;
 export type ErrorCode = keyof typeof ERRORS;
+/* Mã lỗi một route có thể trả, suy từ hợp đồng của chính nó; `wrong_host`, `internal`, `unavailable`, `not_implemented` có ở mọi route nên không liệt kê. Thừa thì được, thiếu thì test API giả báo. */
+export function errorsOf(app: 'portal' | 'staff', r: Route): ErrorCode[] {
+  const has = (s: unknown, ...names: string[]) => names.some(n => n in ((s as {properties?: object} | undefined)?.properties ?? {})), write = r.method !== 'GET', open = r.access === 'public', member = !open && r.access !== 'pre_mfa', signIn = r.path === '/auth/login', change = write && member;
+  const on: Partial<Record<ErrorCode, boolean>> = {
+    invalid_request: write || !!r.params || !!r.query, cursor_invalid: has(r.query, 'cursor'), idempotency_required: !!r.key, token_invalid: has(r.body, 'token'), unauthenticated: !open || signIn, account_suspended: app === 'staff' && (!open || signIn),
+    forbidden: member, mfa_required: app === 'staff' && member, origin_refused: write, own_case: app === 'staff' && member && /^(case|problem|note|record|follow|assignment|review|minutes|decision|audit|expert\.read)/.test(r.access), not_found: !!r.params || has(r.body, 'token') || change || has(r.query, 'forCase'),
+    account_changed: !open, version_conflict: has(r.body, 'version', 'basedOn') || has(r.query, 'version'), state_conflict: change || !!r.download, duplicate: change, idempotency_in_progress: !!r.key, idempotency_mismatch: !!r.key, too_large: !!r.body || !!r.upload, unsupported_type: !!r.body || !!r.upload, rule_failed: write && (!!r.body || member), too_many: has(r.body, 'password', 'current', 'email'),
+  };
+  return (Object.keys(ERRORS) as ErrorCode[]).filter(c => on[c]);
+}
 
 export const FieldError = Type.Object({path: Type.String(), code: Type.String()}, {additionalProperties: false});
 export const ErrorBody = Type.Object({
