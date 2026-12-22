@@ -165,7 +165,7 @@ test('thống kê gợi ý không mất khi có bản mới, tóm tắt nhiều 
 
 test('dữ liệu bản 1 được giữ khi nâng cấp', () => {
   const old = JSON.parse(JSON.stringify(boot().api.db)); old.v = 1; old.cases[0].status = 'closed'; old.problems.find(p => p.id === 'na1').data.area = 'Cũ';
-  const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db,findProblem})', {console, localStorage: {getItem: k => k.includes('admin') ? JSON.stringify(old) : null, setItem() {}}});
+  const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db,findProblem})', {console, TextEncoder, localStorage: {getItem: k => k.includes('admin') ? JSON.stringify(old) : null, setItem() {}}});
   assert.deepEqual([api.db.v, api.db.cases[0].status, api.findProblem('na1').data.area], [2, 'closed', 'Toàn tỉnh']);
 });
 
@@ -208,7 +208,7 @@ test('chỉ số có mẫu số khớp dữ liệu', () => {
 test('danh mục mới được thêm vào dữ liệu đã lưu mà không ghi đè', () => {
   const t = boot(), db = JSON.parse(JSON.stringify(t.api.db));
   db.problems = db.problems.filter(p => p.id !== 'na28'); db.problems.find(p => p.id === 'na1').data.title = 'Đã sửa';
-  const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({findProblem})', {console, localStorage: {getItem: k => k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
+  const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({findProblem})', {console, TextEncoder, localStorage: {getItem: k => k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
   assert.ok(api.findProblem('na28')); assert.equal(api.findProblem('na1').data.title, 'Đã sửa');
 });
 
@@ -220,7 +220,7 @@ test('tên minh họa mới thay tên cũ mà không đụng dữ liệu ngườ
   m('m3').author = {name: 'Cá nhân mẫu 03', org: 'Đơn vị mẫu', email: ''}; m('m9').decision.ref = 'KQ-MAU-01'; m('m9').assignments[0].review.scores.fit.reason = 'Nhận xét mẫu cho tiêu chí mức độ đáp ứng.';
   p('na1').data.contact = 'Đầu mối mẫu'; p('na2').data.contact = 'Người đã sửa'; p('bt-m1').data.org = 'Đơn vị hạ tầng (mẫu)';
   log('Phân công chuyên gia', 'Chuyên gia 1, Chuyên gia 2'); log('Thu hồi phân công', 'Chuyên gia 3: Chuyên gia 1 thay thế'); log('Giao cán bộ phụ trách', 'Cán bộ 2 (mẫu), ưu tiên');
-  const load = db => vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db,findCase,findProblem,actorName,STAFF})', {console, localStorage: {getItem: k => k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
+  const load = db => vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db,findCase,findProblem,actorName,STAFF})', {console, TextEncoder, localStorage: {getItem: k => k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
   const api = load(old), details = api.db.log.slice(-3).map(l => l.detail);
   assert.equal(api.findCase('m3').author.name, 'Phan Thị Thu Hiên'); assert.equal(api.findCase('m1').status, 'review');
   assert.deepEqual([api.findCase(id).author.name, api.findCase(id).author.org, api.findProblem('na2').data.contact], ['Cá nhân mẫu 03', 'Đơn vị mẫu', 'Người đã sửa']);
@@ -232,7 +232,7 @@ test('tên minh họa mới thay tên cũ mà không đụng dữ liệu ngườ
 
 test('danh sách chuyên gia: hồ sơ, lĩnh vực, khối lượng việc', () => {
   const src = read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({actors,DIMS,expertLoad,expertCases,workload,execute,db})';
-  const api = vm.runInNewContext(src, {console, localStorage: {getItem: () => null, setItem() {}}}), experts = api.actors().filter(a => a.role === 'expert');
+  const api = vm.runInNewContext(src, {console, TextEncoder, localStorage: {getItem: () => null, setItem() {}}}), experts = api.actors().filter(a => a.role === 'expert');
   assert.equal(experts.length, 10); assert.equal(new Set(experts.map(e => e.name)).size, 10);
   for (const e of experts) { assert.ok(e.title && e.org && e.field); assert.ok(e.sectors.length && e.sectors.every(s => api.DIMS.sector[1].includes(s))); }
   const load = Object.fromEntries(api.expertLoad().map(x => [x.expert.id, x]));
@@ -243,7 +243,7 @@ test('danh sách chuyên gia: hồ sơ, lĩnh vực, khối lượng việc', ()
 });
 
 test('đổi tên mẫu cũ chỉ khớp nguyên văn dữ liệu minh họa, giữ chữ người dùng tự nhập', () => {
-  const src = read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db,findCase})', load = db => vm.runInNewContext(src, {console, localStorage: {getItem: k => db && k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
+  const src = read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db,findCase})', load = db => vm.runInNewContext(src, {console, TextEncoder, localStorage: {getItem: k => db && k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
   const old = JSON.parse(JSON.stringify(load().db)), m = i => old.cases.find(c => c.id === i), added = '(Dữ liệu mẫu) Nội dung tác giả bổ sung theo yêu cầu.';
   const own = {reason: 'Nhận xét mẫu cho tiêu chí này do tôi tự viết khi chạy thử', ref: 'QD-MAU-2026/15', decision: 'KQ-MAU-77/UBND', note: 'Dữ liệu mẫu'};
   m('m7').assignments[0].review.scores.fit.reason = own.reason; m('m7').assignments[1].review.scores.fit.reason = 'Nhận xét mẫu cho tiêu chí mức độ đáp ứng.';
@@ -270,7 +270,7 @@ test('thời hạn trung bình tính cả gia hạn, theo dõi tính theo kết 
 });
 
 test('tên đơn vị ra đề đã lưu theo tên mới trong danh mục, trừ khi người dùng đã sửa', () => {
-  const load = (db, rename = '') => vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + rename + read('admin-core.js') + ';loadStore();({db,findProblem,OLD_ORGS,baseChallenges})', {console, localStorage: {getItem: k => db && k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
+  const load = (db, rename = '') => vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + rename + read('admin-core.js') + ';loadStore();({db,findProblem,OLD_ORGS,baseChallenges})', {console, TextEncoder, localStorage: {getItem: k => db && k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
   const first = load(), old = JSON.parse(JSON.stringify(first.db)), p = id => old.problems.find(x => x.id === id), {na, dn} = first.OLD_ORGS;
   assert.deepEqual([na.length, dn.length], [28, 45]);
   p('na1').data.org = na[0]; p('na2').data.org = 'Người dùng đã sửa'; p('na3').data.org = na[0]; p('dn01').data.org = dn[0];
@@ -325,7 +325,7 @@ test('kiểm tra nhập và cảnh báo trùng', () => {
   assert.deepEqual(t.run('coord', 'createExpert', '', person({name: 'Tên Khác', email: '', sectors: 'Giáo dục'})).error, undefined);
 });
 test('kho cũ chưa có danh sách chuyên gia: thêm đủ mười người mẫu, giữ người đã thêm và đã sửa', () => {
-  const load = saved => { let out = saved; const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db})', {console, localStorage: {getItem: k => k.includes('admin') ? out : null, setItem: (k, v) => { out = v; }}}); return {db: api.db, out: () => out}; };
+  const load = saved => { let out = saved; const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db})', {console, TextEncoder, localStorage: {getItem: k => k.includes('admin') ? out : null, setItem: (k, v) => { out = v; }}}); return {db: api.db, out: () => out}; };
   const old = JSON.parse(load(null).out()); delete old.experts;
   const up = load(JSON.stringify(old));
   assert.deepEqual([...up.db.experts.map(e => e.id)], Array.from({length: 10}, (_, i) => 'ex' + (i + 1)));
