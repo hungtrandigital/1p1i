@@ -13,8 +13,8 @@ export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.autocrlf GIT_CONFIG_VALUE_0=fals
 
 # Địa chỉ đúng của từng môi trường. .env trên máy chủ phải khớp, không khớp thì script dừng.
 case ${1:-} in
-  dev) APP=apps/1p1i-dev; SITE=https://dev-1p1i.prismate.online;  STAFF=https://dev-admin-1p1i.prismate.online;;
-  stg) APP=apps/1p1ip;    SITE=https://stg-1p1ip.prismate.online; STAFF=;;
+  dev) APP=apps/1p1i-dev; SITE=https://dev-1p1i.prismate.online;  STAFF=https://dev-admin-1p1i.prismate.online; HIDE=1;;
+  stg) APP=apps/1p1ip;    SITE=https://stg-1p1ip.prismate.online; STAFF=; HIDE=;;
   *) echo "Ghi rõ môi trường: deploy.sh dev hoặc deploy.sh stg"; exit 1;;
 esac
 name=$1; shift
@@ -101,4 +101,19 @@ where="$name, $SITE${STAFF:+ và $STAFF}"
 echo "== Kiểm tra trang thật: $where"
 bad=0; bash "$(dirname "$self")/check.sh" dist "$v" "$SITE" "$STAFF" || bad=1
 [ "$(demo "${STAFF:-$SITE}")" = "$demo_before" ] || { echo "Sai: khung tài khoản xem thử trước đó $demo_before, giờ không còn như vậy. Xem ~/$APP/.env."; bad=1; }
+# Bản máy chủ chưa có phần nào thì bỏ qua phần đó.
+headers() { curl -s -m 30 -o /dev/null -D - "$@" | tr -d '\r'; }
+fail() { echo "Sai: $1"; bad=1; }
+for u in "$SITE" ${STAFF:+"$STAFF"}; do
+  if [ -n "$HIDE" ] && grep -q NOINDEX server/server.js; then
+    headers "$u/" | grep -qi '^x-robots-tag:.*noindex' || fail "$u chưa chặn công cụ tìm kiếm. Đặt NOINDEX=1 trong ~/$APP/.env rồi docker compose up -d."
+  fi
+  if grep -q Strict-Transport-Security server/server.js; then
+    h=http://${u#https://}
+    [ "$(curl -s -m 30 -o /dev/null -w '%{http_code} %{redirect_url}' "$h/version2/?v=$v&thu=1")" = "302 $u/version2/?v=$v&thu=1" ] || fail "$h không chuyển sang https cùng đường dẫn"
+    curl -s -m 30 -H "Origin: $h" -H 'Content-Type: application/json' -d '{}' "$h/api/logout" | grep -q '"https"' || fail "$h còn nhận dữ liệu không mã hóa"
+    [ "$(curl -s -m 30 -o /dev/null -w '%{http_code}' "$h/healthz")" = 200 ] || fail "$h/healthz bị chuyển hướng"
+    headers "$u/" | grep -qi '^strict-transport-security:' || fail "$u thiếu Strict-Transport-Security"
+  fi
+done
 [ $bad = 0 ] && echo "Xong: $v đang chạy trên $where" || { echo "Trang thật chưa khớp với $v."; exit 1; }
