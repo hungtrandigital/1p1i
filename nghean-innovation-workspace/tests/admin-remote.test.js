@@ -454,13 +454,14 @@ test('cán bộ: đăng xuất và đổi người cũng được nhận ra; b�
   a = await watch(fakeServer(samples), s => { s.fail = k => k.startsWith('PUT') && {status: 403}; });
   assert.ok((await a.change(() => a.execute('addNote', 'm1', {note: 'Bị từ chối một lần'}, a.findActor('coord')), 'op', '')).error); assert.equal(a.remote.out, undefined);
 });
-test('mất mạng không làm khóa trang, trừ khi trang được mở lại bằng nút Back', async () => {
-  const srv = expertServer(), a = await watch(srv, s => { s.fail = () => ({}); }); await a.verify(); assert.equal(a.remote.out, undefined); await a.verify(true); assert.equal(a.remote.out, 'ended');
+test('mất mạng thì chưa kết luận gì: trang không khóa, hỏi lại được khi có mạng', async () => {
+  const srv = expertServer(), a = await watch(srv, s => { s.fail = () => ({}); }); assert.equal(await a.verify(), 'unknown'); assert.equal(a.remote.out, undefined);
+  srv.fail = null; assert.equal(await a.verify(), 'ok'); srv.me = null; assert.equal(await a.verify(), 'ended');
 });
 test('hai lượt kiểm phiên sát nhau, trang khóa ngay sau lượt đầu: lượt sau và việc đang chờ không chạy trên phiên đã bỏ', async () => {
-  for (const strict of [false, true]) {
+  {
     const srv = fakeServer(samples), a = await watch(srv, s => { s.me = null; }), keys = []; srv.fail = k => { keys.push(k); return null; };
-    const first = a.verify(strict).then(() => { assert.equal(a.remote.out, 'ended'); a.drop(); }), second = a.verify(true), save = a.change(() => a.execute('addNote', 'm1', {note: 'Đang chờ lưu'}, a.findActor('coord')), 'op', '');
+    const first = a.verify().then(() => { assert.equal(a.remote.out, 'ended'); a.drop(); }), second = a.verify(), save = a.change(() => a.execute('addNote', 'm1', {note: 'Đang chờ lưu'}, a.findActor('coord')), 'op', '');
     await first; await second; assert.match((await save).error, /Đăng nhập lại/); assert.deepEqual(keys, ['GET /api/me']);
   }
 });
