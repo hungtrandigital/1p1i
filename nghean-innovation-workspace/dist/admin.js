@@ -831,8 +831,9 @@ const away = on => document.documentElement.classList.toggle('away', on);
 addEventListener('pagehide', () => { if (remote || held) away(true); });
 addEventListener('pageshow', async e => {
   if (!e.persisted) return;
-  if (remote) { await verify(true); locked(); } else if (held) await comeBack();
-  away(false); refresh();
+  try { if (remote) { await verify(true); locked(); } else if (held) await comeBack(); }
+  finally { away(false); }
+  refresh();
 });
 function begin() {
   actor = pickActor(sessionStorage.getItem('admin-actor'));

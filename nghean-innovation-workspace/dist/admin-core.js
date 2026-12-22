@@ -267,7 +267,11 @@ const REFUSED = {
   expert: 'Không tìm thấy hồ sơ chuyên gia này trong kho chung.', expert_linked: 'Chuyên gia này đã có tài khoản.'
 };
 const explain = e => REFUSED[e.code] ? REFUSED[e.code] : switched(e) ? 'Trình duyệt đã chuyển sang tài khoản khác. Tải lại trang rồi làm tiếp.' : ({0: 'Mất kết nối với máy chủ.', 401: 'Phiên đăng nhập đã hết. Đăng nhập lại ở cổng rồi mở lại trang này.', 404: 'Máy chủ chưa sẵn sàng cho trang quản trị. Báo người vận hành.', 403: 'Tài khoản này không có quyền vào trang quản trị.', 409: 'Nhiều người đang lưu cùng lúc. Thử lại sau ít giây.', 429: 'Thao tác quá nhanh. Thử lại sau ít phút.', 413: 'Kho dữ liệu đã đầy. Báo người vận hành.'})[e.status] || 'Máy chủ chưa xử lý được yêu cầu.';
-const serial = job => { const run = async () => { try { return await job(); } finally { await settle(); } }; return queue = queue.then(run, run); };
+/* Việc xếp hàng cho một phiên thì không chạy khi phiên đó đã kết thúc: trang sắp hoặc vừa bỏ remote. */
+const serial = job => {
+  const own = remote, run = async () => { if (own && (own.out || remote !== own)) throw Object.assign(fail(401), {over: true}); try { return await job(); } finally { await settle(); } };
+  return queue = queue.then(run, run);
+};
 /* Trình duyệt còn đúng tài khoản đã mở trang này không. ok, ended: đã đăng xuất, switched: người khác, gone: mất quyền, unknown: chưa hỏi được. */
 async function session() {
   let me; try { me = await request('GET', '/me'); } catch (e) { return e.status === 401 ? 'ended' : 'unknown'; }
@@ -283,7 +287,7 @@ async function settle() {
   remote.out ||= !['ok', 'unknown'].includes(now) ? now : e.code === 'expert_only' ? 'gone' : now === 'ok' ? undefined : e.status === 401 ? 'ended' : switched(e) ? 'switched' : undefined;
 }
 /* strict: không hỏi được máy chủ thì coi như đã đăng xuất, dùng khi trang được mở lại bằng nút Back. */
-const verify = strict => serial(async () => { const now = await session(); if (now !== 'ok' && (strict || now !== 'unknown')) remote.out ||= now === 'unknown' ? 'ended' : now; });
+const verify = strict => serial(async () => { const now = await session(); if (now !== 'ok' && (strict || now !== 'unknown')) remote.out ||= now === 'unknown' ? 'ended' : now; }).catch(() => {}); // lượt trước đã kết luận thì thôi
 /* Kho trong trình duyệt chỉ dùng trên máy phát triển. Trên trang thật, thiếu máy chủ là lỗi. */
 const isLocal = () => location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname || '');
 async function connect() {
@@ -434,7 +438,8 @@ const mark = s => { let h = 5381; for (const ch of String(s ?? '')) h = (h * 33 
 const doneBefore = op => op && db.ops?.find(x => x.op === op);
 function change(run, op, sent) {
   if (!remote) return Promise.resolve(run());
-  if (remote.expert) return serial(() => act(run));
+  const over = e => { if (e.over) return {error: explain(e)}; throw e; }; // phiên kết thúc khi việc này còn chờ
+  if (remote.expert) return serial(() => act(run)).catch(over);
   return serial(async () => {
     for (let i = 0; i < 6; i++) {
       const old = doneBefore(op); if (old) return {...old.result, repeated: true, changed: old.sent !== mark(sent)};
@@ -451,7 +456,7 @@ function change(run, op, sent) {
       }
     }
     return {error: explain({status: 409})};
-  });
+  }).catch(over);
 }
 const pickData = d => Object.fromEntries(['title', 'type', ...Object.keys(CASE_FIELDS)].map(k => [k, text(d[k])]));
 const problemData = p => Object.fromEntries(Object.keys(PROBLEM_FIELDS).map(k => [k, text(p[k])]));

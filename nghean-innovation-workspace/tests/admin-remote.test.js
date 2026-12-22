@@ -40,7 +40,7 @@ function browser(srv, hostname = 'localhost') {
     return out(404, {error: 'not_found'});
   };
   const localStorage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k)};
-  const api = vm.runInNewContext(source + ';({get db(){return db},get remote(){return remote},connect,pull,change,execute,findCase,findProblem,findActor,outdated,aiFindings,MOVED,manage,accountState,hasAccount,sheetKey,standIn,verify,serial,expertTasks,CRITERIA,DIMS,loadStore,bulk:globalThis.bulk})', {console, TextEncoder, setTimeout, localStorage, fetch, location: {protocol: 'https:', hostname}});
+  const api = vm.runInNewContext(source + ';({get db(){return db},get remote(){return remote},connect,pull,change,execute,findCase,findProblem,findActor,outdated,aiFindings,MOVED,manage,accountState,hasAccount,sheetKey,standIn,verify,serial,drop(){remote=null;db=undefined},expertTasks,CRITERIA,DIMS,loadStore,bulk:globalThis.bulk})', {console, TextEncoder, setTimeout, localStorage, fetch, location: {protocol: 'https:', hostname}});
   /* Như trang thật: base là kho lúc người dùng nhìn thấy trang. */
   const run = (who, cmd, id, p, base = api.db, op) => api.change(() => api.outdated(base, cmd, id) ? api.MOVED : api.execute(cmd, id, p, api.findActor(who)), op, JSON.stringify(p));
   return {api, store, run};
@@ -107,7 +107,7 @@ test('mất mạng khi lưu: báo lỗi và trả dữ liệu về như cũ', as
   assert.equal(a.api.findCase('p-u1-x1').status, 'received');
   srv.fail = () => ({status: 401});
   assert.match((await a.run('coord', 'startReview', 'p-u1-x1')).error, /Đăng nhập lại/);
-  srv.fail = null;
+  srv.fail = null; await a.api.connect();
   assert.equal((await a.run('coord', 'startReview', 'p-u1-x1')).error, undefined);
 });
 
@@ -456,4 +456,11 @@ test('cán bộ: đăng xuất và đổi người cũng được nhận ra; b�
 });
 test('mất mạng không làm khóa trang, trừ khi trang được mở lại bằng nút Back', async () => {
   const srv = expertServer(), a = await watch(srv, s => { s.fail = () => ({}); }); await a.verify(); assert.equal(a.remote.out, undefined); await a.verify(true); assert.equal(a.remote.out, 'ended');
+});
+test('hai lượt kiểm phiên sát nhau, trang khóa ngay sau lượt đầu: lượt sau và việc đang chờ không chạy trên phiên đã bỏ', async () => {
+  for (const strict of [false, true]) {
+    const srv = fakeServer(samples), a = await watch(srv, s => { s.me = null; }), keys = []; srv.fail = k => { keys.push(k); return null; };
+    const first = a.verify(strict).then(() => { assert.equal(a.remote.out, 'ended'); a.drop(); }), second = a.verify(true), save = a.change(() => a.execute('addNote', 'm1', {note: 'Đang chờ lưu'}, a.findActor('coord')), 'op', '');
+    await first; await second; assert.match((await save).error, /Đăng nhập lại/); assert.deepEqual(keys, ['GET /api/me']);
+  }
 });
