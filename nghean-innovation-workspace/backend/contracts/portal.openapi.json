@@ -1312,7 +1312,8 @@
       "required": false,
       "schema": {
        "type": "string",
-       "maxLength": 100
+       "maxLength": 100,
+       "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
       }
      },
      {
