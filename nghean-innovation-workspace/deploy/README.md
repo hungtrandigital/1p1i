@@ -54,7 +54,7 @@ Script lấy mã từ commit trên `origin/main`, chạy `node --test`, sao lưu
 - Có `STAFF_URL` thì `check.sh` kiểm từng file ở cả hai địa chỉ: cổng không phục vụ file admin nào, địa chỉ quản trị chỉ phục vụ trang đăng nhập và các file dùng chung cho khách, API cán bộ và khung tài khoản xem thử chỉ có ở địa chỉ quản trị.
 - Trên Cloudflare không đặt HTTP Host Header: máy chủ phân biệt hai địa chỉ bằng Host.
 
-Mỗi thư mục có `.env` (quyền 600). `dev` gồm `SITE_URL`, `STAFF_URL` (dạng `https://ten-mien`, không có `/` cuối), `WEB_PORT=18172`, và thêm file `compose.override.yaml` cho cổng thứ hai:
+Mỗi thư mục có `.env` (quyền 600). `dev` gồm `SITE_URL`, `STAFF_URL` (dạng `https://ten-mien`, không có `/` cuối), `WEB_PORT=18172`, `NOINDEX=1` (chặn công cụ tìm kiếm lập chỉ mục), và thêm file `compose.override.yaml` cho cổng thứ hai:
 
 ```yaml
 services:
