@@ -19,8 +19,8 @@ async function boot(t) {
       await sleep(net.delay(key, 'after')); return {ok: r.ok, json: async () => JSON.parse(text)};
     }
     async function open() {
-      const noop = () => {}, page = vm.createContext({localStorage, sessionStorage: {getItem: () => null, setItem: noop, removeItem: noop}, fetch: fetchIt, structuredClone, console, setTimeout: (f, ms) => setTimeout(f, ms).unref(), clearTimeout,
-        addEventListener: noop, document: {addEventListener: noop, activeElement: null, hidden: false}, location: {hash: '', reload: noop}, $: () => ({contains: () => false}), T: s => s, LANG: 'vi', render: noop, refreshChrome: noop, notify: noop, go: noop, closeModal: noop, modal: '', btn: () => '', escapeHTML: s => s});
+      const noop = () => {}, page = vm.createContext({localStorage, sessionStorage: {getItem: () => null, setItem: noop, removeItem: noop}, fetch: fetchIt, AbortSignal, structuredClone, console, setTimeout: (f, ms) => setTimeout(f, ms).unref(), clearTimeout,
+        addEventListener: noop, document: {addEventListener: noop, activeElement: null, hidden: false}, location: {hash: '', reload: noop}, $: () => ({contains: () => false}), T: s => s, LANG: 'vi', render: noop, refreshChrome: noop, notify: noop, notifyLater: noop, fmt: String, uid: () => Math.random().toString(36).slice(2, 12), go: noop, closeModal: noop, modal: '', btn: () => '', escapeHTML: s => s});
       vm.runInContext('var showModal=h=>{modal=h};' + code + `;var freshState=()=>({credits:1000,ideas:[],customChallenges:[],bookmarks:[],selected:null,notifs:[],profile:{}});var state={...freshState(),...readStore(STATE_KEY)};
         var save=()=>{if(!storeState())return;scheduleSync()};var edit=(id,o)=>{let i=state.ideas.find(x=>x.id===id);if(!i){i={id};state.ideas.unshift(i)}Object.assign(i,o,{mtime:Date.now()});state.selected=id;save()}`, page);
       return page;
@@ -89,4 +89,16 @@ test('sửa xen kẽ ngẫu nhiên giữa hai tab và một máy khác: không �
 test('đăng xuất khi đang lưu không để lại dữ liệu trên máy', async t => {
   const b = (await boot(t))(), p = await b.open(); await signUp(b, p, 'a@example.com'); b.net.delay = (k, w) => k === 'PUT /api/state' && w === 'after' ? 80 : 0;
   b.run(p, `edit('x',{title:'riêng'})`); const saving = b.run(p, 'pushState()'); await sleep(20); b.run(p, 'dropAccount()'); await saving; assert.equal(b.store.has('iw-base'), false); assert.equal(b.store.has('iw-sync'), false);
+});
+test('mất mạng sau khi máy chủ đã trừ điểm: bấm lại không bị trừ lần hai', async t => {
+  const b = (await boot(t))(), p = await b.open(); await signUp(b, p, 'a@example.com'); await b.run(p, 'visitWallet(true)'); assert.equal(b.run(p, 'wallet.balance'), 2000);
+  b.run(p, `var real=fetch,lost=1;fetch=async(...a)=>{const r=await real(...a);if(lost&&a[0].endsWith('/spend')){lost=0;throw new Error('offline')}return r}`);
+  await assert.rejects(b.run(p, `creditOnce('spend','x:plan',{step:'plan'})`), {code: 'offline'}); await b.run(p, `creditOnce('spend','x:plan',{step:'plan'})`); assert.equal(b.run(p, 'wallet.balance'), 1940);
+  await b.run(p, `creditOnce('spend','x:plan',{step:'plan'})`); assert.equal(b.run(p, 'wallet.balance'), 1880);
+});
+test('không mở được ví thì báo lỗi, gọi lại được; mã giao dịch giữ qua lỗi quá tải', async t => {
+  const b = (await boot(t))(), p = await b.open(); await signUp(b, p, 'a@example.com'); await b.run(p, 'visitWallet(true)');
+  b.net.down = true; await b.run(p, 'visitWallet(true)'); assert.equal(b.run(p, 'walletError'), 'offline'); b.net.down = false; await b.run(p, 'visitWallet()'); assert.equal(b.run(p, 'walletError'), '');
+  b.run(p, `var real=api,codes=['too_many','busy','server'];api=async(...a)=>{const r=await real(...a);if(a[1].endsWith('/spend')&&codes.length)throw {code:codes.pop()};return r}`);
+  for (let i = 0; i < 3; i++) await assert.rejects(b.run(p, `creditOnce('spend','x:plan',{step:'plan'})`)); await b.run(p, `creditOnce('spend','x:plan',{step:'plan'})`); assert.equal(b.run(p, 'wallet.balance'), 1940);
 });

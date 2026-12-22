@@ -8,7 +8,7 @@ async function boot(t) {
   const server = createServer({dbFile: ':memory:'}); await new Promise(r => server.listen(0, '127.0.0.1', r)); t.after(() => { server.close(); server.closeAllConnections(); });
   const base = 'http://127.0.0.1:' + server.address().port, db = server.accounts.db;
   const browser = () => {
-    const B = {store: new Map(), tabs: new Set(), down: false, fail: () => false, jar: ''};
+    const B = {store: new Map(), tabs: new Set(), down: false, fail: () => false, lose: () => false, hang: () => false, wait: null, jar: ''};
     const changed = (from, key, oldValue, newValue) => { if (oldValue !== newValue) for (const x of B.tabs) if (x !== from) setTimeout(() => { if (B.tabs.has(x)) x.fire('storage', {key, oldValue, newValue}); }, 2); };
     B.open = async () => {
       const tab = {reloads: 0}, noop = () => {};
@@ -18,11 +18,13 @@ async function boot(t) {
         const localStorage = {getItem: k => B.store.get(k) ?? null, setItem: (k, v) => { const old = B.store.get(k) ?? null; B.store.set(k, String(v)); changed(tab, k, old, String(v)); }, removeItem: k => { const old = B.store.get(k) ?? null; B.store.delete(k); changed(tab, k, old, null); }};
         const fetchIt = async (url, o = {}) => {
           if (B.down || B.fail((o.method || 'GET') + ' ' + url)) throw new Error('offline');
+          if (B.hang((o.method || 'GET') + ' ' + url)) return new Promise((_, no) => o.signal?.addEventListener('abort', () => no(o.signal.reason)));
           const r = await fetch(base + url, {method: o.method, body: o.body, headers: {...o.headers, Cookie: B.jar, Origin: base}}), text = await r.text(), set = r.headers.get('set-cookie'); if (set) B.jar = set.split(';')[0];
-          return alive() ? {ok: r.ok, json: async () => JSON.parse(text)} : new Promise(noop);
+          if (B.lose((o.method || 'GET') + ' ' + url)) throw new Error('offline'); // máy chủ đã làm xong nhưng phản hồi không về tới nơi
+          return alive() ? {ok: r.ok, headers: r.headers, json: async () => JSON.parse(text)} : new Promise(noop);
         };
-        tab.ctx = vm.createContext({localStorage, sessionStorage: {getItem: () => null, setItem: noop, removeItem: noop}, fetch: fetchIt, structuredClone, console, setTimeout: (f, ms) => setTimeout(() => alive() && f(), ms).unref(), clearTimeout, addEventListener: add, document: {addEventListener: add, activeElement: null, hidden: false},
-          location: {hash: '', reload: () => { if (alive()) { tab.reloads++; tab.fire('pagehide'); load(); tab.run('startAccounts()'); } }}, $: () => ({contains: () => false}), T: s => s, LANG: 'vi', render: noop, refreshChrome: noop, notify: noop, go: noop, closeModal: noop, showModal: noop, btn: () => '', escapeHTML: s => s});
+        tab.ctx = vm.createContext({localStorage, sessionStorage: {getItem: () => null, setItem: noop, removeItem: noop}, fetch: fetchIt, AbortSignal: {timeout: ms => AbortSignal.timeout(B.wait ?? ms)}, structuredClone, console, setTimeout: (f, ms) => setTimeout(() => alive() && f(), ms).unref(), clearTimeout, addEventListener: add, document: {addEventListener: add, activeElement: null, hidden: false},
+          location: {hash: '', reload: () => { if (alive()) { tab.reloads++; tab.fire('pagehide'); load(); tab.run('startAccounts()'); } }}, $: () => ({contains: () => false}), T: s => s, LANG: 'vi', render: noop, refreshChrome: noop, notify: noop, notifyLater: noop, fmt: String, uid: () => Math.random().toString(36).slice(2, 12), go: noop, closeModal: noop, showModal: noop, btn: () => '', escapeHTML: s => s});
         vm.runInContext(code + `;var freshState=()=>({credits:1000,ideas:[],customChallenges:[],bookmarks:[],selected:null,notifs:[],profile:{}});var state={...freshState(),...readStore(STATE_KEY)};${save}
           var edit=(id,o)=>{let i=state.ideas.find(x=>x.id===id);if(!i){i={id};state.ideas.unshift(i)}Object.assign(i,o,{mtime:Date.now()});state.selected=id;save()}`, tab.ctx);
       };
@@ -55,4 +57,22 @@ test('cùng sửa một ô: lần sửa sau thắng dù ý tưởng còn đượ
   const w = await boot(t), {one} = await withA(w), far = await w.browser().open(); await enter(far, 'a@example.com', 'login');
   await one.run('pulledAt=0;pullState()'); one.run(`edit('x',{title:'cũ hơn'})`); await sleep(5); far.run(`edit('x',{title:'mới hơn'})`); await far.run('pushState()'); await sleep(5); one.run(`edit('x',{users:'u'})`); await one.run('pushState()');
   const x = w.saved('a@example.com')[0]; assert.deepEqual([x.title, x.users], ['mới hơn', 'u']);
+});
+
+/* ---------- Điểm AI ---------- */
+const plans = (w, kind = 'plan') => w.server.accounts.db.prepare('SELECT count(*) AS n FROM credit_log WHERE kind=?').get(kind).n, spend = tab => tab.run(`creditOnce('spend','x:plan',{step:'plan'})`);
+test('mất phản hồi rồi hết phiên: đăng nhập lại và bấm lại không bị trừ lần hai', async t => {
+  const w = await boot(t), {B, one} = await withA(w); B.lose = k => k === 'POST /api/credits/spend'; await assert.rejects(spend(one), {code: 'offline'}); assert.equal(plans(w), 1);
+  B.lose = () => false; w.server.accounts.db.exec('DELETE FROM sessions'); await assert.rejects(spend(one), {code: 'signed_out'});
+  await enter(one, 'a@example.com', 'login'); await spend(one); assert.equal(plans(w), 1); await spend(one); assert.equal(plans(w), 2, 'lần bấm mới sau khi xong thì tính bình thường');
+});
+test('máy chủ không trả lời: báo mất mạng thay vì chờ mãi, bấm lại vẫn dùng mã cũ', async t => {
+  const w = await boot(t), {B, one} = await withA(w); B.lose = k => k === 'POST /api/credits/spend'; await spend(one).catch(() => {}); B.lose = () => false;
+  B.wait = 40; B.hang = k => k === 'POST /api/credits/spend'; const code = await Promise.race([spend(one).catch(e => e.code), sleep(1500).then(() => 'treo')]); assert.equal(code, 'offline');
+  B.wait = null; B.hang = () => false; await spend(one); assert.equal(plans(w), 1);
+});
+test('phản hồi điểm về sau khi đăng xuất không tải lại trang', async t => {
+  const w = await boot(t), {B, one} = await withA(w), was = one.reloads; await one.run('visitWallet(true)');
+  const late = one.run('visitWallet(true)'); one.run('dropAccount()'); await late; await sleep(20); assert.equal(one.reloads, was);
+  await enter(one, 'a@example.com', 'login'); B.jar = ''; const denied = one.run('visitWallet(true)'); one.run('dropAccount()'); await denied; await sleep(20); assert.equal(one.reloads, was);
 });

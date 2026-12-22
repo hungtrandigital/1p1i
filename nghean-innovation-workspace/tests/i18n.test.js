@@ -8,7 +8,7 @@ test('mọi câu trong mã và khung trang đều có bản dịch', () => {
   for (const m of html.matchAll(/ data-t>([^<]+)</g)) keys.add(m[1]);
   for (const m of html.matchAll(/<[^>]*data-t-attr="([^"]+)"[^>]*>/g)) for (const a of m[1].split(' ')) keys.add(new RegExp(' ' + a + '="([^"]*)"').exec(m[0])[1]);
   for (const name of ['SOLUTION_TYPES', 'ROLES']) for (const m of new RegExp('const ' + name + '\\s*=\\s*\\[(.*?)\\]').exec(code)[1].matchAll(/'([^']*)'/g)) keys.add(m[1]);
-  for (const block of ['errorText = code => T\\(\\{([\\s\\S]*?)\\}\\[code\\]', 'accountPages = \\{(.*?)\\}', 'const aiLabel=\\{(.*?)\\}']) for (const m of new RegExp(block).exec(code)[1].matchAll(/: ?'([^']*)'/g)) keys.add(m[1]);
+  for (const block of ['errorText = code => .*? : T\\(\\{([\\s\\S]*?)\\}\\[code\\]', 'accountPages = \\{(.*?)\\}', 'const aiLabel=\\{(.*?)\\}']) for (const m of new RegExp(block).exec(code)[1].matchAll(/: ?'([^']*)'/g)) keys.add(m[1]);
   assert.ok(keys.size > 350); assert.deepEqual([...keys].filter(k => !Object.hasOwn(EN, k)), []);
 });
 test('bản dịch giữ đủ biến và không sót tiếng Việt', () => {
