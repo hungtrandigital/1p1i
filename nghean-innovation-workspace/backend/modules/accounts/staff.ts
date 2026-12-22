@@ -1,0 +1,90 @@
+import {sql} from 'kysely';
+import type {STAFF} from '../../contracts/staff.ts';
+import type {Actor} from '../../core/actor.ts';
+import {sameVersion} from '../../core/allowed.ts';
+import {audit} from '../../core/audit.ts';
+import {setToken} from '../../core/cookies.ts';
+import {fails, Problem} from '../../core/errors.ts';
+import {loginName} from '../../core/identity.ts';
+import {checkPassword, hashPassword, newPassword} from '../../core/password.ts';
+import type {Replays} from '../../core/run.ts';
+import {casesIn, notOwnCase, requireCentre} from '../../core/scope.ts';
+import type {Context, Handlers} from '../../core/server.ts';
+import {openSession} from '../../core/session.ts';
+import type {Tx} from '../../db/client.ts';
+import {staffMe} from '../me/view.ts';
+import {checkLimits, clearLimits, failed, limit} from './limits.ts';
+
+/* Mật khẩu chỉ tồn tại trong phản hồi của lệnh cấp. Cơ sở dữ liệu có mã băm và một dòng "ai cấp, lúc nào"; nhật ký, việc nền, bản ghi chống gửi lặp chỉ có ID. */
+type By = {actor: Actor | null; requestId: string}; type How = 'issued' | 'reissued' | 'self';
+async function setPassword(tx: Tx, by: By, accountId: string, hash: string, how: How, action: string, subject: [string, string], fields: string[]) {
+  await tx.updateTable('staff_accounts').set({password_hash: hash, version: sql`version + 1`}).where('id', '=', accountId).execute();
+  /* Mật khẩu cũ và mọi phiên khác hết hiệu lực ngay; mã đặt lại còn treo cũng vậy. */
+  await tx.deleteFrom('staff_sessions').where('account_id', '=', accountId).$if(how === 'self', q => q.where('id', '!=', by.actor!.sessionId)).execute();
+  await tx.updateTable('staff_tokens').set({revoked_at: sql`now()`}).where('account_id', '=', accountId).where('used_at', 'is', null).where('revoked_at', 'is', null).execute();
+  const audit_id = await audit(tx, by, {action, subject, fields}); await tx.insertInto('password_issues').values({account_id: accountId, how, issued_by: by.actor!.accountId, audit_id}).execute();
+}
+const taken = (path: string) => new Problem('duplicate', {fields: [{path, code: 'duplicate'}]});
+/* Hai cán bộ đặt cùng một tên cùng lúc: ràng buộc duy nhất chặn người sau. */
+const clash = (e: unknown): never => { const x = e as {code?: string; constraint?: string}; throw x.code === '23505' ? taken(x.constraint?.includes('email') ? 'email' : 'body/login') : e; };
+const readLogin = (text: string) => { const l = loginName(text); if (!l) throw fails('body/login', 'format'); return l; };
+async function free(tx: Tx, column: 'login' | 'email', value: string, mine: string | null, path: string) {
+  if (await tx.selectFrom('staff_accounts').select('id').where(x => x.or([x('login', '=', value), x('email', '=', value)])).where(sql<boolean>`id IS DISTINCT FROM ${mine}::uuid`).executeTakeFirst()) throw taken(column === 'email' ? 'email' : path);
+}
+
+export async function expertView(tx: Tx, actor: Actor, id: string) {
+  const e = await tx.selectFrom('experts as e').leftJoin('staff_accounts as a', 'a.id', 'e.account_id').selectAll('e').select(['a.login', 'a.status as accountStatus']).where('e.id', '=', id).executeTakeFirst(); if (!e) throw new Problem('not_found');
+  const issue = e.account_id ? await tx.selectFrom('password_issues as p').innerJoin('staff_accounts as b', 'b.id', 'p.issued_by').select(['p.how', 'p.issued_at', 'b.id', 'b.name']).where('p.account_id', '=', e.account_id).orderBy('p.issued_at', 'desc').orderBy('p.id', 'desc').limit(1).executeTakeFirst() : null;
+  const invite = e.account_id ? null : await tx.selectFrom('staff_tokens').select(sql<boolean>`expires_at > now()`.as('live')).where('expert_id', '=', id).where('used_at', 'is', null).where('revoked_at', 'is', null).orderBy('id', 'desc').limit(1).executeTakeFirst();
+  const {rows: [n]} = await sql<{n: number}>`SELECT count(*)::int n FROM assignments s JOIN review_rounds r ON r.id = s.round_id JOIN cases c ON c.id = r.case_id WHERE s.expert_id = ${id}::uuid AND s.state IN ('pending', 'accepted') AND ${casesIn({actor, scope: 'unit'})} AND ${notOwnCase(actor)}`.execute(tx);
+  return {id: e.id, name: e.name, title: e.title, org: e.org, field: e.field, sectors: e.sectors as 'urban'[], email: e.email, phone: e.phone, status: e.status as 'active', pausedBy: e.paused_by as 'self' | null, pauseReason: e.pause_reason, openAssignments: n!.n,
+    account: e.account_id ? e.accountStatus === 'suspended' ? 'suspended' as const : 'linked' as const : invite ? invite.live ? 'invited' as const : 'expired' as const : 'none' as const, login: e.login, password: issue ? {how: issue.how as How, by: {id: issue.id, name: issue.name}, at: issue.issued_at.toISOString()} : null, version: e.version};
+}
+type OnExpert = {tx: Tx; actor: Actor | null; scope: Context<typeof STAFF['suspendExpertAccount'], Tx>['scope']; params: {id: string}; body: {version: number}};
+/* Khóa dòng chuyên gia trước, tài khoản sau. */
+async function openExpert({tx, actor, scope, params, body}: OnExpert) {
+  requireCentre({actor, scope}); const e = await tx.selectFrom('experts').selectAll().where('id', '=', params.id).forUpdate().executeTakeFirst(); if (!e) throw new Problem('not_found'); sameVersion(body.version, e.version);
+  const account = e.account_id ? await tx.selectFrom('staff_accounts').select(['id', 'login', 'email', 'status']).where('id', '=', e.account_id).forUpdate().executeTakeFirstOrThrow() : null; return {expert: e, account};
+}
+const touch = (tx: Tx, id: string, set: {account_id?: string} = {}) => tx.updateTable('experts').set({...set, version: sql`version + 1`}).where('id', '=', id).execute();
+const status = (from: string, to: string, action: string) => async (c: OnExpert & {requestId: string}) => {
+  const {expert, account} = await openExpert(c); if (account?.status !== from) throw new Problem('state_conflict');
+  await c.tx.updateTable('staff_accounts').set({status: to, version: sql`version + 1`}).where('id', '=', account.id).execute(); if (to === 'suspended') await c.tx.deleteFrom('staff_sessions').where('account_id', '=', account.id).execute();
+  await touch(c.tx, expert.id); await audit(c.tx, c, {action, subject: ['expert', expert.id], from, to}); return expertView(c.tx, c.actor!, expert.id);
+};
+
+export const accountsStaff: Handlers<typeof STAFF, Tx> = {
+  login: async ({tx, body, ip, setCookie}) => {
+    const name = loginName(body.login)?.value ?? null, limits = [limit('login', name ?? body.login.trim().toLowerCase()), limit('ip', ip)]; await checkLimits(tx, limits);
+    const find = () => tx.selectFrom('staff_accounts').select(['id', 'password_hash']).where(x => x.or([x('login', '=', name), x('email', '=', name)])).where('status', '=', 'active'), a = name ? await find().executeTakeFirst() : undefined;
+    if (!await checkPassword(body.password, a?.password_hash ?? null)) return failed(tx, limits, new Problem('unauthenticated'));
+    /* Trong lúc băm, cán bộ có thể vừa cấp lại hoặc khóa: đọc lại, có khóa dòng, rồi mới mở phiên. */
+    const now = await find().forShare().executeTakeFirst(); if (now?.password_hash !== a!.password_hash) throw new Problem('unauthenticated');
+    await clearLimits(tx, limits.slice(0, 1)); const {token, maxAge} = await openSession(tx, 'staff', a!.id); setCookie(setToken('staff', token, maxAge)); return staffMe(tx, a!.id, false);
+  },
+  changePassword: async ({tx, actor, requestId, body}) => {
+    const id = actor!.accountId, limits = [limit('current', id)]; await checkLimits(tx, limits); const a = await tx.selectFrom('staff_accounts').select('password_hash').where('id', '=', id).executeTakeFirstOrThrow();
+    if (!await checkPassword(body.current, a.password_hash)) return failed(tx, limits, fails('body/current', 'wrong'));
+    const hash = await hashPassword(body.next), now = await tx.selectFrom('staff_accounts').select('password_hash').where('id', '=', id).forUpdate().executeTakeFirstOrThrow(); if (now.password_hash !== a.password_hash) throw new Problem('unauthenticated');
+    await setPassword(tx, {actor, requestId}, id, hash, 'self', 'me.password_change', ['staff', id], []); await clearLimits(tx, limits); return null;
+  },
+  createExpertAccount: async c => {
+    const {tx, actor} = c, l = readLogin(c.body.login), password = newPassword(), hash = await hashPassword(password), {expert: e, account} = await openExpert(c); if (account) throw taken('account');
+    const email = l.kind === 'email' ? l.value : e.email; await free(tx, 'login', l.value, null, 'body/login'); if (email) await free(tx, 'email', email, null, 'email');
+    const a = await tx.insertInto('staff_accounts').values({kind: 'expert', login: l.value, email, name: e.name, status: 'active'}).returning('id').executeTakeFirstOrThrow().catch(clash);
+    await tx.insertInto('staff_roles').values({account_id: a.id, kind: 'expert', role: 'expert'}).execute(); await touch(tx, e.id, {account_id: a.id});
+    await tx.updateTable('staff_tokens').set({revoked_at: sql`now()`}).where('expert_id', '=', e.id).where('used_at', 'is', null).where('revoked_at', 'is', null).execute();
+    await setPassword(tx, c, a.id, hash, 'issued', 'expert.account_create', ['expert', e.id], ['login']); await clearLimits(tx, [limit('login', l.value)]); return {id: e.id, login: l.value, password, expert: await expertView(tx, actor!, e.id)};
+  },
+  reissueExpertPassword: async c => {
+    const {tx, actor} = c, l = c.body.login === null ? null : readLogin(c.body.login), password = newPassword(), hash = await hashPassword(password), {expert: e, account} = await openExpert(c); if (!account?.login) throw new Problem('state_conflict');
+    if (l && l.value !== account.login) { await free(tx, 'login', l.value, account.id, 'body/login'); await tx.updateTable('staff_accounts').set({login: l.value, ...(l.kind === 'email' && {email: l.value})}).where('id', '=', account.id).execute().catch(clash); }
+    const login = l?.value ?? account.login; await touch(tx, e.id); await setPassword(tx, c, account.id, hash, 'reissued', 'expert.password_reissue', ['expert', e.id], login !== account.login ? ['login'] : []);
+    await clearLimits(tx, [limit('login', login)]); return {id: e.id, login, password, expert: await expertView(tx, actor!, e.id)};
+  },
+  suspendExpertAccount: status('active', 'suspended', 'expert.account_suspend'), restoreExpertAccount: status('suspended', 'active', 'expert.account_restore'),
+};
+/* Gửi lại lệnh cấp: không có mật khẩu để trả, chỉ báo đã tạo. */
+const issued = async ({tx, actor, scope}: {tx: Tx; actor: Actor | null; scope: OnExpert['scope']}, id: string) => { requireCentre({actor, scope}); const expert = await expertView(tx, actor!, id); if (!expert.login) throw new Problem('not_found'); return {id, login: expert.login, password: null, expert}; };
+const again = async ({tx, actor, scope}: {tx: Tx; actor: Actor | null; scope: OnExpert['scope']}, id: string) => { requireCentre({actor, scope}); return expertView(tx, actor!, id); };
+export const accountsReplays: Replays<typeof STAFF, Tx> = {createExpertAccount: issued, reissueExpertPassword: issued, suspendExpertAccount: again, restoreExpertAccount: again};

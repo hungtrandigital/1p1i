@@ -5,7 +5,7 @@ import {sql} from 'kysely';
 import type {Scope} from '../contracts/permissions.ts';
 import type {Actor} from '../core/actor.ts';
 import {audit} from '../core/audit.ts';
-import {deciders, isOwnCase, ownsCase, self} from '../core/own.ts';
+import {isOwnCase, ownsCase, self} from '../core/own.ts';
 import {casesIn, notOwnCase, openAssignment, openCase, openProblem, openRound, problemsIn} from '../core/scope.ts';
 import {eraseAccount, sweep} from '../core/worker.ts';
 import {Problem} from '../core/errors.ts';
@@ -104,16 +104,25 @@ test('5. đơn vị đề xuất thấy câu cần trả lời, không thấy tr
   assert.deepEqual((await t.portal.selectFrom('author_texts').select(['kind', 'body']).where('case_id', '=', c).execute()), [{kind: 'supplement', body: 'Bổ sung mục tiêu.'}]);
 });
 
-test('không vừa lập biên bản vừa quyết định; báo trước khi không còn ai quyết định được', async () => {
-  const centre = await t.unit(true), u = await t.unit(), away = await t.unit(), both = await t.person('officer', ['coordinator', 'authority'], u), a = await t.author(), c = await t.draft(a, u), ex = await t.person('expert', ['expert']); await t.submit(c, a);
-  const r = await t.round(c, both, [await t.expert(ex)]); await t.review(c, r.assignments[0]!, ex); const left = () => read(tx => deciders(tx, c, both));
-  await t.person('officer', ['authority'], away); await t.person('officer', ['coordinator'], centre); const own = await t.person('officer', ['authority'], u, (await t.staff.selectFrom('portal_accounts').select('email').where('id', '=', a).executeTakeFirstOrThrow()).email!);
-  const before = await left(); assert.ok(!before.includes(own) && !before.includes(both)); assert.deepEqual(before.filter(x => x === own), []);
-  /* Tắt mọi người có thẩm quyền khác trong cơ sở dữ liệu test rồi mới chắc danh sách rỗng. */
-  await t.staff.updateTable('staff_accounts').set({status: 'suspended'}).where('id', 'in', before.length ? before : [both]).execute(); await t.staff.updateTable('staff_accounts').set({status: 'active'}).where('id', '=', both).execute(); assert.deepEqual(await left(), []);
-  const auth = await t.person('officer', ['authority'], centre); assert.deepEqual(await left(), [auth]);
-  const m = await t.minutes(c, r.id, both); assert.equal(await t.code(t.decide(c, r.id, m, both)), 'IW001'); assert.equal(await t.code(t.minutes(c, r.id, auth)), 'ok', 'chưa quyết định thì được'); 
-  assert.equal(await t.code(t.decide(c, r.id, m, auth)), 'IW001', 'đã lập một biên bản thì thôi quyết định'); const auth2 = await t.person('officer', ['authority'], centre); await t.decide(c, r.id, m, auth2); assert.equal(await t.code(t.minutes(c, r.id, auth2)), 'IW001');
+test('một người lập biên bản rồi quyết định được, nhật ký ghi rõ; bật cài đặt tách người thì không', async () => {
+  const u = await t.unit(true), both = await t.person('officer', ['coordinator', 'authority'], u), auth = await t.person('officer', ['authority'], u), a = await t.author(), ex = await t.person('expert', ['expert']), e = await t.expert(ex);
+  const ready = async () => { const c = await t.draft(a, u); await t.submit(c, a); const r = await t.round(c, both, [e]); await t.review(c, r.assignments[0]!, ex); return {c, r: r.id, m: await t.minutes(c, r.id, both)}; };
+  const x = await ready(); assert.equal((await t.staff.selectFrom('rule_sets').select('separate_minutes_decision').where('n', '=', 1).executeTakeFirstOrThrow()).separate_minutes_decision, false, 'mặc định tắt');
+  assert.equal(await t.code(t.decide(x.c, x.r, x.m, both, 'Quyết định', false)), 'IW001', 'quên ghi same_person thì cơ sở dữ liệu từ chối'); await t.decide(x.c, x.r, x.m, both);
+  const row = await t.staff.selectFrom('decisions as d').innerJoin('minutes as m', 'm.id', 'd.minutes_id').innerJoin('audit_log as l', 'l.id', 'd.audit_id').select(['d.decided_by', 'm.created_by', 'l.fields', 'l.staff_account_id']).where('d.round_id', '=', x.r).executeTakeFirstOrThrow(); assert.deepEqual(row, {decided_by: both, created_by: both, fields: ['same_person'], staff_account_id: both});
+  /* Vòng đang chạy giữ bộ quy tắc của nó; bộ mới chỉ áp dụng cho hồ sơ gửi sau. */
+  const old = await ready(), base = await t.staff.selectFrom('rule_sets').selectAll().where('n', '=', 1).executeTakeFirstOrThrow(); await t.staff.insertInto('rule_sets').values({n: 2, criteria: JSON.stringify(base.criteria), sla: JSON.stringify(base.sla), min_reviews: 1, separate_minutes_decision: true}).execute();
+  await t.decide(old.c, old.r, old.m, both); const y = await ready(); assert.equal(await t.code(t.decide(y.c, y.r, y.m, both)), 'IW001'); await t.decide(y.c, y.r, y.m, auth);
+  await t.staff.insertInto('rule_sets').values({n: 3, criteria: JSON.stringify(base.criteria), sla: JSON.stringify(base.sla), min_reviews: 1}).execute();
+});
+
+test('trùng số điện thoại cũng là người trong hồ sơ, kể cả sau khi một bên đổi số hoặc xóa tài khoản', async () => {
+  const u = await t.unit(true), a = await t.author(), b = await t.author(), c = await t.draft(a, u), d = await t.draft(b, u); await t.portal.updateTable('portal_accounts').set({phone: '0912345678'}).where('id', '=', a).execute(); await t.submit(c, a); await t.submit(d, b);
+  const add = async (phone: string | null, login: string | null) => { const id = await t.expert(null); await t.staff.updateTable('experts').set({phone}).where('id', '=', id).execute(); if (login) { const acc = (await t.staff.insertInto('staff_accounts').values({kind: 'expert', login, name: 'Chuyên gia', status: 'active'}).returning('id').executeTakeFirstOrThrow()).id; await t.staff.updateTable('experts').set({account_id: acc}).where('id', '=', id).execute(); } return id; };
+  const byPhone = await add('0912345678', null), byLogin = await add(null, '0912345678'), other = await add('0912345679', 'nguoikhac'), blank = await add(null, 'khongso'), own = (expert: string, id = c) => read(tx => ownsCase(tx, {expert}, id));
+  const check = async (when: string) => assert.deepEqual(await Promise.all([byPhone, byLogin, other, blank].map(x => own(x))), [true, true, false, false], when); await check('trước'); assert.deepEqual(await Promise.all([byPhone, byLogin, other, blank].map(x => own(x, d))), [false, false, false, false], 'người không khai số không bị coi là trùng');
+  await t.portal.updateTable('portal_accounts').set({phone: '0987654321'}).where('id', '=', a).execute(); await check('tác giả đổi số'); await t.staff.updateTable('experts').set({phone: null}).where('id', '=', byPhone).execute(); await check('chuyên gia xóa số'); await erase(a); await check('tác giả xóa tài khoản');
+  await t.staff.updateTable('experts').set({phone: '0911111111'}).where('id', '=', byPhone).execute(); await t.portal.updateTable('case_members').set({phone: '0911111111'}).where('case_id', '=', d).execute(); assert.equal(await own(byPhone, d), true, 'số ghi trong hồ sơ nộp trực tiếp');
 });
 
 test('phạm vi: từng ô đơn vị, đội, đứng tên, đề xuất, công bố', async () => {
@@ -157,10 +166,10 @@ test('nhận lời mời, chuyển người đứng tên khi hồ sơ đã kết
 
 test('xóa tài khoản: chuỗi đánh dấu không còn ở bất kỳ cột nào của cơ sở dữ liệu', async () => {
   const mark = 'DAUVET' + Date.now(), u = await t.unit(true), coord = await t.person('officer', ['coordinator'], u), auth = await t.person('officer', ['authority'], u), a = await t.author(mark.toLowerCase() + '@example.test', mark), other = await t.author(), c = await t.draft(a, u, mark), group = await t.draft(other, u), unsent = await t.draft(a, u, mark);
-  await t.join(group, a, mark.toLowerCase() + '.2@example.test', mark); await t.join(c, null, mark.toLowerCase() + '.3@example.test', mark); await t.submit(group, other); const f = await t.file(t.portal, c, a, true, mark + '.pdf'); await t.portal.insertInto('case_draft_files').values({case_id: c, file_id: f}).execute(); await t.submit(c, a); await t.file(t.portal, unsent, a, true, mark);
+  await t.portal.updateTable('portal_accounts').set({phone: '0900' + mark.slice(-6)}).where('id', '=', a).execute(); await t.portal.updateTable('case_members').set({phone: '0900' + mark.slice(-6)}).where('portal_account_id', '=', a).execute(); await t.join(group, a, mark.toLowerCase() + '.2@example.test', mark); await t.join(c, null, mark.toLowerCase() + '.3@example.test', mark); await t.submit(group, other); const f = await t.file(t.portal, c, a, true, mark + '.pdf'); await t.portal.insertInto('case_draft_files').values({case_id: c, file_id: f}).execute(); await t.submit(c, a); await t.file(t.portal, unsent, a, true, mark);
   for (const col of ['sector', 'area', 'beneficiary', 'solution', 'maturity', 'purpose']) assert.ok(col); await t.staff.insertInto('case_classes').values({case_id: c, sector: mark, area: mark, beneficiary: mark, solution: mark, maturity: mark, purpose: mark, updated_by: coord}).execute();
   const ex = await t.person('expert', ['expert']), r = await t.round(c, coord, [await t.expert(ex), await t.expert()]); await t.staff.insertInto('review_drafts').values({assignment_id: r.assignments[1]!, sheet: JSON.stringify({comment: mark})}).execute(); await t.review(c, r.assignments[0]!, ex, mark); const m = await t.minutes(c, r.id, coord, mark); await t.decide(c, r.id, m, auth, mark);
   const p = await t.problem(a, u, mark); await t.inTx(t.staff, tx => audit(tx, t.actor('staff', coord), {action: 'problem.ask', subject: ['problem', p.id], problemId: p.id}, {ask: mark, return: mark, response: mark, close: mark}));
-  const find = async () => { const cols = (await sql<{s: string; n: string; c: string}>`SELECT table_schema s, table_name n, column_name c FROM information_schema.columns JOIN information_schema.tables USING (table_schema, table_name) WHERE table_schema IN ('public', 'pgboss', 'iw_meta') AND table_type = 'BASE TABLE'`.execute(t.owner)).rows, hit: string[] = []; for (const x of cols) if ((await sql`SELECT 1 FROM ${sql.table(x.s + '.' + x.n)} WHERE ${sql.ref(x.c)}::text ILIKE ${'%' + mark + '%'} LIMIT 1`.execute(t.owner)).rows.length) hit.push(x.n + '.' + x.c); return hit.sort(); };
+  const find = async () => { const cols = (await sql<{s: string; n: string; c: string}>`SELECT table_schema s, table_name n, column_name c FROM information_schema.columns JOIN information_schema.tables USING (table_schema, table_name) WHERE table_schema IN ('public', 'pgboss', 'iw_meta') AND table_type = 'BASE TABLE'`.execute(t.owner)).rows, hit: string[] = []; for (const x of cols) if ((await sql`SELECT 1 FROM ${sql.table(x.s + '.' + x.n)} WHERE ${sql.ref(x.c)}::text ILIKE ANY (${['%' + mark + '%', '%0900' + mark.slice(-6) + '%']}::text[]) LIMIT 1`.execute(t.owner)).rows.length) hit.push(x.n + '.' + x.c); return hit.sort(); };
   const before = await find(); assert.ok(before.length >= 20, before.join()); await erase(a); assert.deepEqual(await find(), []);
 });

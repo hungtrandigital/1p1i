@@ -12,6 +12,7 @@ export async function sweep(db: Db, store: FileStore) {
     const {rows: [lock]} = await sql<{ok: boolean}>`SELECT pg_try_advisory_xact_lock(hashtext('iw_sweep')) AS ok`.execute(tx); if (!lock!.ok) return null;
     const now = sql<Date>`now()`, ago = (days: number) => sql<Date>`now() - make_interval(days => ${days})`, out: Record<string, number> = {};
     for (const t of ['portal_sessions', 'staff_sessions', 'portal_tokens', 'staff_tokens'] as const) out[t] = Number((await tx.deleteFrom(t).where('expires_at', '<', now).executeTakeFirst()).numDeletedRows);
+    out.limits = Number((await tx.deleteFrom('staff_login_limits').where('reset_at', '<', now).executeTakeFirst()).numDeletedRows);
     for (const t of ['portal_idempotency', 'staff_idempotency'] as const) out[t] = Number((await tx.deleteFrom(t).where('created_at', '<', ago(1)).executeTakeFirst()).numDeletedRows);
     for (const t of ['portal_notifications', 'staff_notifications'] as const) out[t] = Number((await tx.deleteFrom(t).where('created_at', '<', ago(365)).executeTakeFirst()).numDeletedRows);
     /* Tệp không còn nơi nào trỏ tới sau một ngày. Trigger kiểm lại từng dòng. */

@@ -16,6 +16,7 @@ PORTAL_DATABASE_URL=${url('iw_portal', portal)}
 STAFF_DATABASE_URL=${url('iw_staff', staff)}
 PORTAL_URL=http://portal.localhost:8201
 STAFF_URL=http://staff.localhost:8202
+APP_ENV=dev
 FILES_DIR=var/files
 `, {mode: 0o600});
   console.log('Đã tạo .env.');
