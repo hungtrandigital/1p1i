@@ -660,7 +660,7 @@ async function save(run, op, sent) {
   saving = true; if (remote) busy(true);
   try { return await change(run, op, sent); }
   catch (e) { console.error(e); return {error: 'Không thực hiện được thao tác.'}; }
-  finally { saving = false; if (remote) { busy(false); if (focus?.isConnected) focus.focus(); } }
+  finally { saving = false; busy(false); if (remote && focus?.isConnected) focus.focus(); } // trang có thể đã khóa trong lúc chờ: vẫn phải mở nút
 }
 function staleNote() {
   stale = true;
