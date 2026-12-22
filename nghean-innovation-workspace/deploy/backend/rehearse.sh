@@ -3,6 +3,7 @@
 # Máy chủ giả là một container có Docker và SSH riêng, nên chạy đúng backend.sh và server.sh thật. Xong thì xóa hết.
 #   rehearse.sh          chạy cả bài (10 đến 15 phút); KEEP=1 để giữ máy chủ giả lại xem
 #   IW_SKIP_TESTS=1      bỏ bộ kiểm thử của backend ở lần deploy đầu, khi đã chạy riêng
+#   PAGES_UNCHECKED=1    dựng trang quản trị mà không kiểm test và kiểu dữ liệu, khi staff/ chưa kịp khớp backend. Chỉ có ở bản diễn tập
 # Chỉ thử mã đã commit ở nhánh hiện tại. WITH="ref ref" gộp thêm nhánh chưa vào main, ví dụ PR đang chờ.
 set -euo pipefail
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.autocrlf GIT_CONFIG_VALUE_0=false
@@ -33,6 +34,7 @@ want "vào được máy chủ giả, dùng được Docker" on 'docker version 
 # Các commit thử nằm trong bản sao của repo, không đụng repo thật.
 git clone -q "$top" "$t/repo"; cd "$t/repo"; git config user.name thu; git config user.email thu@example.test
 for r in ${WITH:-}; do git fetch -q "$top" "$(git -C "$top" rev-parse "$r"):refs/heads/them-$n-${r//\//-}"; git merge -q --no-edit "them-$n-${r//\//-}"; done
+[ -z "${PAGES_UNCHECKED:-}" ] || { sed -i "s/^RUN npm test && npm run build$/RUN npx vite build/" $W/deploy/backend/Dockerfile; git commit -qam "bỏ kiểm trang"; echo "Trang quản trị dựng không qua kiểm thử."; }
 good=$(git rev-parse HEAD); run() { bash "$t/repo/$W/deploy/backend/backend.sh" thu "$@"; }
 sql() { on "cd apps/1p1i-dev-api && docker compose exec -T db psql -U postgres -d innovationworks -Atqc \"$1\"" </dev/null; }
 state() { sql "SELECT (SELECT count(*) FROM cases)||' '||(SELECT count(*) FROM staff_accounts)||' '||(SELECT count(*) FROM audit_log)||' '||(SELECT count(*) FROM files)"; }
@@ -48,6 +50,9 @@ sum() { on 'cd apps/1p1i-dev-api && sha256sum .env secrets/*'; }; before=$(sum);
 [ -z "$(on 'find apps/1p1i-dev-api -maxdepth 2 \( -path "*/secrets*" -o -name .env -o -name private -o -name backups \) -perm /077')" ] && ok "bí mật, sao lưu chỉ chủ thư mục đọc được" || no "quyền tệp"
 want "deploy lần đầu${IW_SKIP_TESTS:+ (bỏ kiểm thử backend)}" run deploy; grep -E 'pass|Đạt' "$t/out"
 want "kiểm lại độc lập" run check; want "bản cũ không bị ảnh hưởng" old_up
+on 'cd apps/1p1i-dev-api && printf "services:\n  staff:\n    networks: [staff-web, edge]\n    ports: [\"0.0.0.0:18199:8080\"]\n" > compose.override.yaml && docker compose up -d --wait staff 2>/dev/null' </dev/null
+deny "mở thêm một cổng thì lệnh kiểm báo lỗi" "cổng mở trên máy chủ khác thiết kế" run check; grep -q 'mạng edge có: staff web' "$t/out" && ok "nối thêm mạng cũng bị báo" || no "nối thêm mạng"
+on 'cd apps/1p1i-dev-api && rm compose.override.yaml && docker compose up -d --wait staff 2>/dev/null' </dev/null; want "gỡ ra thì đạt lại" run check
 want "nạp dữ liệu mẫu" run run scripts/sample.ts load; run run scripts/sample.ts load >/dev/null 2>&1 && no "nạp hai lần" || ok "nạp lần hai bị từ chối"
 [ "$(on 'stat -c %a apps/1p1i-dev-api/private/sample-accounts.txt')" = 600 ] && ok "tệp mật khẩu mẫu quyền 600" || no "quyền tệp mẫu"
 # Đăng nhập thật bằng một tài khoản mẫu; mật khẩu không ra khỏi máy chủ giả.
