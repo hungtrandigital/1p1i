@@ -45,8 +45,9 @@ test('tab mở lúc mất mạng không đưa ý tưởng của người trướ
 });
 test('cookie đã đổi sang người khác: lưu hồ sơ ở tab cũ không ghi đè người đó', async t => {
   const w = await boot(t), other = await w.browser().open(); await enter(other, 'b@example.com'); other.run(`edit('b',{title:'Của B'})`); await other.run('pushState()');
-  const {B, one} = await withA(w), two = await B.open(), token = w.server.accounts.issueReset('b@example.com'); B.fail = k => k === 'GET /api/state';
-  await Promise.race([one.run(`accountForms['reset-form']({password:'mat-khau-moi-1',again:'mat-khau-moi-1'},{dataset:{token:'${token}'}})`), sleep(300)]); B.fail = () => false;
+  const {B, one} = await withA(w), two = await B.open(), token = w.server.accounts.issueReset('b@example.com'), jar = B.jar; B.fail = k => k === 'GET /api/state';
+  const reset = one.run(`accountForms['reset-form']({password:'mat-khau-moi-1',again:'mat-khau-moi-1'},{dataset:{token:'${token}'}})`).catch(() => {}); for (let i = 0; B.jar === jar && i < 500; i++) await sleep(20); // băm mật khẩu có thể lâu khi máy bận
+  assert.notEqual(B.jar, jar); await Promise.race([reset, sleep(300)]); B.fail = () => false;
   await assert.rejects(two.run(`accountForms['account-form']({name:'Tên của A',role:'Sinh viên',org:'Đơn vị A'})`), {code: 'account_changed'});
   assert.deepEqual(w.user('b@example.com'), {name: 'Người b', org: ''}); assert.deepEqual(w.saved('b@example.com').map(i => i.title), ['Của B']);
 });
