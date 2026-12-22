@@ -63,6 +63,8 @@ Mở http://localhost:8137/admin.html và đổi vai trò ở góc trên bên ph
 - Chạy bằng `server/server.js`: dữ liệu quản trị nằm trong một kho dùng chung trên máy chủ (`/api/admin-state`). Hồ sơ gửi từ mọi máy tự vào kho khi cán bộ mở trang và mỗi phút; tác giả xem trạng thái, yêu cầu bổ sung ở tài khoản của mình trên máy bất kỳ. Kho bắt đầu không có hồ sơ và chuyên gia mẫu.
 - Hai cán bộ sửa cùng lúc: thao tác trên mục vừa bị người khác đổi được chặn để xem lại, không ghi đè. Nhật ký ghi tài khoản đã thao tác.
 - Kho chỉ giữ tham chiếu tới nội dung hồ sơ gửi từ cổng (`slim` trong `admin-core.js`); nội dung từng phiên bản đọc từ bảng `submissions` của máy chủ qua `/api/submissions?after=`. Bài toán được chép vào kho khi cán bộ bắt đầu xử lý. Hạn mức từng tài khoản đặt ở `server/submissions.js`.
+- Tài khoản chuyên gia (`/api/me` trả `user.expert`): trang quản trị chỉ hiện phần của chuyên gia đó, đọc `/api/expert/state` và ghi qua `/api/expert/action`, không đọc hay ghi kho chung. Quyền do máy chủ kiểm; hợp đồng ở `server/EXPERT-API.md`.
+- Trang quản trị hỏi lại `/api/me` mỗi phút, khi quay lại tab và khi mở lại bằng nút Back. Đã đăng xuất, đổi tài khoản hoặc mất quyền thì trang xóa hết dữ liệu; phần chưa lưu chỉ trả lại cho đúng tài khoản đã gõ.
 - Tài khoản xem thử (`/api/me` trả `user.demo: true`): trang dùng dữ liệu mẫu trong trình duyệt, ở ngăn lưu riêng, và không gọi API cán bộ nào.
 - Chỉ phục vụ tĩnh, và chỉ trên máy phát triển (`localhost` hoặc mở file; tên miền thật sẽ báo lỗi): dữ liệu nằm trong trình duyệt, kèm hồ sơ minh họa; hồ sơ gửi từ cổng chỉ tới nếu mở **cùng trình duyệt**.
 - Chạy bằng `server/server.js`: chỉ tài khoản được cấp quyền (`cli.js staff`) mở được trang, trừ khi đặt `ADMIN_OPEN=1`. Chỉ phục vụ tĩnh `dist/` (nginx, `python -m http.server`): không có đăng nhập, ai có đường dẫn cũng mở được.
@@ -105,11 +107,19 @@ Nối với trang quản trị:
 - Nhật ký trong kho chỉ được thêm: máy chủ giữ nguyên dòng cũ, ghi giờ (`at`) và tài khoản (`account`, `by`) cho dòng mới. Mã hồ sơ, bài toán phải riêng, không đổi chủ và không trùng mã đã có trong nhật ký; sai thì trả 400 `state`.
 - `GET /api/my-results` (tác giả): mã, trạng thái, yêu cầu bổ sung, kết quả của hồ sơ và bài toán của chính mình, và `refused` là các mục chưa nhận được. Không có lý do, ghi chú, liên hệ, phiếu, tên chuyên gia, nhật ký.
 - Khi tác giả xóa tài khoản, hồ sơ chưa có kết quả bị bỏ; hồ sơ đã có kết quả chỉ giữ mã, mốc xử lý, điểm chấm, số văn bản và kết quả; hồ sơ đang mở lại thì được kết thúc. Bài toán đã công bố giữ phần công khai, bỏ đơn vị, liên hệ và phản hồi. Cán bộ xóa tài khoản thì nhật ký bỏ tên. Bản sao lưu cũ vẫn còn dữ liệu cho tới khi bị xóa. Quy tắc nằm ở `settle` và `forget` trong `server/admin-state.js`.
+- Tài khoản chuyên gia: cán bộ mời theo từng hồ sơ chuyên gia, liên kết dùng một lần trong 7 ngày. Chuyên gia chỉ đọc hồ sơ được giao và chỉ ghi phiếu của mình; cán bộ không sửa được phiếu đó. Đường dẫn, mã lỗi và quyền: `server/EXPERT-API.md`.
 - Nội dung hồ sơ nằm ở bảng `submissions`; kho của ban tổ chức có thể chỉ giữ tham chiếu.
 
 **Phải làm trước khi dùng thật:**
 
-- Phân quyền sửa hồ sơ và phiếu ở máy chủ: hiện mọi tài khoản có quyền quản trị đều sửa được, máy chủ chỉ bảo vệ nhật ký (làm cùng phần tài khoản chuyên gia).
+- Phân quyền giữa các vai trò cán bộ ở máy chủ: mọi tài khoản có quyền quản trị vẫn sửa được hồ sơ và ghi thay chuyên gia chưa có tài khoản. Máy chủ chỉ bảo vệ nhật ký và phiếu của chuyên gia đã liên kết.
+- Tài khoản chuyên gia, các điểm còn lại sau vòng rà soát:
+  - Lời mời sống lại nếu người tạo bị thu quyền cán bộ rồi được cấp lại trong 7 ngày.
+  - Hồ sơ của chuyên gia đang liên kết bị thiếu trong kho thì mọi lần lưu của cán bộ báo 400.
+  - Cán bộ vẫn sửa được nội dung hồ sơ nhập trực tiếp sau khi đã chấm.
+  - Người liên kết sau với cùng hồ sơ chuyên gia thấy phiếu của người liên kết trước.
+  - Máy chủ chưa kiểm dạng của mã chuyên gia.
+  - 30 mã mời sai từ một mạng chặn cả lời mời hợp lệ của mạng đó trong 15 phút.
 - Xác minh email khi đăng ký: hiện một địa chỉ IP tạo được 200 tài khoản mỗi giờ, và hạn mức hồ sơ tính theo từng tài khoản.
 - Phân trang `GET /api/submissions?after=`: hiện trả hết phần còn lại trong một lần.
 - Thời hạn giữ bản sao lưu: bản sao lưu cũ còn nội dung của tài khoản đã xóa cho tới khi bị xóa.

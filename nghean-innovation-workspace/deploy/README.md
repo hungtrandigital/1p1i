@@ -80,6 +80,12 @@ nghean-innovation-workspace/deploy/staging.sh --rollback <commit>
 - Chạy được: chỉ quay lại mã. Để nguyên cột và bảng mới.
 - Không chạy được (đã xóa, đổi tên hoặc đổi nghĩa cột): sửa tiếp bằng một PR mới nếu có thể. Nếu buộc phải quay lại thì quay lại mã rồi khôi phục cơ sở dữ liệu như dưới đây.
 
+### Khi lùi về bản chưa có tài khoản chuyên gia
+
+- Chuyên gia không vào được trang thẩm định. Liên kết tài khoản vẫn còn trong cơ sở dữ liệu, lên lại bản mới là vào được.
+- Phiếu chuyên gia đã nộp vẫn còn, nhưng **không còn được khóa trước cán bộ**: cán bộ sửa được điểm và nhận xét. Vì vậy dặn cán bộ không sửa phiếu trong lúc chạy bản cũ, và lên lại bản mới sớm nhất có thể.
+- Không cần khôi phục cơ sở dữ liệu; bản cũ bỏ qua các bảng `expert_*`.
+
 ### Khôi phục cơ sở dữ liệu
 
 Mọi thứ người dùng ghi sau thời điểm sao lưu sẽ mất, và thiết bị đang mở có thể gửi lại bản dữ liệu của nó. Hỏi chủ dự án trước khi làm. Chạy trong thư mục ứng dụng trên máy chủ:
