@@ -35,7 +35,7 @@ tests() { # cơ sở dữ liệu tạm, tên riêng theo thư mục, xóa khi xo
   echo "== Kiểm thử ${sha:0:10}"; local t; t=$(mktemp -d); git archive "$sha:$WEB/backend" | tar xf - -C "$t"
   ( cd "$t"; trap 'docker compose down -v >/dev/null 2>&1; cd /; rm -rf "$t"' EXIT
     npm ci --ignore-scripts --no-audit --no-fund >/dev/null; npm run -s setup >/dev/null; docker compose up -d --wait >/dev/null 2>&1; npm run -s check
-    timeout 600 npm test > log 2>&1 || { rc=$?; grep -E '^✖|^ℹ (pass|fail)' log || true; [ $rc != 124 ] || echo "Kiểm thử quá 10 phút, đã dừng."; exit 1; }; grep -E '^ℹ (pass|fail)' log )
+    timeout 600 npm test > log 2>&1 || { rc=$?; grep -E '^ℹ (pass|fail)' log || true; sed -n '/failing tests:/,$p' log | head -n 60; [ $rc != 124 ] || echo "Kiểm thử quá 10 phút, đã dừng."; exit 1; }; grep -E '^ℹ (pass|fail)' log )
 }
 case $cmd in
   init) on "mkdir -p $APP" </dev/null; send_ops; server next/server.sh init $INIT;;
