@@ -39,6 +39,8 @@ Mở http://localhost:8137/. Dữ liệu nằm ở `data/innovationworks.db`. Đ
 
 ## Đưa vào repo / deploy
 
+Cách làm việc theo nhánh và lệnh deploy staging: [deploy/README.md](deploy/README.md).
+
 Dùng `deploy/compose.yaml`, đặt cạnh `dist/`, `server/` và một thư mục `data/` mà người dùng 1000 ghi được. Sao lưu thư mục `data/` thường xuyên.
 Nếu chỉ phục vụ `dist/` bằng web server tĩnh, trang vẫn xem và soạn nháp được nhưng không đăng ký, đăng nhập hay gửi hồ sơ được.
 Nếu không triển khai qua ChatGPT Sites, có thể bỏ thư mục `.openai/`.
@@ -101,7 +103,7 @@ Liên kết `?lang=en` mở thẳng bản tiếng Anh. Nội dung các bài toá
 
 Mỗi bài là một dòng trong `data-province.js` hoặc `data-business.js`, các cột ngăn bằng dấu `|`, thứ tự cột ghi ở đầu file.
 Trong một cột, các ý ngăn bằng `;`. Tên icon lấy từ `ICONS` trong `data.js`. Đơn vị đang ghi theo loại hình, chưa phải tổ chức có thật.
-Sau khi sửa, tăng số `?v=` của file đó trong `index.html` và `admin.html`.
+Không cần tăng số `?v=`: script deploy tự ghi.
 
 ## Phạm vi hiện tại
 

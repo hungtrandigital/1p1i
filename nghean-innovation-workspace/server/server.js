@@ -94,7 +94,7 @@ function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustP
       const raw = fs.readFileSync(full);
       cache.set(full, hit = {mtime: stat.mtimeMs, raw, gz: /text|json|svg/.test(type) ? zlib.gzipSync(raw) : null, etag: '"' + stat.mtimeMs.toString(36) + '-' + stat.size.toString(36) + '"'});
     }
-    const headers = {...BASE, 'Content-Type': type, ETag: hit.etag, Vary: 'Accept-Encoding', 'Cache-Control': staffOnly ? 'private, no-cache' : url.searchParams.has('v') ? 'public, max-age=31536000' : 'no-cache'};
+    const headers = {...BASE, 'Content-Type': type, ETag: hit.etag, Vary: 'Accept-Encoding', 'Cache-Control': staffOnly ? 'private, no-cache' : trustProxy && url.searchParams.has('v') ? 'public, max-age=31536000' : 'no-cache'};
     if (req.headers['if-none-match'] === hit.etag) { res.writeHead(304, headers); return res.end(); }
     const gz = hit.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || ''), out = gz ? hit.gz : hit.raw;
     if (gz) headers['Content-Encoding'] = 'gzip';
