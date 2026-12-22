@@ -1,0 +1,124 @@
+# API tài khoản chuyên gia
+
+Trạng thái: **bản nháp chờ phiên Admin chốt**. Chưa có mã.
+
+Mọi đường dẫn nằm sau `/api`. Yêu cầu khác `GET` cần `Origin` đúng, `Content-Type: application/json` và `user` là mã tài khoản đang hiện trên trang; lệch với cookie thì trả 409 `account_changed`. Lỗi có dạng `{"error": "mã"}`, một số lỗi kèm `field`.
+
+## Ai được gọi gì
+
+| Người gọi | API cán bộ | API chuyên gia | Nhận lời mời |
+|---|---|---|---|
+| Chưa đăng nhập | 401 | 401 | chỉ kiểm tra mã |
+| Người dùng thường | 403 `staff_only` | 403 `expert_only` | được |
+| Chuyên gia đã liên kết | 403 `staff_only` | được | 409 `already_expert` |
+| Cán bộ | được | 403 `expert_only` | 403 `staff_account` |
+| Tài khoản xem thử | 403 `demo_locked` | 403 `demo_locked` | 403 `demo_locked` |
+
+Quyền được đọc lại từ cơ sở dữ liệu ở từng yêu cầu, nên gỡ liên kết có hiệu lực ngay với phiên đang mở. Chuyên gia được cấp quyền cán bộ thì mất liên kết.
+
+`GET /me` và các API trả `user` có thêm `expert: "ex3"` khi tài khoản đang liên kết. Không có ô này thì không phải chuyên gia.
+
+## Dành cho cán bộ
+
+### `GET /expert-accounts`
+```json
+{"accounts": [{"expert": "ex3", "account": {"name": "…", "email": "…"}, "linkedAt": "ISO", "invite": null},
+              {"expert": "ex5", "account": null, "linkedAt": null, "invite": {"createdAt": "ISO", "expiresAt": "ISO", "by": "tên cán bộ"}}]}
+```
+Chỉ gồm chuyên gia đang có tài khoản hoặc có lời mời còn hạn. Không bao giờ trả lại mã mời.
+
+### `POST /expert-invites` `{user, expert}`
+Trả `{token, expiresAt}`. Mã chỉ hiện ở lần này. Tạo lại thì lời mời cũ của chuyên gia đó hết hiệu lực.
+Trang tự ghép liên kết: `<origin>/index.html#expert-invite/<token>`.
+Lỗi: 404 `expert` (không có hồ sơ chuyên gia), 409 `expert_linked`.
+
+### `POST /expert-invites/revoke` `{user, expert}`
+Trả `{ok: true}`, kể cả khi không còn lời mời nào.
+
+### `POST /expert-accounts/unlink` `{user, expert}`
+Trả `{ok: true}`. Phiếu đã nộp giữ nguyên. Phân công chưa nộp vẫn ở trong kho để điều phối viên thu hồi. Bản nháp riêng của chuyên gia bị xóa.
+
+Tạo, thu hồi, nhận lời mời và gỡ liên kết đều ghi một dòng nhật ký vào kho chung, nên `rev` tăng. Trang cán bộ thấy `rev` đổi thì đọc lại `GET /expert-accounts`.
+
+### `PUT /admin-state`: thêm điều kiện
+- Cán bộ không ghi thay được chuyên gia **đang có tài khoản**: không thêm, sửa hoặc bỏ phân công ở trạng thái `accepted`, `submitted`, `recused`, và không sửa phiếu. Vẫn được phân công mới (`pending`), thu hồi (`withdrawn`) phân công `pending` hoặc `accepted`, và chuyển phân công vào `rounds` khi lưu vòng.
+- Phân công do API chuyên gia ghi có `via: "account"`. Các phân công này được khóa như trên cả khi đã gỡ liên kết. Trang phải giữ nguyên ô `via`.
+- Không bỏ được hồ sơ chuyên gia đang có tài khoản khỏi `experts`, và mã chuyên gia không được trùng.
+
+Vi phạm hai mục đầu: 403 `expert_sheet`. Vi phạm mục cuối: 400 `state`.
+
+## Nhận lời mời (tôi làm trang này trên cổng)
+
+### `POST /expert-invites/check` `{token}`
+Không cần đăng nhập và không cần `user`. Chưa đăng nhập: `{expiresAt}`. Đã đăng nhập bằng tài khoản nhận được: thêm `{expert: {name, org}}`.
+
+### `POST /expert-invites/accept` `{user, token}`
+Trả `{user}` mới. Mã dùng xong thì hủy trong cùng giao dịch.
+
+Lỗi chung: 400 `invite_link` cho mọi mã sai, hết hạn, đã dùng, đã thu hồi, hoặc người tạo không còn là cán bộ. Không phân biệt để không lộ thông tin. 429 `too_many`: tối đa 30 lần mỗi 15 phút theo mạng, 10 lần theo tài khoản.
+
+## Dành cho chuyên gia
+
+### `GET /expert/state`
+```json
+{"user": "…", "expert": "ex3", "rev": 12, "state": { }}
+```
+`state` có cùng dạng với kho của ban tổ chức (`v: 2`) để dùng lại các hàm đọc trong `admin-core.js`, nhưng chỉ có:
+
+- `experts`: đúng một người, là chính mình. `pause.reason` chỉ có khi tự mình tạm ngừng.
+- `config`: `{weights, sla: {evaluating}, ai: false}`.
+- `cases`: hồ sơ mà phân công mới nhất của mình là `pending`, `accepted` hoặc `submitted`; và hồ sơ mình đã nộp phiếu ở vòng trước. Mỗi hồ sơ có `id, code, source, problemId, status, statusAt, extraDays, author: {name, org}, cls: {sector}, evalSetup: {weights, version}, versions, assignments, rounds`, và `own: true` nếu mình là tác giả.
+  - `versions`: đúng phiên bản được chấm, dạng `{n, at, data}`, có đủ nội dung. Hồ sơ chỉ còn ở vòng trước thì `data` chỉ có `title`.
+  - `assignments`: chỉ phân công mới nhất của mình, kèm `draft` và `draftAt` nếu có nháp.
+  - `rounds`: giữ đúng thứ tự vòng; mỗi vòng chỉ có `{at, version, evalSetup, assignments}` và chỉ phiếu của mình.
+- `problems`: bài toán mà các hồ sơ trên dẫn tới, `{id, code, status, data}` với phần công khai, không có liên hệ.
+- `log: []`, `ops: []`.
+
+Không có: email tác giả, phiếu, tên và số lượng chuyên gia khác, ghi chú nội bộ, biên bản, quyết định, yêu cầu bổ sung, gợi ý và tóm tắt AI.
+
+### `POST /expert/action` `{user, name, id, payload}`
+`name` giữ tên lệnh sẵn có. Trả `{at?, rev, state}`, `state` như trên và đã có thay đổi.
+
+| `name` | `id` | `payload` | Điều kiện |
+|---|---|---|---|
+| `acceptReview` | hồ sơ | `{sheet}` | phân công `pending` |
+| `recuse` | hồ sơ | `{sheet, reason}` | `pending` hoặc `accepted` |
+| `saveDraft` | hồ sơ | `{sheet, base?, s_*, r_*, recommend, comment}` | `accepted` |
+| `submitReview` | hồ sơ | như `saveDraft` | `accepted` |
+| `pauseExpert` | chính mình | `{reason}` | đang `active` |
+| `resumeExpert` | chính mình | `{}` | tự mình tạm ngừng |
+
+- `sheet` bắt buộc, là `sheetKey(c, a)` như hiện nay: `a.at + '|' + evalSetup.version`.
+- `base` là `draftAt` mà trang đang dựa vào, `''` khi chưa có nháp. Bỏ trống là chủ động lưu đè.
+- Bản nháp nằm ở bảng riêng, cán bộ không đọc được và `rev` không tăng. Nộp phiếu, rút, hồ sơ đổi vòng hoặc bị thu hồi thì nháp bị xóa.
+- Gửi lại đúng nội dung vừa lưu (mất phản hồi) thì trả thành công, không ghi hai lần. Không cần mã `op`.
+- Giờ, người ghi và dòng nhật ký do máy chủ đặt. `payload` có ô lạ thì bỏ qua.
+- Máy chủ kiểm lại: đủ 5 tiêu chí, điểm nguyên 0 đến 5, căn cứ và lý do từ 10 ký tự, khuyến nghị hợp lệ, mỗi ô chữ tối đa 5.000 ký tự.
+
+Lỗi:
+
+| Mã | Khi nào |
+|---|---|
+| 400 `action` | tên lệnh lạ hoặc thiếu `payload` |
+| 400 `sheet` + `field` | phiếu thiếu hoặc sai; `field` là tên ô, ví dụ `r_fit` |
+| 400 `reason` | lý do quá ngắn hoặc quá dài |
+| 403 `own_case` | mình là tác giả hồ sơ; chỉ được khai báo xung đột |
+| 404 `case` | hồ sơ không tồn tại hoặc không được giao, không phân biệt |
+| 409 `step` | phân công không ở bước phù hợp, gồm cả phiếu đã nộp |
+| 409 `sheet_changed` | hồ sơ đã sang phiên bản hoặc vòng khác |
+| 409 `draft_newer` | có bản nháp mới hơn `base` |
+
+Giới hạn: 240 lần mỗi phút cho đọc, 120 lần cho ghi.
+
+### Ghi cùng lúc với cán bộ
+Máy chủ đọc bản mới nhất, sửa đúng phần của chuyên gia rồi tăng `rev` trong một giao dịch, nên chuyên gia không gặp `state_conflict`. Cán bộ đang giữ `rev` cũ nhận 409 `state_conflict`, tải lại và chạy lại thao tác như hiện nay.
+
+## Trang tĩnh
+
+`/admin*` hiện chỉ mở cho cán bộ. Đề xuất: mở thêm cho tài khoản chuyên gia đang liên kết. Các tệp này chỉ là mã, dữ liệu vẫn qua API. `admin.js` xem `me.user.expert` để vào chế độ chuyên gia. Người khác vẫn bị chuyển về trang đăng nhập.
+
+## Cơ sở dữ liệu
+
+Chỉ thêm ba bảng: `expert_accounts`, `expert_invites` (chỉ lưu bản băm SHA-256) và `expert_drafts`. Cả ba xóa theo tài khoản. Bản mã trước đó bỏ qua ba bảng này. Khi lùi về bản đó, chuyên gia không vào được và phần khóa phiếu ở `PUT /admin-state` không còn tác dụng.
+
+Xóa tài khoản chuyên gia: mất liên kết và nháp, phiếu đã nộp được giữ, nhật ký thay tên tài khoản bằng "Tài khoản đã xóa". Hồ sơ chuyên gia do cán bộ nhập vẫn còn trong danh sách.
