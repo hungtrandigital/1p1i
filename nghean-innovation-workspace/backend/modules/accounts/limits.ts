@@ -2,8 +2,8 @@ import {createHash} from 'node:crypto';
 import {sql} from 'kysely';
 import {Problem} from '../../core/errors.ts';
 import type {Db, Tx} from '../../db/client.ts';
-/* Số lần sai cho phép trong 15 phút. Theo địa chỉ thì rộng hơn, vì cả một cơ quan có thể chung một địa chỉ. */
-const MAX = {login: 10, ip: 60, current: 10} as const, MINUTES = 15;
+/* Số lần sai cho phép trong 15 phút. Tên có tài khoản thì đếm theo tài khoản (`account`), để người có cả email và số điện thoại không được gấp đôi số lượt; tên không có tài khoản thì đếm theo tên đã gõ (`login`). Theo địa chỉ thì rộng hơn, vì cả một cơ quan có thể chung một địa chỉ. */
+const MAX = {account: 10, login: 10, ip: 60, current: 10} as const, MINUTES = 15;
 export type Limit = {kind: keyof typeof MAX; key: Buffer};
 export const limit = (kind: keyof typeof MAX, value: string): Limit => ({kind, key: createHash('sha256').update(kind + ' ' + value).digest()});
 export async function checkLimits(tx: Db | Tx, limits: Limit[]) {

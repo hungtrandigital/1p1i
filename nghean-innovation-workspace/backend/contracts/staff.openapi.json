@@ -266,7 +266,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 160,
-            "pattern": "\\S"
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
            },
            {
             "type": "null"
@@ -1751,11 +1751,12 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "\\S"
+          "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
          },
          "contact": {
           "type": "string",
-          "maxLength": 300
+          "maxLength": 300,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
          },
          "sector": {
           "enum": [
@@ -2061,11 +2062,12 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "\\S"
+          "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
          },
          "contact": {
           "type": "string",
-          "maxLength": 300
+          "maxLength": 300,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
          },
          "sector": {
           "enum": [
@@ -3902,11 +3904,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "pattern": "\\S"
+            "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
            },
            "org": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 200,
+            "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
            },
            "email": {
             "anyOf": [
@@ -7022,7 +7025,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 100,
-          "pattern": "\\S"
+          "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
          },
          "date": {
           "type": "string",
@@ -7213,7 +7216,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 100,
-          "pattern": "\\S"
+          "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
          },
          "date": {
           "type": "string",
@@ -11258,7 +11261,50 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Expert"
+         "type": "object",
+         "required": [
+          "id",
+          "status",
+          "pausedBy",
+          "openAssignments",
+          "version"
+         ],
+         "properties": {
+          "id": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "status": {
+           "enum": [
+            "active",
+            "paused"
+           ]
+          },
+          "pausedBy": {
+           "anyOf": [
+            {
+             "enum": [
+              "self",
+              "staff"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "openAssignments": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "Chỉ tính hồ sơ người gọi xem được"
+          },
+          "version": {
+           "type": "integer",
+           "minimum": 1,
+           "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+          }
+         },
+         "additionalProperties": false
         }
        }
       }
@@ -11371,7 +11417,50 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Expert"
+         "type": "object",
+         "required": [
+          "id",
+          "status",
+          "pausedBy",
+          "openAssignments",
+          "version"
+         ],
+         "properties": {
+          "id": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "status": {
+           "enum": [
+            "active",
+            "paused"
+           ]
+          },
+          "pausedBy": {
+           "anyOf": [
+            {
+             "enum": [
+              "self",
+              "staff"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "openAssignments": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "Chỉ tính hồ sơ người gọi xem được"
+          },
+          "version": {
+           "type": "integer",
+           "minimum": 1,
+           "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+          }
+         },
+         "additionalProperties": false
         }
        }
       }
@@ -11690,19 +11779,22 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 160,
-          "pattern": "\\S"
+          "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
          },
          "title": {
           "type": "string",
-          "maxLength": 160
+          "maxLength": 160,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
          },
          "org": {
           "type": "string",
-          "maxLength": 160
+          "maxLength": 160,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
          },
          "field": {
           "type": "string",
-          "maxLength": 160
+          "maxLength": 160,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
          },
          "sectors": {
           "type": "array",
@@ -12023,19 +12115,22 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 160,
-          "pattern": "\\S"
+          "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
          },
          "title": {
           "type": "string",
-          "maxLength": 160
+          "maxLength": 160,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
          },
          "org": {
           "type": "string",
-          "maxLength": 160
+          "maxLength": 160,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
          },
          "field": {
           "type": "string",
-          "maxLength": 160
+          "maxLength": 160,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
          },
          "sectors": {
           "type": "array",
@@ -14507,7 +14602,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "\\S"
+          "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
          },
          "kind": {
           "enum": [
@@ -15489,7 +15584,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "\\S"
+          "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
          },
          "kind": {
           "enum": [
@@ -15667,7 +15762,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "\\S"
+          "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
          },
          "active": {
           "type": "boolean"
@@ -16102,7 +16197,8 @@
       "schema": {
        "type": "string",
        "minLength": 1,
-       "maxLength": 200
+       "maxLength": 200,
+       "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
       }
      },
      {
@@ -17843,7 +17939,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 100,
-      "pattern": "\\S"
+      "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
      },
      "description": {
       "type": "string",
@@ -18529,7 +18625,100 @@
      "review": {
       "anyOf": [
        {
-        "$ref": "#/components/schemas/Review"
+        "type": "object",
+        "required": [
+         "id",
+         "channel",
+         "recommend",
+         "total",
+         "scores",
+         "comment",
+         "submittedAt"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "channel": {
+          "enum": [
+           "account",
+           "paper"
+          ]
+         },
+         "recommend": {
+          "anyOf": [
+           {
+            "enum": [
+             "approved",
+             "improve",
+             "rejected"
+            ]
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "total": {
+          "anyOf": [
+           {
+            "type": "number",
+            "description": "0 đến 100; phiếu giấy là null"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "scores": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "criterion",
+            "score",
+            "reason"
+           ],
+           "properties": {
+            "criterion": {
+             "type": "string"
+            },
+            "score": {
+             "type": "integer",
+             "minimum": 0,
+             "maximum": 5
+            },
+            "reason": {
+             "anyOf": [
+              {
+               "type": "string"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            }
+           },
+           "additionalProperties": false
+          }
+         },
+         "comment": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+         }
+        },
+        "additionalProperties": false
        },
        {
         "type": "null"

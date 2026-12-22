@@ -20,7 +20,7 @@ export const OwnCase = obj({
 
 export const CASES = routes({
   listCases: {method: 'GET', path: '/cases', summary: 'Hồ sơ của tôi', access: 'case.read_own', query: obj({...paging, status: Type.Optional(M.CaseState)}), response: pageOf(CaseCard), status: 200},
-  createCase: {method: 'POST', path: '/cases', summary: 'Tạo hồ sơ nháp', access: 'case.create', key: true, body: obj({problemId: orNull(Uuid), title: Type.String({maxLength: 300})}), response: OwnCase, status: 201},
+  createCase: {method: 'POST', path: '/cases', summary: 'Tạo hồ sơ nháp', access: 'case.create', key: true, body: obj({problemId: orNull(Uuid), title: M.lineOrEmpty(300)}), response: OwnCase, status: 201},
   getCase: {method: 'GET', path: '/cases/{id}', summary: 'Một hồ sơ', access: 'case.read_own', params: Id, response: OwnCase, status: 200},
   discardCase: {method: 'DELETE', path: '/cases/{id}', summary: 'Xóa hồ sơ chưa gửi', access: 'case.discard_draft', key: true, minimal: true, params: Id, query: obj(V), response: Empty, status: 204},
   saveDraft: {method: 'PUT', path: '/cases/{id}/draft', summary: 'Lưu bản đang soạn; version là của bản soạn', access: 'case.edit_draft', params: Id, body: obj({...V, content: M.CaseContent}), response: OwnCase, status: 200},

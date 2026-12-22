@@ -4,6 +4,7 @@ import type {FileStore} from '../core/files.ts';
 import type {Mailer} from '../core/mail.ts';
 import type {Work} from '../core/worker.ts';
 import type {Db} from '../db/client.ts';
-/* mailer null: chưa cấu hình nơi gửi thư, khi đó đừng khai 'mail.send' để thư còn chờ. */
-export type JobDeps = {db: Db; store: FileStore; mailer: Mailer | null};
-export const staffJobs = (_: JobDeps): Work => ({});
+import {mailJob, type Origins} from './letters.ts';
+/* mail null: chưa cấu hình nơi gửi thư, khi đó không khai 'mail.send' để thư còn chờ. */
+export type JobDeps = {db: Db; store: FileStore; mail: {mailer: Mailer; origins: Origins} | null};
+export const staffJobs = ({db, mail}: JobDeps): Work => ({...(mail && {'mail.send': mailJob(db, mail.mailer, mail.origins)})});

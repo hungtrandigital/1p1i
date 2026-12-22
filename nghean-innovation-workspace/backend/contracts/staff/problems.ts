@@ -8,7 +8,7 @@ import {Actions, Count, Reason, Ref, V, cmd, get, line, make, opt, orNull, words
 export const ProblemCard = obj({id: Uuid, code: Type.String(), kind: M.oneOf(C.PROBLEM_KINDS), source: Type.Enum(['portal', 'direct']), title: orNull(Type.String()), org: orNull(Type.String()), sector: M.Sector, area: M.Area, unit: Ref, status: M.ProblemState, statusAt: Time, caseCount: Count, version: Version});
 export const ProblemDetail = obj({...ProblemCard.properties, content: orNull(M.ProblemContent), contact: orNull(Type.String()), audience: M.oneOf(C.AUDIENCES), closesAt: orNull(Time), publishedAt: orNull(Time), message: orNull(Type.String({description: 'Yêu cầu bổ sung hoặc lý do gần nhất'})), missing: Type.Array(Type.String()),
   responses: Type.Array(obj({text: orNull(Type.String()), by: Ref, at: Time})), testCase: orNull(obj({id: Uuid, code: Type.String()})), actions: Actions});
-export const ProblemInput = {org: line(), contact: Type.String({maxLength: 300}), sector: M.Sector, area: M.Area, audience: M.oneOf(C.AUDIENCES), closesAt: orNull(Time), content: M.ProblemContent};
+export const ProblemInput = {org: line(), contact: M.lineOrEmpty(300), sector: M.Sector, area: M.Area, audience: M.oneOf(C.AUDIENCES), closesAt: orNull(Time), content: M.ProblemContent};
 export const onProblem = {...cmd, response: ProblemDetail} as const;
 
 export const PROBLEMS = routes({

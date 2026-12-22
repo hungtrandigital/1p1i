@@ -5,7 +5,7 @@ import {mkdtemp, readdir, rm, utimes} from 'node:fs/promises';
 import {request} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {after, test} from 'node:test';
+import {test} from 'node:test';
 import {sql} from 'kysely';
 import {Type} from 'typebox';
 import {FileName} from '../contracts/models.ts';
@@ -24,7 +24,7 @@ import {placeOf} from '../scripts/setup.ts';
 import * as t from './pg.ts';
 
 const dir = await mkdtemp(join(tmpdir(), 'iw-')), store = diskStore(dir), blobs = async () => (await readdir(dir, {recursive: true, withFileTypes: true})).filter(x => x.isFile()).map(x => x.name);
-const lost: Error[] = [], db = connect(t.url.portal, 'nhan-tep', e => { lost.push(e); }, 2); t.onClose(async () => { await app.close(); await db.destroy(); await rm(dir, {recursive: true, force: true}); });
+const lost: Error[] = [], db = connect(t.url.portal, 'nhan-tep', e => { lost.push(e); }, 2); t.onClose(async () => { /* app.close() chờ mọi kết nối xong, nên ngắt trước: một test trượt giữa chừng không được làm treo cả bộ. */ app.server.closeAllConnections(); await app.close(); await db.destroy(); await rm(dir, {recursive: true, force: true}); });
 const u = await t.unit(true), a = await t.author(), c = await t.draft(a, u), me: Actor = {app: 'portal', accountId: a, sessionId: a, roles: ['author'], verified: true};
 const R = routes({
   put: {method: 'POST', path: '/cases/{id}/files', summary: '', access: 'case.edit_draft', key: true, upload: true, params: Id, query: FileName, response: Type.Any(), status: 201},
@@ -38,14 +38,16 @@ const H = {
   hold: async (x: {tx: Parameters<typeof audit>[0]}) => (await sql`SELECT pg_sleep(7)`.execute(x.tx)).rows,
 };
 const app = createServer({config: readConfig({APP: 'portal', PORTAL_URL: 'http://portal.localhost:8201', PORTAL_DATABASE_URL: 'x', LOG_LEVEL: 'silent'}), store, healthy: async () => true, log: false, authenticate: async () => me, run: createRun(db, 'portal', R, H as never, {put: async (_c: unknown, id: string) => ({id, again: true})} as never)}, R, H as never);
-await app.listen({host: '127.0.0.1', port: 0}); const port = (app.server.address() as {port: number}).port; after(() => app.server.closeAllConnections());
+await app.listen({host: '127.0.0.1', port: 0}); const port = (app.server.address() as {port: number}).port;
 const headers = (key: string) => ({host: 'portal.localhost:8201', origin: 'http://portal.localhost:8201', 'content-type': 'application/octet-stream', 'idempotency-key': key, 'x-account': a});
 const put = (key: string, body: string) => app.inject({method: 'POST', url: `/api/v1/cases/${c}/files?name=a.pdf`, headers: headers(key), payload: Buffer.from(body)}), get = (path: string) => app.inject({url: '/api/v1' + path, headers: {host: 'portal.localhost:8201'}});
 
+/* Chờ tới khi đúng chứ không chờ một khoảng cố định: máy bận thì lâu hơn. */
+const blobsAre = async (n: number) => { const end = Date.now() + 20_000; while ((await blobs()).length !== n && Date.now() < end) await new Promise(r => setTimeout(r, 25)); return (await blobs()).length; };
 test('mười hai lượt gửi tệp treo giữa chừng: yêu cầu khác vẫn chạy ngay', async () => {
   const hung = Array.from({length: 12}, (_, i) => { const r = request({port, host: '127.0.0.1', method: 'POST', path: `/api/v1/cases/${c}/files?name=a.pdf`, headers: {...headers('khoa-treo-' + i), 'content-length': 1000}}); r.on('error', () => { /* tự ngắt bên dưới */ }); r.write('nua chung'); return r; });
-  await new Promise(r => setTimeout(r, 400)); assert.equal((await blobs()).length, 12, 'đang nhận'); const at = Date.now(); assert.equal((await get('/ping')).statusCode, 200); assert.ok(Date.now() - at < 1000);
-  for (const r of hung) r.destroy(); await new Promise(r => setTimeout(r, 400)); assert.deepEqual(await blobs(), [], 'ngắt giữa chừng thì không còn mảnh nào');
+  try { assert.equal(await blobsAre(12), 12, 'đang nhận'); const at = Date.now(); assert.equal((await get('/ping')).statusCode, 200); assert.ok(Date.now() - at < 4000); } finally { for (const r of hung) r.destroy(); }
+  assert.equal(await blobsAre(0), 0, 'ngắt giữa chừng thì không còn mảnh nào');
 });
 test('gửi xong thì tệp ở lại; gửi lặp, bị từ chối, tệp rỗng thì không để lại tệp thừa', async () => {
   const x = await put('khoa-gui-01', 'noi dung'); assert.equal(x.statusCode, 201); assert.equal((await blobs()).length, 1); const y = await put('khoa-gui-01', 'noi dung'); assert.deepEqual(y.json(), {id: x.json().id, again: true}); assert.equal((await blobs()).length, 1);

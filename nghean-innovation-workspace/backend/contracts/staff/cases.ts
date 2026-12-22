@@ -17,7 +17,7 @@ export const onCase = {...cmd, response: CaseDetail} as const;
 export const CASES = routes({
   listCases: {...get, path: '/cases', summary: 'Hồ sơ', access: 'case.read', query: obj({...paging, ...CaseFilter, sort: opt(Sort)}), response: pageOf(CaseCard)},
   countCases: {...get, path: '/cases/counts', summary: 'Số hồ sơ theo trạng thái, cùng bộ lọc', access: 'case.read', query: obj(CaseFilter), response: obj({total: Count, overdue: Count, byStatus: Type.Array(obj({status: M.CaseState, count: Count, overdue: Count}))})},
-  createCase: {...make, path: '/cases', summary: 'Nhập hồ sơ nộp trực tiếp', access: 'case.create_direct', body: obj({problemId: orNull(Uuid), author: obj({name: line(), org: Type.String({maxLength: 200}), email: orNull(M.Email), phone: orNull(M.Phone)}), content: M.CaseContent}), response: CaseDetail},
+  createCase: {...make, path: '/cases', summary: 'Nhập hồ sơ nộp trực tiếp', access: 'case.create_direct', body: obj({problemId: orNull(Uuid), author: obj({name: line(), org: M.lineOrEmpty(200), email: orNull(M.Email), phone: orNull(M.Phone)}), content: M.CaseContent}), response: CaseDetail},
   getCase: {...get, path: '/cases/{id}', summary: 'Một hồ sơ', access: 'case.read', params: Id, response: CaseDetail},
   getCaseVersion: {...get, path: '/cases/{id}/versions/{n}', summary: 'Một phiên bản', access: 'case.read', params: obj({id: Uuid, n: Type.Integer({minimum: 1})}), response: obj({...M.VersionInfo.properties, content: orNull(M.CaseContent), files: Type.Array(M.FileInfo)})},
   addCaseVersion: {...onCase, path: '/cases/{id}/versions', summary: 'Nhập bản bổ sung của hồ sơ trực tiếp', access: 'case.add_direct_version', body: obj({...V, content: M.CaseContent})},
