@@ -9,12 +9,12 @@ import {Ref, V, cmd, get, line, orNull, words} from './common.ts';
 export const Note = obj({id: Uuid, text: orNull(Type.String()), by: Ref, at: Time});
 export const RecordView = obj({id: Uuid, type: Type.Enum(['recognition', ...M.keys(C.RECORD_TYPES)]), ref: Type.String(), date: Type.String({format: 'date'}), note: orNull(Type.String()), replacesId: orNull(Uuid), by: Ref, at: Time});
 export const FollowView = obj({id: Uuid, type: M.oneOf(C.FOLLOW_TYPES), note: orNull(Type.String()), by: Ref, at: Time});
-export const RecordInput = {ref: line(100), date: Type.String({format: 'date'}), note: Type.String({maxLength: 5000}), replacesId: orNull(Uuid)};
+export const RecordInput = {ref: line(100), date: Type.String({format: 'date'}), note: M.text(5000), replacesId: orNull(Uuid)};
 export const AuditLine = obj({id: Uuid, at: Time, actor: obj({kind: Type.Enum(['portal', 'staff', 'system']), id: orNull(Uuid), name: orNull(Type.String())}), action: Type.String(), subject: obj({kind: Type.String(), id: orNull(Uuid), code: orNull(Type.String())}), from: orNull(Type.String()), to: orNull(Type.String()), fields: Type.Array(Type.String(), {description: 'Ô đã đổi; same_person: một người vừa lập biên bản vừa quyết định'}), requestId: orNull(Uuid)});
 
 export const RECORDS = routes({
   listNotes: {...get, path: '/cases/{id}/notes', summary: 'Ghi chú nội bộ', access: 'note.read', params: Id, query: obj(paging), response: pageOf(Note)},
-  addNote: {...cmd, path: '/cases/{id}/notes', summary: 'Thêm ghi chú', access: 'note.add', body: obj({text: Type.String({minLength: 1, maxLength: 5000})}), response: Note, status: 201},
+  addNote: {...cmd, path: '/cases/{id}/notes', summary: 'Thêm ghi chú', access: 'note.add', body: obj({text: M.text(5000, 1)}), response: Note, status: 201},
   listRecords: {...get, path: '/cases/{id}/records', summary: 'Bản ghi liên quan', access: 'case.read', params: Id, query: obj(paging), response: pageOf(RecordView)},
   addRecord: {...onCase, path: '/cases/{id}/records', summary: 'Lưu ghi danh, văn bằng, hỗ trợ', access: 'record.add', body: obj({...V, type: M.oneOf(C.RECORD_TYPES), ...RecordInput})},
   addRecognition: {...onCase, path: '/cases/{id}/recognition', summary: 'Ghi quyết định công nhận', access: 'record.add_recognition', body: obj({...V, ...RecordInput})},

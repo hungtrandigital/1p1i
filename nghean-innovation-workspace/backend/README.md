@@ -58,7 +58,7 @@ Cả hai lệnh từ chối chạy trừ khi `APP_ENV=dev` **và** `STAFF_URL` l
 
 OpenAPI ghi các mã lỗi có thể nhận theo từng route, suy ở `errorsOf` ([contracts/errors.ts](contracts/errors.ts)); test API giả báo khi một lỗi thật không có trong danh sách.
 
-**Ô một dòng ở giao diện.** Máy chủ từ chối ký tự vô hình trong tên và các ô một dòng. Trang phải bỏ chúng **lúc gửi**, không bỏ trong lúc gõ: có bộ gõ tiếng Việt chèn tạm một ký tự vô hình rồi tự xóa, bỏ sớm có thể làm mất chữ thật.
+**Ô một dòng ở giao diện.** Máy chủ từ chối ký tự vô hình trong tên và các ô một dòng. Trang phải bỏ chúng **lúc gửi**, không bỏ trong lúc gõ: có bộ gõ tiếng Việt chèn tạm một ký tự vô hình rồi tự xóa, bỏ sớm có thể làm mất chữ thật. Ở ô nhiều dòng chỉ cần bỏ ký tự ép chiều chữ (U+202A–202E, U+2066–2069). Máy chủ tự đưa chữ về dạng NFC, nên chữ đọc lại có thể khác từng byte với chữ đã gửi.
 
 Test báo lỗi khi tệp sinh ra cũ, bảng chưa khai quyền hoặc cột chưa xếp loại.
 
