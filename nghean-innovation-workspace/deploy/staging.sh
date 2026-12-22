@@ -31,7 +31,10 @@ node --test > "$tmp/test.log" 2>&1 || { grep -E '^✖|^ℹ (pass|fail)' "$tmp/te
 grep -E '^ℹ (pass|fail)' "$tmp/test.log"
 
 # Đóng số phiên bản vào mọi liên kết ?v=, nên không ai phải tăng số bằng tay.
-grep -rlE --include='*.html' --include='*.js' '\?v=[A-Za-z0-9._-]+' dist | xargs sed -i -E "s/\?v=[A-Za-z0-9._-]+/?v=$v/g"
+grep -rlE --include='*.html' --include='*.js' --include='*.css' '\?v=[A-Za-z0-9._-]+' dist | xargs sed -i -E "s/\?v=[A-Za-z0-9._-]+/?v=$v/g"
+
+# Cloudflare giữ .js và .css không có ?v= tới 4 giờ, nên trang mới có thể chạy với file cũ.
+if grep -rnoE --include='*.html' '(src|href)="[^":?#]+\.(js|css)"' dist; then echo "Các liên kết trên thiếu ?v=, thêm ?v=1 rồi chạy lại."; exit 1; fi
 
 # Khung tài khoản xem thử đang bật thì sau khi deploy phải còn. Chỉ xem có email hay không, không in nội dung.
 demo() { curl -s -m 30 "$SITE/api/demo-login" | grep -q '"email"' && echo bật || echo tắt; }
@@ -82,5 +85,9 @@ export -f check; export tmp SITE v
 bad=0
 (cd dist && find . -type f -printf '%P\0') | xargs -0 -P 6 -I{} bash -c 'check "$1"' _ {} || bad=1
 curl -sf -m 30 "$SITE/healthz" >/dev/null || { echo "Sai: healthz"; bad=1; }
+# Trang trong thư mục con cũng phải mở được bằng địa chỉ kết thúc bằng /, ví dụ /version2/.
+for d in $(cd dist && find . -mindepth 2 -name index.html -printf '%P\n'); do
+  curl -s -m 30 "$SITE/${d%index.html}?v=$v" | cmp -s - "dist/$d" || { echo "Sai: /${d%index.html}"; bad=1; }
+done
 [ "$(demo)" = "$demo_before" ] || { echo "Sai: khung tài khoản xem thử trước đó $demo_before, giờ không còn như vậy. Xem ~/apps/1p1ip/.env."; bad=1; }
 [ $bad = 0 ] && echo "Xong: $v đang chạy trên $SITE" || { echo "Trang thật chưa khớp với $v."; exit 1; }

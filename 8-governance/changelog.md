@@ -4,6 +4,7 @@ For each change, record the date, reason, affected paths, and verification.
 
 | Date | Change | Verification |
 |---|---|---|
+| 2026-12-22 | `nghean-innovation-workspace/deploy/staging.sh` handles pages in subfolders such as `dist/version2/`: it stamps `?v=` in CSS files, stops when a page links a script or stylesheet without `?v=`, and checks the folder address after deployment. | Script steps run on a sample subfolder, including rollback |
 | 2026-12-22 | `nghean-innovation-workspace/deploy/staging.sh` now fails if the demo sign-in box was on before a deployment and is off afterwards, or the reverse. | Staging deployment run with the box on |
 | 2026-12-22 | The header logo on the portal and admin now loops without a pause: spin, close into a flower, keep turning, open again (7 seconds). It stops in hidden tabs, off screen and for visitors who ask for reduced motion; the footer logo is unchanged. | `node --test`; Chrome checks on both pages for the loop seam, pausing, reduced motion and main-thread load (0.1-0.2%). Not deployed. |
 | 2026-12-22 | Logo animation on the portal and admin: the four tiles spin, close into a flower, then spin back to the logo. Plays once on load and on hover; off when the visitor asks for reduced motion. | Frames inspected in the browser on both pages; unit tests pass. Not deployed. |
