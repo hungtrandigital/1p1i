@@ -9,7 +9,7 @@ export const COLUMNS: Record<'code' | 'staff' | 'public' | 'secret' | 'erase', R
     case_records: 'type ref', case_followups: 'type', review_rounds: 'state', assignments: 'state', reviews: 'channel recommend paper_sha256', review_scores: 'criterion', minutes: 'recommend', decisions: 'outcome ref',
     portal_notifications: 'event', staff_notifications: 'event', portal_idempotency: 'key route', staff_idempotency: 'key route', code_counters: 'prefix',
   },
-  staff: {org_units: 'name', staff_accounts: 'login email name', experts: 'name title org field sectors email phone pause_reason'},
+  staff: {org_units: 'name', staff_accounts: 'login email name', staff_identities: 'value', support_contact: 'name phone email', experts: 'name title org field sectors email phone pause_reason'},
   public: {rule_sets: 'criteria sla'},
   secret: {staff_accounts: 'password_hash', staff_totp: 'secret_enc', staff_sessions: 'token_hash', staff_tokens: 'token_hash', staff_login_limits: 'key', portal_idempotency: 'input_hash', staff_idempotency: 'input_hash'},
   erase: {

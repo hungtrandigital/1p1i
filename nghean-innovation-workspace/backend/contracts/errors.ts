@@ -6,6 +6,8 @@ export const ERRORS = {
   idempotency_required: [400, 'Thiếu Idempotency-Key.'],
   token_invalid: [400, 'Liên kết không đúng hoặc đã hết hạn.'],
   unauthenticated: [401, 'Bạn cần đăng nhập.'],
+  /* Chỉ trả cho người đang giữ phiên của tài khoản đó hoặc vừa nhập đúng mật khẩu. */
+  account_suspended: [401, 'Tài khoản này đang bị khóa. Liên hệ cán bộ phụ trách.'],
   forbidden: [403, 'Tài khoản này không có quyền thực hiện thao tác.'],
   mfa_required: [403, 'Bạn cần xác nhận đăng nhập hai lớp.'],
   origin_refused: [403, 'Yêu cầu không đến từ trang này.'],

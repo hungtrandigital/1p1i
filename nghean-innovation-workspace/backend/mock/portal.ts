@@ -1,7 +1,6 @@
 /* API giả cho cổng tác giả. Chạy trên đúng khung và hợp đồng của máy chủ thật; dữ liệu nằm trong bộ nhớ, mất khi tắt, và tách khỏi API giả bên cán bộ.
    Không có: cơ sở dữ liệu, email (mã trong thư là mã cố định ở TOKENS), quét tệp, kiểm mật khẩu (trừ chữ `sai`, để thử màn hình báo lỗi). */
 import {randomUUID} from 'node:crypto';
-import {buffer} from 'node:stream/consumers';
 import {CASE_FIELDS, PROBLEM_FIELDS} from '../contracts/catalog.ts';
 import {catalogView, keys} from '../contracts/models.ts';
 import {scopeOf, type Action} from '../contracts/permissions.ts';
@@ -14,7 +13,7 @@ import {clearToken, newToken, readToken, setToken} from '../core/cookies.ts';
 import {fails, Problem} from '../core/errors.ts';
 import {phone} from '../core/identity.ts';
 import {createServer, type Handlers} from '../core/server.ts';
-import {list, mockRun} from './base.ts';
+import {list, memoryStore, mockRun} from './base.ts';
 import {seed as staffSeed, uid, type Content, type File, type Outcome, type ProblemRow} from './data.ts';
 
 export const TOKENS = {verify: 'xac-minh-email-mau', reset: 'dat-lai-mat-khau-mau', member: 'loi-moi-vao-nhom-mau'} as const;
@@ -36,7 +35,7 @@ export function portalSeed() {
   const account = (n: number, login: string, name: string, org: string, emailVerified = true): Account => ({id: id(n), email: login + '@example.test', name, org, phone: null, emailVerified, version: 1});
   const accounts = [account(1, 'tacgia1', 'Trần Gia Hưng', 'Câu lạc bộ Sinh viên Công nghệ Sông Cả'), account(2, 'tacgia2', 'Lê Thảo Vy', 'Câu lạc bộ Dữ liệu trẻ Tân Lam'), account(3, 'tacgia3', 'Phan Thị Thu Hiên', 'Tổ dân phố Tân Lam 3'), account(4, 'chuaxacminh', 'Hồ Đăng Khôi', '', false)];
   const member = (a: Account, role: Member['role'], leadOffered = false): Member => ({id: mid(++m), accountId: a.id, name: a.name, email: a.email, role, state: 'active', leadOffered}), [a1, a2] = accounts as [Account, Account];
-  const cases: Case[] = s.cases.map(c => { const r = c.rounds.at(-1), d = r?.decision, content = c.versions[0]!.content; return {id: c.id, code: c.code, status: c.status, statusAt: c.statusAt, dueAt: c.dueAt, problemId: c.problemId, members: [member(a1, 'lead'), member(a2, 'member')], versions: [{...c.versions[0]!, files: []}], draft: {content: {...content}, files: [], version: 1, savedAt: c.receivedAt},
+  const cases: Case[] = s.cases.slice(0, 11).map(c => { const r = c.rounds.at(-1), d = r?.decision, content = c.versions[0]!.content; return {id: c.id, code: c.code, status: c.status, statusAt: c.statusAt, dueAt: c.dueAt, problemId: c.problemId, members: [member(a1, 'lead'), member(a2, 'member')], versions: [{...c.versions[0]!, files: []}], draft: {content: {...content}, files: [], version: 1, savedAt: c.receivedAt},
     supplement: c.supplement, result: d ? {outcome: d.outcome, note: d.authorNote, ref: d.ref, at: d.at} : null, records: c.records.map(({type, at}) => ({type, at})), followups: c.follows.map(({type, at}) => ({type, at})), minuted: r?.state === 'minuted', version: c.version}; });
   const draft = (n: number, title: string, members: Member[], extra: Partial<Case> = {}): Case => ({id: uid('case', n), code: null, status: 'draft', statusAt: days(-1), dueAt: null, problemId: null, members, versions: [], draft: {content: {...blank(), title}, files: [], version: 1, savedAt: days(-1)}, supplement: null, result: null, records: [], followups: [], minuted: false, version: 1, ...extra});
   cases.push(draft(12, 'Bản đồ điểm ngập trong mùa mưa', [member(a1, 'lead'), {id: mid(++m), accountId: null, name: 'Phan Thị Thu Hiên', email: 'tacgia3@example.test', role: 'member', state: 'invited', leadOffered: false}], {problemId: uid('problem', 1), busy: true}), draft(13, 'Tủ sách dùng chung ở nhà văn hóa', [member(a2, 'lead'), member(a1, 'member', true)]));
@@ -47,7 +46,7 @@ export function portalSeed() {
 }
 
 export function createPortalMock(config: Config, db = portalSeed(), scanMs = 3000) {
-  const sessions = new Map<string, string>(), me = (c: Ctx) => db.accounts.find(a => a.id === c.actor!.accountId)!, year = new Date().getFullYear();
+  const store = memoryStore(), sessions = new Map<string, string>(), me = (c: Ctx) => db.accounts.find(a => a.id === c.actor!.accountId)!, year = new Date().getFullYear();
   const say = (to: string | null, event: string, c: Case) => { if (to) db.notes.push({id: randomUUID(), to, event, caseId: c.id, problemId: null, code: c.code, at: now(), readAt: null}); };
   const wrong = (password: string) => !password || password === 'sai', leave = (id: string, but?: string) => { for (const [t, a] of sessions) if (a === id && t !== but) sessions.delete(t); };
   const needEmail = (c: Ctx) => { if (!me(c).emailVerified) throw fails('account/email', 'unverified'); };
@@ -65,7 +64,7 @@ export function createPortalMock(config: Config, db = portalSeed(), scanMs = 300
   const file = (f: OwnFile) => { if (f.scan === 'pending' && Date.now() >= f.readyAt) f.scan = /virus/i.test(f.name) ? 'infected' : 'clean'; const {id, name, mime, size, scan, createdAt} = f; return {id, name, mime, size, scan, createdAt}; };
   const card = (c: Ctx, x: Case) => { const p = db.problems.find(p => p.id === x.problemId); return {id: x.id, code: x.code, title: (EDITABLE.includes(x.status) ? x.draft.content : x.versions.at(-1)!.content).title, status: x.status, statusAt: x.statusAt, dueAt: x.dueAt, problem: p ? {id: p.id, code: p.code, title: p.content.title} : null, role: seat(c, x)!.role, version: x.version}; };
   const view = (c: Ctx, x: Case) => {
-    const s = seat(c, x)!, can = allowed('portal', ['author'], S.CASE_TRANSITIONS, x.status).filter(a => scopeOf('author', a as Action) !== 'lead' || s.role === 'lead').filter(a => a !== 'member.accept_lead' || s.leadOffered).filter(a => a !== 'member.offer_lead' || x.members.some(m => m.role === 'member' && m.state === 'active')).filter(a => a !== 'case.withdraw' || !x.minuted);
+    const s = seat(c, x)!, can = allowed('portal', {roles: ['author']}, S.CASE_TRANSITIONS, x.status).filter(a => scopeOf('author', a as Action) !== 'lead' || s.role === 'lead').filter(a => a !== 'member.accept_lead' || s.leadOffered).filter(a => a !== 'member.offer_lead' || x.members.some(m => m.role === 'member' && m.state === 'active')).filter(a => a !== 'case.withdraw' || !x.minuted);
     return {...card(c, x), members: x.members.map(({accountId: _, ...m}) => m), versions: x.versions.map(({n, submittedAt}) => ({n, submittedAt})), draft: EDITABLE.includes(x.status) ? {...x.draft, files: x.draft.files.map(file)} : null, supplement: x.status === 'supplement' ? x.supplement : null, result: x.result, records: x.records, followups: x.followups, actions: can};
   };
   const find = (c: Ctx, id: string, action?: Action) => { const x = db.cases.find(x => x.id === id), s = x && seat(c, x); if (!x || !s) throw new Problem('not_found'); if (action) { if (scopeOf('author', action) === 'lead' && s.role !== 'lead') throw new Problem('not_found'); step(S.CASE_TRANSITIONS, action, x.status); } return x; };
@@ -115,12 +114,14 @@ export function createPortalMock(config: Config, db = portalSeed(), scanMs = 300
     /* Một mã dùng cho mọi lời mời: nhận lời mời cũ nhất gửi tới email của người gọi, không có thì lời mời cũ nhất chưa ai nhận. */
     acceptMemberInvite: async c => { needEmail(c); const a = me(c), waiting = c.body.token.startsWith(TOKENS.member) ? db.cases.filter(x => !seat(c, x)).flatMap(x => x.members.filter(m => m.state === 'invited').map(m => ({x, m}))) : [], hit = waiting.find(w => w.m.email === a.email) ?? waiting[0]; if (!hit) throw new Problem('token_invalid'); Object.assign(hit.m, {accountId: a.id, name: a.name, email: a.email, state: 'active'}); hit.x.version++; say(hit.x.members.find(m => m.role === 'lead')!.accountId, 'member.accept_invite', hit.x); return view(c, hit.x); },
 
-    uploadFile: async c => { const x = find(c, c.params.id, 'case.edit_draft'), mime = MIME[/\.([a-z]+)$/i.exec(c.query.name)?.[1]?.toLowerCase() ?? '']; if (!mime) throw new Problem('unsupported_type'); const bytes = await buffer(c.body); if (!bytes.length) throw new Problem('invalid_request', {fields: [{path: 'body', code: 'empty'}]}); const f: OwnFile = {id: randomUUID(), name: c.query.name, mime, size: bytes.length, scan: 'pending', createdAt: now(), bytes, readyAt: Date.now() + scanMs}; x.draft.files.push(f); const {bytes: _, readyAt: __, ...info} = f; return info; },
+    uploadFile: async c => { const x = find(c, c.params.id, 'case.edit_draft'), mime = MIME[/\.([a-z]+)$/i.exec(c.query.name)?.[1]?.toLowerCase() ?? '']; if (!mime) throw new Problem('unsupported_type'); const bytes = store.blobs.get(c.body.key)!; const f: OwnFile = {id: randomUUID(), name: c.query.name, mime, size: bytes.length, scan: 'pending', createdAt: now(), bytes, readyAt: Date.now() + scanMs}; x.draft.files.push(f); const {bytes: _, readyAt: __, ...info} = f; return info; },
     removeFile: async c => { const x = find(c, c.params.id, 'case.edit_draft'), i = x.draft.files.findIndex(f => f.id === c.params.fileId); if (i < 0) throw new Problem('not_found'); x.draft.files.splice(i, 1); return null; },
     downloadFile: async c => { const f = db.cases.filter(x => seat(c, x)).flatMap(x => [...x.draft.files, ...x.versions.flatMap(v => v.files)]).find(f => f.id === c.params.id); if (!f) throw new Problem('not_found'); if (file(f).scan !== 'clean') throw new Problem('state_conflict'); return {body: f.bytes, name: f.name, mime: f.mime}; },
   };
-  const run = mockRun(PORTAL), app = createServer<typeof PORTAL, null>({
-    config, healthy: async () => true, run,
+  const REREAD = new Map<unknown, (c: Ctx, id: string) => unknown>([[PORTAL.getCase.response, (c, id) => view(c, find(c, id))], [PORTAL.getProposal.response, (c, id) => proposal(mineProposal(c, id))],
+    [PORTAL.uploadFile.response, (c, id) => { const f = db.cases.filter(x => seat(c, x)).flatMap(x => [...x.draft.files, ...x.versions.flatMap(v => v.files)]).find(y => y.id === id); if (!f) throw new Problem('not_found'); return file(f); }]]);
+  const run = mockRun(PORTAL, (call, first) => call.route.minimal ? undefined : REREAD.get(call.route.response)?.(call, (first as {id: string}).id)), app = createServer<typeof PORTAL, null>({
+    config, store, healthy: async () => true, run,
     authenticate: async cookie => { const t = readToken('portal', cookie), id = t && sessions.get(t); return t && id ? {app: 'portal', accountId: id, sessionId: t, roles: ['author'], verified: true} : null; },
   }, PORTAL, handlers);
   return {app, db, handlers};

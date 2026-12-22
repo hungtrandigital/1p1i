@@ -7,6 +7,7 @@ import {Id, obj, routes} from '../contracts/route.ts';
 import type {Actor} from '../core/actor.ts';
 import {readConfig} from '../core/config.ts';
 import {Problem} from '../core/errors.ts';
+import {join} from '../core/modules.ts';
 import {createServer} from '../core/server.ts';
 
 const env = {APP: 'staff', STAFF_URL: 'https://staff.example.test', STAFF_DATABASE_URL: 'postgres://x', TRUST_PROXY: '1'}, config = readConfig(env);
@@ -16,6 +17,7 @@ const R = routes({
   later: {method: 'GET', path: '/later', summary: '', access: 'case.read', response: Type.Any(), status: 200},
   mfa: {method: 'POST', path: '/mfa', summary: '', access: 'pre_mfa', response: Type.Null(), status: 204},
   ip: {method: 'GET', path: '/ip', summary: '', access: 'public', response: Type.Any(), status: 200},
+  cookie: {method: 'GET', path: '/cookie', summary: '', access: 'public', query: obj({fail: Type.Optional(Type.Boolean())}), response: Type.Any(), status: 200},
   boom: {method: 'GET', path: '/boom', summary: '', access: 'public', response: Type.Any(), status: 200},
 });
 const actor = (roles: Actor['roles'], verified = true): Actor => ({app: 'staff', accountId: 'a1', sessionId: 's1', roles, verified});
@@ -26,6 +28,7 @@ const app = createServer({
   log: new Writable({write(x, _, done) { lines.push(String(x)); done(); }}),
 }, R, {
   open: async c => c.query, close: async c => ({got: c.body.reason, scope: c.scope}), mfa: async () => null, ip: async c => c.ip,
+  cookie: async c => { c.setCookie('a=1'); c.setCookie('b=2'); if (c.query.fail) throw new Problem('unavailable'); return null; },
   boom: async () => { throw Object.assign(new Error('Key (email)=(bi-mat@example.test)'), {code: '23505', detail: 'bi-mat@example.test', constraint: 'u'}); },
 });
 const ID = '019b0000-0000-7000-8000-000000000001', base = {host: 'staff.example.test'}, write = {...base, origin: 'https://staff.example.test', 'content-type': 'application/json', 'idempotency-key': 'khoa-thu-01', 'x-account': 'a1'};
@@ -37,6 +40,13 @@ test('cấu hình sai thì không khởi động', () => {
   for (const bad of [{APP: 'x'}, {STAFF_URL: 'https://a.test/'}, {STAFF_URL: 'http://a.test'}, {STAFF_URL: ''}, {STAFF_DATABASE_URL: ''}, {PORT: 'x'}, {TRUST_PROXY: 'true'}]) assert.throws(() => readConfig({...env, ...bad}));
   assert.equal(readConfig({...env, STAFF_URL: 'http://staff.localhost:8202'}).host, 'staff.localhost:8202');
 });
+test('đường dẫn hỏng, tham số quá dài vẫn trả lỗi theo hợp đồng', async () => {
+  for (const url of ['/cases/%E0%A4%A/close', '/cases/%zz/close', '/cases/' + 'a'.repeat(300) + '/close']) { const r = await send('POST', url, {...write, cookie: 'coord'}, {version: 1, reason: 'x'}); assert.equal(r.statusCode, 400, url); assert.equal(r.json().code, 'invalid_request'); assert.equal(r.json().requestId, r.headers['x-request-id']); assert.equal(r.headers['cache-control'], 'no-store'); }
+});
+test('cookie chỉ gửi khi lệnh đã xong', async () => {
+  assert.deepEqual((await send('GET', '/cookie', base)).headers['set-cookie'], ['a=1', 'b=2']); const r = await send('GET', '/cookie?fail=true', base); assert.equal(r.statusCode, 503); assert.equal(r.headers['set-cookie'], undefined);
+});
+test('hai module cùng nhận một route thì không khởi động', () => { const m = {handlers: {open: async () => null}}; assert.deepEqual(Object.keys(join<typeof R>([m, {handlers: {ip: async () => null}}]).handlers), ['open', 'ip']); assert.throws(() => join<typeof R>([m, m]), /open/); });
 test('host lạ bị từ chối, trừ /healthz', async () => {
   assert.deepEqual(await code(send('GET', '/open', {host: 'other.test'})), [421, 'wrong_host']);
   assert.equal((await app.inject({url: '/healthz', headers: {host: 'other.test'}})).statusCode, 200);
@@ -66,7 +76,8 @@ test('đổi tài khoản giữa các tab thì dừng', async () => {
 });
 test('nhiều vai trò trên một tài khoản lấy phạm vi rộng nhất', async () => {
   assert.equal((await close({...write, cookie: 'both'})).statusCode, 200);
-  assert.equal(widest(['authority', 'coordinator'], 'review.read'), 'unit'); assert.equal(widest(['authority'], 'review.read'), 'unit_after_minutes'); assert.equal(widest(['tech_admin'], 'review.read'), null);
+  assert.equal(widest({roles: ['authority', 'coordinator']}, 'review.read'), 'unit'); assert.equal(widest({roles: ['authority']}, 'review.read'), 'unit_after_minutes'); assert.equal(widest({roles: ['tech_admin']}, 'review.read'), null);
+  const centre = (seesAll: boolean) => widest({roles: ['coordinator', 'authority'], unit: {seesAll}}, 'expert.manage'); assert.deepEqual([centre(true), centre(false), widest({roles: ['authority']}, 'rules.publish')], ['centre', null, null]);
 });
 test('Idempotency-Key bắt buộc với lệnh có đánh dấu', async () => {
   const {'idempotency-key': _, ...none} = write; assert.deepEqual(await code(close({...none, cookie: 'coord'})), [400, 'idempotency_required']);

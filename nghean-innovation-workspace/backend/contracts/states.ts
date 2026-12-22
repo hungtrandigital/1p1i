@@ -8,6 +8,8 @@ export const CASE_STATES = {
   draft: 'Bản nháp', received: 'Đã tiếp nhận', review: 'Đang rà soát', supplement: 'Cần bổ sung', eligible: 'Đủ điều kiện đánh giá',
   evaluating: 'Đang thẩm định', decided: 'Có kết quả', followup: 'Theo dõi sau đánh giá', closed: 'Kết thúc',
 } as const;
+/* Lệnh trên một chuyên gia, theo tên route: không phải máy trạng thái, xem expertActions ở core/allowed.ts. */
+export const EXPERT_ACTIONS = ['updateExpert', 'pauseExpert', 'resumeExpert', 'createExpertAccount', 'reissueExpertPassword', 'suspendExpertAccount', 'restoreExpertAccount', 'inviteExpert', 'revokeExpertInvite', 'unlinkExpert'] as const;
 export const ROUND_STATES = {open: 'Đang chấm', minuted: 'Đã có biên bản', decided: 'Đã quyết định', void: 'Dừng giữa chừng'} as const;
 export const ASSIGNMENT_STATES = {
   pending: 'Chờ xác nhận', accepted: 'Đang chấm', submitted: 'Đã nộp phiếu', recused: 'Khai báo xung đột', withdrawn: 'Đã thu hồi',
@@ -77,7 +79,7 @@ export const MEMBER_TRANSITIONS = table<MemberState>()({
   'member.manage': {from: ['invited', 'active'], to: 'removed', needs: 'không phải người đứng tên', effects: 'dòng thành viên giữ lại để còn kiểm xung đột'},
 });
 export const ROUND_TRANSITIONS = table<RoundState>()({
-  'minutes.create': {from: ['open'], to: 'minuted', needs: 'đủ số phiếu tối thiểu (kể cả phiếu giấy, không kể phiếu bị loại), mọi phân công còn hiệu lực đã nộp'},
+  'minutes.create': {from: ['open'], to: 'minuted', needs: 'đủ số phiếu tối thiểu (kể cả phiếu giấy, không kể phiếu bị loại), mọi phân công còn hiệu lực đã nộp; vòng bật separateMinutesDecision thì còn phải có người khác quyết định được'},
   'review.exclude': {from: ['open'], to: null, needs: 'lý do', effects: 'phiếu giữ nguyên, thêm dòng loại; không phân công lại người này cho hồ sơ'},
   'minutes.return': {from: ['minuted'], to: 'open', needs: 'lý do', effects: 'biên bản cũ giữ nguyên, ghi thêm lần trả lại'},
   'decision.create': {from: ['minuted'], to: 'decided', needs: 'lý do'},

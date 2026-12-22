@@ -1,5 +1,6 @@
 # PostgreSQL để phát triển và chạy test trên máy. Không dùng cho staging hay bản chính thức.
-name: iw-backend-dev
+# Tên, cổng và dải mạng nằm trong .env, mỗi worktree một bộ: hai worktree không dùng chung và không xóa nhầm dữ liệu của nhau.
+name: ${COMPOSE_PROJECT_NAME:?chạy npm run setup trước}
 services:
   db:
     image: postgres:18.7-alpine@sha256:5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d
@@ -7,7 +8,7 @@ services:
     environment:
       POSTGRES_DB: innovationworks
       POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=vi --encoding=UTF8
-    ports: ["127.0.0.1:${DB_PORT:-15437}:5432"]
+    ports: ["127.0.0.1:${DB_PORT:?chạy npm run setup trước}:5432"]
     volumes:
       - data:/var/lib/postgresql
       - ./db/bootstrap.sh:/docker-entrypoint-initdb.d/bootstrap.sh:ro
@@ -22,4 +23,4 @@ volumes:
 networks:
   dev:
     ipam:
-      config: [{subnet: 10.250.137.0/28}] # máy này đã hết dải mạng mặc định của Docker
+      config: [{subnet: "${DB_SUBNET:?chạy npm run setup trước}"}] # máy này đã hết dải mạng mặc định của Docker

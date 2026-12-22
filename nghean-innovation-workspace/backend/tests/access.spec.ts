@@ -32,7 +32,7 @@ const EXPECT = `problem.browse:vu account.read:u account.update:u account.erase:
 problem.read:ca problem.create:c problem.edit:c problem.ask_proposer:c problem.submit_publication:c problem.publish:a problem.return_publication:a problem.record_response:c problem.start_test:c problem.close:c problem.reopen:c
 case.read:ca case.create_direct:c case.add_direct_version:c case.start_review:c case.classify:c case.set_handler:c case.extend_due:c case.transfer_unit:c case.request_supplement:c case.mark_eligible:c case.close:c case.reopen:c note.read:ca note.add:ca record.add:ca record.add_recognition:a follow.start:c follow.add:c
 assignment.read:ca assignment.create:c assignment.withdraw:c assignment.attach_paper:c review.read:ca review.exclude:c minutes.read:ca minutes.create:c minutes.return:a decision.create:a decision.correct:a
-assignment.read_own:e assignment.accept:e assignment.recuse:e review.draft:e review.submit:e expert.availability:e expert.read:ca expert.manage:c expert.invite:c rules.read:caet rules.publish:a report.read:ca
+assignment.read_own:e assignment.accept:e assignment.recuse:e review.draft:e review.submit:e expert.availability:e expert.read:ca expert.manage:c expert.invite:c rules.read:caet rules.publish:a support.manage:a report.read:ca
 me.notifications:caet me.update:caet staff.read:t staff.manage:t unit.manage:t audit.read_case:ca audit.read_system:t`;
 const LETTER: Record<Role, string> = {visitor: 'v', author: 'u', coordinator: 'c', authority: 'a', expert: 'e', tech_admin: 't'};
 test('bảng quyền khớp từng ô với ma trận chép tay', () => {
@@ -51,13 +51,22 @@ test('từng ô của bảng quyền, qua HTTP với phiên thật: đúng vai t
   }
   assert.ok(cells > 450, String(cells));
 });
+test('quyền chỉ dành cho trung tâm: cán bộ đơn vị khác bị từ chối ở mọi route, và GET /me không liệt kê', async () => {
+  const roles = ['coordinator', 'authority'], at = async (centre: boolean) => session('staff', await t.person('officer', roles, await t.unit(centre))), [out, inn] = [await at(false), await at(true)], centre = (Object.keys(PERMISSIONS) as Action[]).filter(a => roles.some(r => scopeOf(r as Role, a) === 'centre')); assert.deepEqual(centre.sort(), ['expert.invite', 'expert.manage', 'rules.publish', 'support.manage']);
+  const hit = async (who: Who, r: Routes[string]) => (await send(staff, SITE.staff, who, r.method, r.path.replace(/\{\w+\}/g, ZERO))).json().code; let n = 0;
+  for (const r of Object.values(STAFF) as Routes[string][]) if (centre.includes(r.access as Action)) { n++; assert.equal(await hit(out, r), 'forbidden', r.path); assert.notEqual(await hit(inn, r), 'forbidden', r.path); } assert.equal(n, 13);
+  const list = async (who: Who) => (await send(staff, SITE.staff, who, 'GET', '/me')).json().permissions.filter((a: Action) => centre.includes(a)).sort(); assert.deepEqual([await list(out), await list(inn)], [[], centre]);
+  assert.deepEqual((await send(staff, SITE.staff, null, 'GET', '/support')).json(), {name: 'Tổ hỗ trợ chuyên gia (mẫu)', phone: '02380000000', email: 'hotro@example.test', version: 1}, 'xem được trước khi đăng nhập');
+  const put = async (body: object) => (await send(staff, SITE.staff, inn, 'PUT', '/support', body)).json(), next = {name: 'Tổ chuyên gia', phone: '+84 238 1111 222', email: null}; assert.deepEqual(await put({...next, version: 1}), {name: 'Tổ chuyên gia', phone: '02381111222', email: null, version: 2}); assert.equal((await put({...next, version: 1})).code, 'version_conflict'); assert.equal((await put({...next, phone: '12', version: 2})).fields[0].path, 'body/phone');
+  assert.deepEqual((await t.staff.selectFrom('audit_log').select(['staff_account_id', 'fields']).where('action', '=', 'support.update').execute()), [{staff_account_id: inn!.id, fields: ['name', 'phone', 'email']}]);
+});
 test('phiên hai bên không dùng lẫn; route bên kia không tồn tại; khóa tài khoản có hiệu lực ngay', async () => {
   const id = await t.person('tech', ['tech_admin']), a = await t.author(), s = await session('staff', id), p = await session('portal', a), token = (x: Who) => x!.cookie.split('=')[1]!;
   assert.equal((await send(portal, SITE.portal, p, 'GET', '/me')).statusCode, 200); assert.equal((await send(staff, SITE.staff, s, 'GET', '/me')).json().mfa, 'ok');
   for (const cookie of [p.cookie, '__Host-iw_staff=' + token(p)]) assert.equal((await send(staff, SITE.staff, {id: a, cookie}, 'GET', '/me')).statusCode, 401);
   for (const cookie of [s.cookie, '__Host-iw_portal=' + token(s)]) assert.equal((await send(portal, SITE.portal, {id, cookie}, 'GET', '/me')).statusCode, 401);
   for (const url of ['/staff-accounts', '/org-units', '/my/assignments', '/rounds/' + ZERO + '/reviews']) assert.deepEqual([(await send(portal, SITE.portal, p, 'GET', url)).json().code, (await send(portal, SITE.portal, null, 'GET', '/khong-co')).json().code], ['not_found', 'not_found'], url);
-  await t.staff.updateTable('staff_accounts').set({status: 'suspended'}).where('id', '=', id).execute(); assert.equal((await send(staff, SITE.staff, s, 'GET', '/me')).statusCode, 401);
+  await t.staff.updateTable('staff_accounts').set({status: 'suspended'}).where('id', '=', id).execute(); const locked = await send(staff, SITE.staff, s, 'GET', '/me'); assert.deepEqual([locked.statusCode, locked.json().code], [401, 'account_suspended']); assert.equal((await send(staff, SITE.staff, {id, cookie: s.cookie + 'x'}, 'GET', '/me')).json().code, 'unauthenticated', 'không giữ phiên thật thì không biết tài khoản bị khóa');
   const half = await session('staff', await t.person('officer', ['coordinator'], await t.unit()), false); assert.equal((await send(staff, SITE.staff, half, 'GET', '/me')).json().mfa, 'enroll'); assert.equal((await send(staff, SITE.staff, half, 'GET', '/cases')).json().code, 'mfa_required');
   const idle = await session('staff', await t.person('tech', ['tech_admin'])); await sql`UPDATE staff_sessions SET last_seen_at = now() - interval '3 hours' WHERE account_id = ${idle.id}`.execute(t.staff); assert.equal((await send(staff, SITE.staff, idle, 'GET', '/me')).statusCode, 401, 'nghỉ quá hai giờ');
   const out = await send(portal, SITE.portal, p, 'POST', '/auth/logout'); assert.equal(out.statusCode, 204); assert.match(String(out.headers['set-cookie']), /Max-Age=0/); assert.equal((await send(portal, SITE.portal, p, 'GET', '/me')).statusCode, 401);

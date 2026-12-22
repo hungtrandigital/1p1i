@@ -3,7 +3,7 @@
  "info": {
   "title": "API cổng",
   "version": "1.0.0",
-  "description": "Mã lỗi: invalid_request 400, cursor_invalid 400, idempotency_required 400, token_invalid 400, unauthenticated 401, forbidden 403, mfa_required 403, origin_refused 403, own_case 403, not_found 404, account_changed 409, version_conflict 409, state_conflict 409, duplicate 409, idempotency_in_progress 409, too_large 413, unsupported_type 415, wrong_host 421, rule_failed 422, idempotency_mismatch 422, too_many 429, internal 500, not_implemented 501, unavailable 503."
+  "description": "Mã lỗi: invalid_request 400, cursor_invalid 400, idempotency_required 400, token_invalid 400, unauthenticated 401, account_suspended 401, forbidden 403, mfa_required 403, origin_refused 403, own_case 403, not_found 404, account_changed 409, version_conflict 409, state_conflict 409, duplicate 409, idempotency_in_progress 409, too_large 413, unsupported_type 415, wrong_host 421, rule_failed 422, idempotency_mismatch 422, too_many 429, internal 500, not_implemented 501, unavailable 503."
  },
  "servers": [
   {
@@ -3168,6 +3168,7 @@
        "idempotency_required",
        "token_invalid",
        "unauthenticated",
+       "account_suspended",
        "forbidden",
        "mfa_required",
        "origin_refused",

@@ -5,10 +5,10 @@ import type {ASSIGNMENT_STATES, CaseState, ProblemState, RoundState} from '../co
 import type {Role, StaffKind} from '../contracts/permissions.ts';
 import type * as T from '../contracts/staff.ts';
 export type Content = Static<typeof M.CaseContent>; export type PContent = Static<typeof M.ProblemContent>; export type Classes = Static<typeof M.Classes>; export type Outcome = Static<typeof M.Outcome>;
-export type Expert = Omit<Static<typeof T.Expert>, 'account' | 'login' | 'password' | 'openAssignments'> & {invited: boolean}; export type Rules = Static<typeof T.Rules>; export type Unit = Static<typeof T.OrgUnit>;
+export type Expert = Omit<Static<typeof T.Expert>, 'account' | 'actions' | 'login' | 'password' | 'openAssignments'> & {invited: boolean}; export type Rules = Static<typeof T.Rules>; export type Unit = Static<typeof T.OrgUnit>;
 export type Issue = {how: 'issued' | 'reissued' | 'invite' | 'reset' | 'self'; by: string; at: string};
 export type Person = {id: string; login: string | null; password: Issue | null; email: string | null; name: string; kind: StaffKind; roles: Exclude<Role, 'visitor' | 'author'>[]; unitId: string | null; status: 'invited' | 'active' | 'suspended'; mfa: boolean; lastSeenAt: string | null; expertId: string | null; version: number};
-export type Review = {id: string; at: string; channel: 'account' | 'paper'; scores: {criterion: string; score: number; reason: string}[]; recommend: Outcome | null; comment: string; signedIn: {at: string; password: Issue | null} | null; excluded: {reason: string; by: string; at: string} | null};
+export type Review = {id: string; at: string; channel: 'account' | 'paper'; fileId?: string; scores: {criterion: string; score: number; reason: string}[]; recommend: Outcome | null; comment: string; signedIn: {at: string; password: Issue | null} | null; excluded: {reason: string; by: string; at: string} | null};
 export type Draft = {scores: {criterion: string; score: number | null; reason: string}[]; recommend: Outcome | null; comment: string; savedAt: string};
 export type Assignment = {id: string; expertId: string; state: keyof typeof ASSIGNMENT_STATES; at: string; endedAt: string | null; review: Review | null; draft: Draft | null; version: number};
 export type Minutes = {id: string; summary: string; recommend: Outcome; average: number | null; spread: number | null; reviewCount: number; paperCount: number; by: string; at: string; returned: {reason: string; by: string; at: string} | null};
@@ -17,7 +17,7 @@ export type Round = {id: string; n: number; state: RoundState; caseVersion: numb
 export type File = Static<typeof M.FileInfo>;
 export type Case = {id: string; code: string; status: CaseState; statusAt: string; dueAt: string | null; receivedAt: string; source: 'portal' | 'direct'; urgent: boolean; unitId: string; handlerId: string | null; author: {name: string; org: string; email: string | null; phone: string | null}; problemId: string | null;
   versions: {n: number; submittedAt: string; content: Content}[]; classes: Classes | null; supplement: {message: string; at: string} | null; supplementCount: number; rounds: Round[]; closing: {kind: 'done' | 'withdrawn' | 'author_left'; reason: string; at: string} | null;
-  notes: {id: string; text: string; by: string; at: string}[]; records: {id: string; type: 'recognition' | 'onep' | 'ip' | 'support'; ref: string; date: string; note: string; replacesId: string | null; by: string; at: string}[]; follows: {id: string; type: 'note' | 'prototype' | 'verified' | 'adopted' | 'transferred'; note: string; by: string; at: string}[]; files: File[]; ownOf?: string[]; busy?: boolean; version: number};
+  notes: {id: string; text: string; by: string; at: string}[]; records: {id: string; type: 'recognition' | 'onep' | 'ip' | 'support'; ref: string; date: string; note: string; replacesId: string | null; by: string; at: string}[]; follows: {id: string; type: 'note' | 'prototype' | 'verified' | 'adopted' | 'transferred'; note: string; by: string; at: string}[]; files: File[]; /* Bản quét phiếu giấy, tách khỏi tệp của hồ sơ. */ scans: File[]; ownOf?: string[]; busy?: boolean; version: number};
 export type ProblemRow = {id: string; code: string; kind: 'government' | 'enterprise' | 'inspiration'; source: 'portal' | 'direct'; org: string; contact: string; sector: Classes['sector']; area: Classes['area']; unitId: string; status: ProblemState; statusAt: string; content: PContent; audience: 'public' | 'signed_in'; closesAt: string | null; publishedAt: string | null; message: string | null; responses: {text: string; by: string; at: string}[]; testCaseId: string | null; version: number};
 export type Log = {id: string; at: string; by: string | null; action: string; kind: string; subjectId: string | null; code: string | null; from: string | null; to: string | null; fields: string[]; requestId: string | null};
 
@@ -41,6 +41,7 @@ export function seed(now = Date.now()) {
     ['ThS. Võ Khánh Tường Mai', 'Chuyên gia cải cách hành chính', 'Trung tâm Sáng kiến Dịch vụ công Tân Lam', 'Dịch vụ công', ['public_service', 'health', 'education']],
     ['TS. Trần Hữu Quyết Tâm', 'Kỹ sư trưởng', 'Công ty Cơ điện Nông sản Trường Lam', 'Cơ khí, chế biến nông sản', ['production', 'agriculture']],
     ['ThS. Ngô Bá Thuần', 'Tư vấn trưởng', 'Công ty Tư vấn Quy trình Bến Sông', 'Quy trình hành chính', ['public_service', 'education']],
+    ['TS. Lữ Thị Vân Khánh', 'Trưởng bộ môn', 'Trường Kỹ thuật Lam Thành', 'Vật liệu', ['production', 'urban']],
   ];
   const experts: Expert[] = expertRows.map(([name, title, org, field, sectors], i) => ({id: uid('expert', i + 1), name, title, org, field, sectors, email: i === 1 ? null : `chuyengia${i + 1}@example.test`, phone: i === 1 ? '0912000002' : null, status: i === 5 ? 'paused' : 'active', pausedBy: i === 5 ? 'self' : null, pauseReason: i === 5 ? 'Đi công tác dài ngày.' : null, invited: i === 4, version: 1}));
   const person = (n: number, email: string, name: string, kind: StaffKind, roles: Person['roles'], unit: number | null, extra: Partial<Person> = {}): Person => ({id: uid('person', n), login: email + '@example.test', email: email + '@example.test', password: null, name, kind, roles, unitId: unit ? uid('unit', unit) : null, status: 'active', mfa: true, lastSeenAt: ago(0.2), expertId: null, version: 1, ...extra});
@@ -49,6 +50,7 @@ export function seed(now = Date.now()) {
     person(3, 'haivaitro', 'Đậu Thị Minh Châu', 'officer', ['coordinator', 'authority'], 1), person(4, 'donvikhac', 'Lê Thị Kim Oanh', 'officer', ['coordinator'], 2),
     person(5, 'kythuat', 'Phan Văn Lộc', 'tech', ['tech_admin'], null), person(6, 'chuacai2lop', 'Võ Thị Ánh Tuyết', 'officer', ['coordinator'], 1, {mfa: false, lastSeenAt: null}),
     ...experts.slice(0, 4).map((e, i) => person(11 + i, `chuyengia${i + 1}`, e.name, 'expert', ['expert'], null, {expertId: e.id, mfa: false, email: e.email, login: ['chuyengia1@example.test', '0912000002', 'chuyengia3', 'chuyengia4@example.test'][i]!, password: {how: i === 3 ? 'invite' : 'issued', by: uid('person', i === 3 ? 14 : 1), at: ago(60)}})),
+    person(17, 'chuyengia7', experts[6]!.name, 'expert', ['expert'], null, {expertId: experts[6]!.id, mfa: false, status: 'suspended', lastSeenAt: ago(8), password: {how: 'issued', by: uid('person', 1), at: ago(60)}}),
   ];
   const COORD = people[0]!.id, AUTH = people[1]!.id;
 
@@ -69,7 +71,7 @@ export function seed(now = Date.now()) {
     const at = ago(received), statusAt = ago(since), days = (rules.sla as Record<string, number>)[status];
     return {id: uid('case', n), code: 'SK-2026-' + String(n).padStart(4, '0'), status, statusAt, dueAt: days ? after(statusAt, days) : null, receivedAt: at, source: 'portal', urgent: false, unitId: uid('unit', 1), handlerId: null, author: {name: author[0], org: author[1], email: `tacgia${n}@example.test`, phone: null}, problemId: problemN ? uid('problem', problemN) : null,
       versions: [{n: 1, submittedAt: at, content: {title: '', problem: '', solution: '', users: '', assumptions: '', evidence: '', risks: '', outcome: '', milestones: '', resources: '', deliverables: '', tests: '', links: '', ...c}}],
-      classes: null, supplement: null, supplementCount: 0, rounds: [], closing: null, notes: [], records: [], follows: [], files: [], version: 1, ...extra};
+      classes: null, supplement: null, supplementCount: 0, rounds: [], closing: null, notes: [], records: [], follows: [], files: [], scans: [], version: 1, ...extra};
   };
   const REASON = {hi: 'Bám sát nhu cầu, nêu rõ người dùng và cách kiểm chứng.', lo: 'Cần làm rõ thêm nguồn lực và điều kiện thực hiện.'}; let a = 0, rv = 0, rd = 0;
   const pend = (e: number, d: number, state: 'pending' | 'accepted' = 'pending'): Assignment => ({id: uid('assignment', ++a), expertId: uid('expert', e), state, at: ago(d), endedAt: null, review: null, draft: null, version: 1});
@@ -90,12 +92,15 @@ export function seed(now = Date.now()) {
     make(10, 'followup', 40, 12, ['Nhóm Một Lần Hẹn (Trần Thị Lệ Thu)', 'Tổ cải tiến thủ tục Tân Lam'], 3, {title: 'Phiếu hẹn một lần cho thủ tục liên thông', problem: 'Người dân đi lại nhiều nơi cho các thủ tục liên quan.', solution: 'Gộp lịch hẹn và phiếu theo dõi chung.', users: 'Người dân, cán bộ một cửa', outcome: 'Giảm số lần đi lại', deliverables: 'Mẫu phiếu và hướng dẫn'}, {classes: cls('public_service', 'province', 'citizens', 'process', 'verified', 'connect'), rounds: [round('decided', 25, [done(4, [5, 3, 5, 4, 5], 'approved', 22), done(1, [4, 4, 4, 4, 4], 'approved', 21)], [minutes('Đề xuất chấp thuận và mở rộng thử nghiệm.', 84, 8, 18)], decide('KQ-MH-02', 15))],
       records: [{id: other(), type: 'recognition', ref: 'QD-MH-01', date: ago(13).slice(0, 10), note: 'Dữ liệu minh họa', replacesId: null, by: AUTH, at: ago(13)}], follows: [{id: other(), type: 'note', note: 'Kết nối ba phường để thử nghiệm phiếu hẹn.', by: COORD, at: ago(12)}]}),
     make(11, 'closed', 30, 24, ['Bùi Minh Quân', 'Khoa Công nghệ, Trường Kỹ thuật Lam Thành'], null, {title: 'Ứng dụng tìm nhóm học tập', problem: 'Sinh viên khó tìm nhóm học cùng môn.', solution: 'Ghép nhóm theo lịch học.', users: 'Sinh viên', outcome: 'Có 5 nhóm dùng thử', deliverables: 'Mẫu thử'}, {closing: {kind: 'withdrawn', reason: 'Tác giả rút hồ sơ để gộp với nhóm khác.', at: ago(24)}}),
+    make(12, 'evaluating', 10, 3, ['Nhóm Giếng Làng (Hoàng Thị Diệu Linh)', 'Tổ hợp tác Nước sạch Mường Lam'], null, {title: 'Lọc nước giếng bằng vật liệu sẵn có tại bản', problem: 'Nước giếng nhiễm phèn vào mùa khô.', solution: 'Bể lọc ba lớp dùng cát, than và sỏi tại chỗ.', users: 'Hộ dân vùng cao', outcome: 'Nước sau lọc đạt mức dùng cho sinh hoạt', deliverables: 'Hai bể mẫu và hướng dẫn thay vật liệu'}, {classes: cls('environment', 'highland', 'citizens', 'physical', 'prototype', 'verify'), handlerId: COORD, rounds: [round('open', 3, [
+      {...pend(1, 3, 'accepted'), draft: {scores: rules.criteria.map((k, i) => ({criterion: k.id, score: i < 2 ? 4 : null, reason: i < 2 ? REASON.hi : ''})), recommend: null, comment: '', savedAt: ago(0.5)}}, pend(3, 3)])]}),
   ];
   /* chuyengia4 là người trong nhóm của hồ sơ 6: chỉ thấy một dòng rút gọn để khai xung đột. */
   cases[5]!.ownOf = [uid('expert', 4)]; cases[5]!.rounds[0]!.assignments.push(pend(4, 1));
   /* Hồ sơ 4 là của nhóm haivaitro: người đó không thấy trong danh sách, mở thẳng thì own_case. Hồ sơ 3: lần ghi đầu tiên luôn gặp version_conflict, như có người vừa sửa trước. */
   cases[3]!.ownOf = [uid('person', 3)]; cases[2]!.busy = true;
   const log: Log[] = cases.map(c => ({id: other(), at: c.receivedAt, by: null, action: 'case.submit', kind: 'case', subjectId: c.id, code: c.code, from: 'draft', to: 'received', fields: [], requestId: null}));
-  return {units, rules: [rules], experts, people, problems, cases, log};
+  const support: {name: string | null; phone: string | null; email: string | null; version: number} = {name: 'Tổ hỗ trợ chuyên gia (mẫu)', phone: '02380000000', email: 'hotro@example.test', version: 1};
+  return {support, units, rules: [rules], experts, people, problems, cases, log};
 }
 export type Store = ReturnType<typeof seed>;

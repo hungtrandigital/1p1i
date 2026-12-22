@@ -8,8 +8,8 @@ import {createMock} from '../mock/staff.ts';
 const origin = 'http://localhost:5173', config = readConfig({APP: 'staff', STAFF_URL: origin, STAFF_DATABASE_URL: 'x', LOG_LEVEL: 'silent'});
 const start = () => {
   const {app, db} = createMock(config); let n = 0;
-  const call = async (who: {cookie: string; id: string} | null, method: 'GET' | 'POST', url: string, body?: unknown, key = 'khoa-thu-' + ++n) => {
-    const r = await app.inject({method, url: '/api/v1' + url, headers: {host: 'localhost:5173', ...(method === 'POST' && {origin, 'content-type': 'application/json', 'idempotency-key': key}), ...(who && {cookie: who.cookie, 'x-account': who.id})}, ...(body !== undefined && {payload: JSON.stringify(body)})});
+  const call = async (who: {cookie: string; id: string} | null, method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown, key = 'khoa-thu-' + ++n) => {
+    const r = await app.inject({method, url: '/api/v1' + url, headers: {host: 'localhost:5173', ...(method !== 'GET' && {origin, 'content-type': 'application/json', 'idempotency-key': key}), ...(who && {cookie: who.cookie, 'x-account': who.id})}, ...(body !== undefined && {payload: JSON.stringify(body)})});
     return {status: r.statusCode, body: r.headers['content-type']?.toString().includes('json') && r.body ? r.json() : r.body, cookie: String(r.headers['set-cookie'] ?? '').split(';')[0]!};
   };
   const login = async (name: string) => { const r = await call(null, 'POST', '/auth/login', {login: LOGIN[name] ?? name + '@example.test', password: 'bat-ky'}); assert.equal(r.status, 200, name); const who = {cookie: r.cookie, id: r.body.id as string}; if (r.body.mfa !== 'ok') assert.equal((await call(who, 'POST', '/auth/mfa', {code: '123456'})).status, 200); return who; };
@@ -31,6 +31,42 @@ test('mọi route đọc trả đúng hợp đồng hoặc lỗi có mã, với 
   }
   const never = Object.entries(STAFF).filter(([n, r]) => r.method === 'GET' && !served.has(n)).map(([n]) => n);
   assert.deepEqual(never, ['downloadFile', 'downloadPaper', 'downloadMyFile'], 'chỉ các route tệp chưa có dữ liệu mẫu');
+});
+
+test('dữ liệu mẫu đủ mọi tình trạng: phiếu mới giao, đang soạn, đã nộp, vòng đã xong; chuyên gia chưa có, đang có, bị khóa tài khoản', async () => {
+  const {ok, call, login} = start(), e = await login('chuyengia1'), coord = await login('dieuphoi'), out = await login('donvikhac'), mine = (await ok(e, 'GET', '/my/assignments?limit=100')).items as {id: string; state: string; live: boolean}[]; for (const [state, live] of [['pending', true], ['accepted', true], ['submitted', true], ['submitted', false]] as const) assert.ok(mine.some(x => x.state === state && x.live === live), state + live);
+  assert.ok((await ok(e, 'GET', '/my/assignments/' + mine.find(x => x.state === 'accepted')!.id)).draft.scores.some((s: {score: number | null}) => s.score === null), 'phiếu soạn dở');
+  const experts = (await ok(coord, 'GET', '/experts')).items as {account: string; actions: string[]}[], of = (a: string) => experts.find(x => x.account === a)!.actions; assert.deepEqual([of('none'), of('suspended')], [['updateExpert', 'resumeExpert', 'createExpertAccount', 'inviteExpert'], ['updateExpert', 'pauseExpert', 'reissueExpertPassword', 'restoreExpertAccount', 'unlinkExpert']]); assert.ok(of('linked').includes('suspendExpertAccount') && of('invited').includes('revokeExpertInvite'));
+  assert.ok((await ok(out, 'GET', '/experts')).items.every((x: {actions: string[]}) => !x.actions.length)); assert.ok(!(await ok(out, 'GET', '/me')).permissions.includes('expert.manage')); assert.equal((await call(out, 'POST', '/experts', {})).body.code, 'forbidden');
+  assert.equal((await call(null, 'POST', '/auth/login', {login: 'chuyengia7@example.test', password: 'x'})).body.code, 'account_suspended'); assert.equal((await ok(null, 'GET', '/support')).phone, '02380000000');
+});
+
+test('danh sách hồ sơ có trạng thái vòng, lọc theo vòng và theo hồ sơ chưa ai phụ trách; lệnh quyết định chỉ hiện khi có biên bản', async () => {
+  const {ok, login, db} = start(), coord = await login('dieuphoi'), auth = await login('thamquyen'), list = async (q: string) => (await ok(coord, 'GET', '/cases?limit=100&' + q)).items as {id: string; code: string; round: {state: string; ready: boolean} | null; handler: object | null}[];
+  for (const s of ['open', 'minuted', 'decided']) { const x = await list('roundState=' + s); assert.ok(x.length && x.every(c => c.round?.state === s), s); } const none = await list('roundState=none'); assert.ok(none.length && none.every(c => c.round === null));
+  const ready = await list('roundState=ready'); assert.ok(ready.length && ready.every(c => c.round?.state === 'open' && c.round.ready)); assert.ok((await list('roundState=minuted')).every(c => !c.round!.ready));
+  const free = await list('unassigned=true'), held = await list('unassigned=false'); assert.ok(free.length && free.every(c => !c.handler) && held.every(c => c.handler)); assert.equal(free.length + held.length, db.cases.length);
+  const acts = async (n: number) => (await ok(auth, 'GET', '/cases/' + uid('case', n))).actions as string[]; assert.ok(!(await acts(7)).includes('decision.create'), 'vòng còn mở'); assert.ok((await acts(8)).includes('decision.create'));
+});
+
+test('bản quét phiếu giấy không lộ sớm cho người có thẩm quyền', async () => {
+  const {ok, call, login, db} = start(), coord = await login('dieuphoi'), auth = await login('thamquyen'), c = db.cases[5]!, r = c.rounds[0]!, a = r.assignments.find(x => x.state === 'pending')!, e = await login('chuyengia1');
+  const f = {id: uid('other', 900), name: 'quet.pdf', mime: 'application/pdf', size: 9, scan: 'clean' as const, createdAt: new Date().toISOString()}; c.scans.push(f); const get = async (who: typeof auth, url = `/files/${f.id}/content`) => (await call(who, 'GET', url)).status;
+  assert.deepEqual([await get(coord), await get(auth)], [200, 404]); const round = await ok(coord, 'POST', `/assignments/${a.id}/paper-review`, {version: r.version, fileId: f.id, recommend: 'approved', conflictStatementSigned: true}); const paper = `/reviews/${a.review!.id}/paper`;
+  assert.deepEqual([await get(auth), await get(auth, paper), await get(coord, paper), await get(e, `/my/files/${f.id}/content`)], [404, 404, 200, 404]); for (const who of [coord, auth]) assert.ok(!(await ok(who, 'GET', '/cases/' + c.id)).files.some((x: {id: string}) => x.id === f.id));
+  r.assignments = r.assignments.filter(x => x.state === 'submitted'); await ok(coord, 'POST', `/rounds/${r.id}/minutes`, {version: round.version, summary: 'Đã đủ hai phiếu hợp lệ.', recommend: 'approved'}); assert.deepEqual([await get(auth), await get(auth, paper)], [200, 200]);
+});
+
+test('vòng bật tách người mà không còn ai khác quyết định thì không lập được biên bản; tắt thì lập được', async () => {
+  const {ok, call, login, db} = start(), both = await login('haivaitro'), r = db.cases[6]!.rounds[0]!, at = `/rounds/${r.id}/minutes`, body = {version: r.version, summary: 'Hai phiếu đủ để kết luận.', recommend: 'approved'}; db.people.find(p => p.login?.startsWith('thamquyen'))!.status = 'suspended';
+  r.rules = {...r.rules, separateMinutesDecision: true}; assert.deepEqual((await call(both, 'POST', at, body)).body.fields, [{path: 'actor', code: 'no_decider_left'}]); r.rules = {...r.rules, separateMinutesDecision: false}; assert.equal((await ok(both, 'POST', at, body)).state, 'minuted');
+});
+
+test('gửi lại cùng khóa thì nhận bản ghi ở trạng thái hiện tại; thông báo không nêu mã hồ sơ của chính mình', async () => {
+  const {ok, login, db} = start(), coord = await login('dieuphoi'), url = '/cases/' + uid('case', 1), body = {version: 1}, first = await ok(coord, 'POST', url + '/start-review', body, 'khoa-doc-lai'); await ok(coord, 'POST', url + '/set-handler', {version: first.version, handlerId: coord.id, urgent: true});
+  const again = await ok(coord, 'POST', url + '/start-review', body, 'khoa-doc-lai'); assert.deepEqual([again.version, again.urgent, again.id], [first.version + 1, true, first.id]);
+  const code = db.cases[3]!.code, both = await login('haivaitro'); assert.ok((await ok(coord, 'GET', '/notifications')).items.some((x: {code: string}) => x.code === code)); assert.ok(!(await ok(both, 'GET', '/notifications')).items.some((x: {code: string}) => x.code === code));
+  assert.ok(!(await ok(await login('chuyengia4'), 'GET', '/notifications')).items.some((x: {code: string}) => x.code === db.cases[5]!.code));
 });
 
 test('đi hết một hồ sơ: từ tiếp nhận đến quyết định', async () => {
@@ -87,4 +123,19 @@ test('hồ sơ của chính cán bộ thì own_case và không có trong danh s�
   const {ok, call, login} = start(), both = await login('haivaitro'), coord = await login('dieuphoi'), mine = '/cases/' + uid('case', 4);
   assert.ok(!(await ok(both, 'GET', '/cases?limit=100')).items.some((x: {id: string}) => x.id === uid('case', 4))); assert.equal((await call(both, 'GET', mine)).body.code, 'own_case'); assert.equal((await call(both, 'POST', mine + '/notes', {text: 'x'})).body.code, 'own_case'); assert.equal((await call(coord, 'GET', mine)).status, 200);
   const url = '/cases/' + uid('case', 3), c = await ok(coord, 'GET', url), go = (version: number) => call(coord, 'POST', url + '/extend-due', {version, days: 2, reason: 'Chờ thêm số liệu khảo sát.'}), late = await go(c.version); assert.deepEqual([late.body.code, late.body.currentVersion], ['version_conflict', c.version + 1]); assert.equal((await go(c.version + 1)).status, 200);
+});
+
+test('việc của tôi: máy chủ tính theo quyền; người có thẩm quyền chỉ thấy vòng đã có biên bản', async () => {
+  const {ok, login, db} = start(), mine = async (who: string) => { const w = await login(who), rows = (await ok(w, 'GET', '/cases?limit=100&mine=true')).items as {code: string; status: string; round: {state: string; ready: boolean} | null; handler: {id: string} | null}[]; assert.equal((await ok(w, 'GET', '/cases/counts?mine=true')).total, rows.length, who); return {w, rows}; };
+  const a = await mine('thamquyen'); assert.ok(a.rows.length && a.rows.every(c => c.round?.state === 'minuted')); const c = await mine('dieuphoi'); assert.ok(c.rows.length && c.rows.every(x => x.round?.state !== 'minuted' && !['supplement', 'followup', 'closed'].includes(x.status))); assert.ok(c.rows.some(x => x.round?.ready), 'đủ phiếu thì chờ lập biên bản');
+  const both = await mine('haivaitro'); assert.ok(both.rows.some(x => x.round?.state === 'minuted') && both.rows.some(x => x.status === 'received'));
+  /* Có người khác phụ trách thì thôi là việc của mình. */
+  const row = db.cases.find(x => x.status === 'received')!; row.handlerId = both.w.id; assert.ok(!(await mine('dieuphoi')).rows.some(x => x.code === row.code)); assert.ok((await mine('haivaitro')).rows.some(x => x.code === row.code));
+  /* Vòng bật tách người: người đã lập biên bản không quyết định được nên cũng không phải việc của họ. */
+  const m = db.cases.find(x => x.rounds.at(-1)?.state === 'minuted')!, r = m.rounds.at(-1)!; r.rules = {...r.rules, separateMinutesDecision: true}; r.minutes.at(-1)!.by = both.w.id; assert.ok(!(await mine('haivaitro')).rows.some(x => x.code === m.code)); assert.ok((await mine('thamquyen')).rows.some(x => x.code === m.code));
+});
+test('nơi liên hệ hỗ trợ: ai cũng đọc được, chỉ người có thẩm quyền ở trung tâm sửa được, có hiệu lực ngay', async () => {
+  const {ok, call, login, db} = start(), auth = await login('thamquyen'), now = await ok(null, 'GET', '/support'); assert.ok(now.name && now.phone); const body = {version: now.version, name: 'Tổ chuyên gia', phone: '+84 238 1111 222', email: null};
+  for (const who of ['dieuphoi', 'chuyengia1', 'kythuat', 'donvikhac']) assert.equal((await call(await login(who), 'PUT', '/support', body)).body.code, 'forbidden', who);
+  await ok(auth, 'PUT', '/support', body); assert.deepEqual(await ok(null, 'GET', '/support'), {name: 'Tổ chuyên gia', phone: '02381111222', email: null, version: now.version + 1}); assert.equal((await call(auth, 'PUT', '/support', body)).body.code, 'version_conflict'); assert.equal(db.log[0]!.action, 'support.update');
 });

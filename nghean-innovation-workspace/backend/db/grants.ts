@@ -10,7 +10,7 @@ const only = (g: Grant, ...u: string[]): Grant => ({...g, u});
 export const TABLES: Record<string, TableRule> = {
   /* Người và đơn vị */
   org_units: {kind: 'S', portal: R, staff: RIU},
-  portal_accounts: {kind: 'S', portal: RIU, staff: {r: ['id', 'email', 'name', 'org', 'phone', 'email_verified_at', 'status', 'version', 'created_at']}},
+  portal_accounts: {kind: 'S', portal: only(RI, 'email', 'name', 'org', 'phone', 'password_hash', 'email_verified_at', 'version'), staff: {r: ['id', 'email', 'name', 'org', 'phone', 'email_verified_at', 'status', 'version', 'created_at']}},
   portal_sessions: {kind: 'S', portal: RIUD, staff: {r: ['expires_at'], d: true}},
   portal_tokens: {kind: 'S', portal: only(R, 'used_at'), staff: {r: ['expires_at'], i: true, d: true}},
   staff_accounts: {kind: 'S', portal: null, staff: only(RI, 'name', 'login', 'email', 'org_unit_id', 'password_hash', 'status', 'version')},
@@ -20,22 +20,24 @@ export const TABLES: Record<string, TableRule> = {
   staff_login_limits: {kind: 'S', portal: null, staff: RIUD},
   password_issues: {kind: 'T', portal: null, staff: RI},
   staff_tokens: {kind: 'S', portal: null, staff: only({r: true, i: true, d: true}, 'used_at', 'revoked_at')},
+  support_contact: {kind: 'S', portal: null, staff: only(R, 'name', 'phone', 'email', 'version')},
+  staff_identities: {kind: 'T', portal: null, staff: R},
   staff_portal_links: {kind: 'S', portal: null, staff: {r: true, i: true, d: true}},
   experts: {kind: 'S', portal: null, staff: RIU},
 
   /* Bài toán */
-  problems: {kind: 'S', portal: only(RI, 'status', 'status_at', 'version'), staff: RIU},
+  problems: {kind: 'S', portal: only(RI, 'status', 'status_at', 'version'), staff: only(RI, 'org_unit_id', 'status', 'status_at', 'published_revision_id', 'published_at', 'test_case_id', 'version')},
   problem_revisions: {kind: 'T', portal: RI, staff: RI},
   problem_content: {kind: 'C', portal: RI, staff: RI},
   problem_contacts: {kind: 'C', portal: RI, staff: RI},
-  problem_texts: {kind: 'C', portal: I, staff: RI},
+  problem_texts: {kind: 'C', portal: null, staff: RI},
 
   /* Hồ sơ */
   cases: {kind: 'S', portal: only(RI, 'code', 'problem_id', 'status', 'status_at', 'due_at', 'received_at', 'current_version_id', 'closing_kind', 'version'), staff: only(RI, 'problem_id', 'org_unit_id', 'status', 'status_at', 'due_at', 'first_response_at', 'handler_id', 'urgent', 'current_version_id', 'current_round_id', 'closing_kind', 'version')},
   case_drafts: {kind: 'S', portal: RIUD, staff: null},
   /* Bỏ tệp khi soạn là bỏ dòng ở đây; tệp chỉ bị dọn khi không còn nơi nào trỏ tới. */
   case_draft_files: {kind: 'S', portal: {r: true, i: true, d: true}, staff: R},
-  case_members: {kind: 'S', portal: RIU, staff: RI},
+  case_members: {kind: 'S', portal: only(RI, 'portal_account_id', 'email', 'name', 'org', 'phone', 'role', 'state', 'lead_offered_at'), staff: RI},
   case_versions: {kind: 'T', portal: RI, staff: RI},
   case_version_content: {kind: 'C', portal: RI, staff: RI},
   case_version_members: {kind: 'C', portal: RI, staff: RI},
@@ -76,6 +78,7 @@ export const VIEWS: Record<string, {portal?: true; staff?: true; what: string}> 
   author_results: {portal: true, what: 'chỉ hồ sơ, kết quả và số văn bản của quyết định mới nhất'},
 };
 export const FUNCTIONS: Record<string, {portal?: true; staff?: true; what: string}> = {
+  'need_read_committed()': {portal: true, staff: true, what: 'từ chối giao dịch không phải READ COMMITTED; trigger của tệp gọi bằng quyền người gọi'},
   'next_code(text)': {portal: true, staff: true, what: 'cấp mã SK-, BT- theo năm'},
   'discard_draft_case(uuid)': {portal: true, what: 'xóa hồ sơ chưa từng gửi; có phiên bản thì từ chối'},
   'stop_round(uuid)': {portal: true, what: 'tác giả rút hồ sơ: vòng thành void, phân công thành withdrawn; đã có biên bản thì trả false và không đổi gì'},
