@@ -2003,6 +2003,16 @@
        "type": "string",
        "format": "uuid"
       }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "Mới cho mỗi lần bấm, giữ nguyên khi gửi lại",
+      "schema": {
+       "type": "string",
+       "pattern": "^[\\w-]{8,100}$"
+      }
      }
     ],
     "responses": {
@@ -2691,7 +2701,7 @@
     "operationId": "acceptMemberInvite",
     "summary": "Nhận lời mời vào nhóm",
     "description": "Ai gọi được: Tác giả.",
-    "x-permission": "account.read",
+    "x-permission": "member.accept_invite",
     "parameters": [
      {
       "name": "X-Account",
@@ -3432,7 +3442,8 @@
          "enum": [
           "invited",
           "active"
-         ]
+         ],
+         "description": "Người đã gỡ không còn trong danh sách"
         },
         "leadOffered": {
          "type": "boolean"

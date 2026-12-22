@@ -3029,7 +3029,7 @@
   "/cases/{id}/transfer-unit": {
    "post": {
     "operationId": "transferUnit",
-    "summary": "Chuyển đơn vị quản lý",
+    "summary": "Chuyển đơn vị quản lý; người chuyển có thể không còn xem được nên chỉ trả ID",
     "description": "Ai gọi được: Điều phối viên.",
     "x-permission": "case.transfer_unit",
     "parameters": [
@@ -3102,7 +3102,17 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/CaseDetail"
+         "type": "object",
+         "required": [
+          "id"
+         ],
+         "properties": {
+          "id": {
+           "type": "string",
+           "format": "uuid"
+          }
+         },
+         "additionalProperties": false
         }
        }
       }
@@ -3294,7 +3304,7 @@
   "/cases/{id}/close": {
    "post": {
     "operationId": "closeCase",
-    "summary": "Kết thúc hồ sơ",
+    "summary": "Kết thúc hồ sơ; reason chỉ là null khi nội dung đã bị xóa",
     "description": "Ai gọi được: Điều phối viên.",
     "x-permission": "case.close",
     "parameters": [
@@ -3345,10 +3355,17 @@
           "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
          },
          "reason": {
-          "type": "string",
-          "minLength": 10,
-          "maxLength": 5000,
-          "description": "Ít nhất 10 ký tự"
+          "anyOf": [
+           {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 5000,
+            "description": "Ít nhất 10 ký tự"
+           },
+           {
+            "type": "null"
+           }
+          ]
          }
         },
         "additionalProperties": false
@@ -5626,7 +5643,7 @@
    },
    "post": {
     "operationId": "createMinutes",
-    "summary": "Lập biên bản",
+    "summary": "Lập biên bản; không còn ai quyết định được thì rule_failed, code no_decider_left",
     "description": "Ai gọi được: Điều phối viên.",
     "x-permission": "minutes.create",
     "parameters": [
@@ -6069,6 +6086,7 @@
             "type": "object",
             "required": [
              "id",
+             "own",
              "code",
              "title",
              "state",
@@ -6083,8 +6101,19 @@
               "type": "string",
               "format": "uuid"
              },
+             "own": {
+              "type": "boolean",
+              "description": "Hồ sơ của chính người gọi hoặc của nhóm họ: các ô khác để trống, chỉ khai xung đột được"
+             },
              "code": {
-              "type": "string"
+              "anyOf": [
+               {
+                "type": "string"
+               },
+               {
+                "type": "null"
+               }
+              ]
              },
              "title": {
               "anyOf": [
@@ -6366,17 +6395,12 @@
         "schema": {
          "type": "object",
          "required": [
-          "id",
-          "state"
+          "id"
          ],
          "properties": {
           "id": {
            "type": "string",
            "format": "uuid"
-          },
-          "state": {
-           "type": "string",
-           "const": "recused"
           }
          },
          "additionalProperties": false
@@ -10439,6 +10463,7 @@
     "type": "object",
     "required": [
      "id",
+     "own",
      "code",
      "title",
      "state",
@@ -10462,8 +10487,19 @@
       "type": "string",
       "format": "uuid"
      },
+     "own": {
+      "type": "boolean",
+      "description": "Hồ sơ của chính người gọi hoặc của nhóm họ: các ô khác để trống, chỉ khai xung đột được"
+     },
      "code": {
-      "type": "string"
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "title": {
       "anyOf": [

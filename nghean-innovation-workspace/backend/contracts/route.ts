@@ -9,6 +9,8 @@ export type Route = {
   params?: TSchema; query?: TSchema; body?: TSchema; response: TSchema; status: 200 | 201 | 202 | 204;
   /* Lệnh tạo và chuyển trạng thái: bắt buộc Idempotency-Key. */
   key?: true;
+  /* Lệnh làm người gọi mất quyền xem bản ghi: trả tối giản (chỉ ID hoặc rỗng), và gửi lại cùng khóa cũng trả đúng như vậy thay vì 404. */
+  minimal?: true;
   /* Nội dung thô, không phải JSON: gửi tệp lên hoặc tải tệp về. */
   upload?: true; download?: true;
 };
@@ -26,5 +28,6 @@ export const Version = Type.Integer({minimum: 1, description: 'Số phiên bản
 export const Empty = Type.Null();
 export const obj = <P extends Record<string, TSchema>>(p: P) => Type.Object(p, {additionalProperties: false});
 export const Id = obj({id: Uuid});
+export const Done = obj({id: Uuid});
 export const paging = {limit: Type.Optional(Type.Integer({minimum: 1, maximum: 100, default: 25})), cursor: Type.Optional(Type.String({maxLength: 500}))};
 export const pageOf = <T extends TSchema>(item: T) => obj({items: Type.Array(item), nextCursor: Type.Union([Type.String(), Type.Null()])});

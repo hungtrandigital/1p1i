@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import {render} from '../contracts/openapi.ts';
 import {PERMISSIONS, STAFF_KINDS, scopeOf, type Action, type Role} from '../contracts/permissions.ts';
 import {PORTAL} from '../contracts/portal.ts';
-import type {Routes} from '../contracts/route.ts';
+import {Done, type Routes} from '../contracts/route.ts';
 import {STAFF} from '../contracts/staff.ts';
 import * as S from '../contracts/states.ts';
 import {FUNCTIONS, TABLES} from '../db/grants.ts';
@@ -19,7 +19,7 @@ test('mỗi route có quyền đúng bên, mỗi quyền có route', () => {
   }
 });
 test('lệnh chuyển trạng thái đều có quyền, version và khóa chống gửi lặp', () => {
-  const moves = {...S.PROBLEM_TRANSITIONS, ...S.CASE_TRANSITIONS, ...S.ROUND_TRANSITIONS, ...S.ASSIGNMENT_TRANSITIONS} as Record<string, S.Transition<string>>;
+  const moves = {...S.MEMBER_TRANSITIONS, ...S.PROBLEM_TRANSITIONS, ...S.CASE_TRANSITIONS, ...S.ROUND_TRANSITIONS, ...S.ASSIGNMENT_TRANSITIONS} as Record<string, S.Transition<string>>;
   for (const a of Object.keys(moves)) assert.ok(a in PERMISSIONS, a);
   for (const [, routes] of APPS) for (const [name, r] of Object.entries(routes)) {
     const move = moves[r.access]; if (!move || r.method === 'GET' || r.upload || !r.params) continue;
@@ -27,7 +27,7 @@ test('lệnh chuyển trạng thái đều có quyền, version và khóa chốn
     if (r.access !== 'case.edit_draft') assert.ok(has(r.body) || has(r.query), name + ' thiếu version');
     if (move.to && r.method === 'POST') assert.equal(r.key, true, name + ' thiếu khóa');
   }
-  for (const [, routes] of APPS) for (const [name, r] of Object.entries(routes)) if (r.status === 201) assert.equal(r.key, true, name);
+  for (const [, routes] of APPS) for (const [name, r] of Object.entries(routes)) { if (r.status === 201 || r.minimal) assert.equal(r.key, true, name); if (r.minimal) assert.ok(['null', JSON.stringify(Done)].includes(r.status === 204 || r.status === 202 ? 'null' : JSON.stringify(r.response)), name); }
 });
 test('danh sách đều phân trang bằng con trỏ', () => {
   for (const [, routes] of APPS) for (const [name, r] of Object.entries(routes)) {

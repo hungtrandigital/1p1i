@@ -13,6 +13,9 @@ export const ASSIGNMENT_STATES = {
   pending: 'Chờ xác nhận', accepted: 'Đang chấm', submitted: 'Đã nộp phiếu', recused: 'Khai báo xung đột', withdrawn: 'Đã thu hồi',
 } as const;
 
+export const MEMBER_STATES = {invited: 'Đã mời', active: 'Đã tham gia', removed: 'Đã gỡ'} as const;
+export type MemberState = keyof typeof MEMBER_STATES;
+
 export type ProblemState = keyof typeof PROBLEM_STATES;
 export type CaseState = keyof typeof CASE_STATES;
 export type RoundState = keyof typeof ROUND_STATES;
@@ -39,8 +42,8 @@ const LIVE = ['received', 'review', 'supplement', 'eligible', 'evaluating', 'dec
 export const CASE_TRANSITIONS = table<CaseState>()({
   'case.discard_draft': {from: ['draft'], to: null, effects: 'xóa hẳn hồ sơ chưa từng gửi, bản soạn, thành viên và tệp'},
   'member.manage': {from: ['draft', 'received', 'supplement'], to: null, needs: 'không gỡ người đứng tên'},
-  'member.offer_lead': {from: ['draft', ...LIVE], to: null, needs: 'thành viên đã nhận lời mời'},
-  'member.accept_lead': {from: ['draft', ...LIVE], to: null, needs: 'đang được mời đứng tên', effects: 'người đứng tên cũ thành thành viên'},
+  'member.offer_lead': {from: ['draft', ...LIVE, 'closed'], to: null, needs: 'thành viên đã nhận lời mời; nội dung chưa bị xóa'},
+  'member.accept_lead': {from: ['draft', ...LIVE, 'closed'], to: null, needs: 'đang được mời đứng tên; nội dung chưa bị xóa', effects: 'người đứng tên cũ thành thành viên'},
   'case.edit_draft': {from: ['draft', 'received', 'supplement'], to: null, effects: 'chỉ sửa bản đang soạn, không đụng bản đã gửi'},
   /* Nơi đến tùy trạng thái, xem SUBMIT_TO. */
   'case.submit': {from: ['draft', 'received', 'supplement'], to: null, needs: 'đủ ô bắt buộc, tệp đã quét sạch; lần đầu thì bài toán phải đang nhận hồ sơ và còn hạn', effects: 'khóa thành phiên bản n+1; lần đầu thì cấp mã'},
@@ -60,13 +63,21 @@ export const CASE_TRANSITIONS = table<CaseState>()({
   'record.add_recognition': {from: ['decided', 'followup'], to: null, needs: 'kết quả chấp thuận, chưa có quyết định công nhận'},
   'follow.start': {from: ['decided'], to: 'followup', needs: 'kết quả khác "Không chấp thuận"'},
   'follow.add': {from: ['followup'], to: null},
-  'case.close': {from: LIVE, to: 'closed', needs: 'lý do', effects: 'vòng chưa quyết định thành void, phân công chưa nộp thành withdrawn; chuyên gia chỉ còn xem phiếu của mình'},
+  'case.close': {from: LIVE, to: 'closed', needs: 'lý do; hồ sơ đã xóa nội dung thì không có lý do', effects: 'vòng chưa quyết định thành void, phân công chưa nộp thành withdrawn; chuyên gia chỉ còn xem phiếu của mình'},
   'case.reopen': {from: ['decided', 'closed'], to: 'review', needs: 'lý do; chưa có quyết định công nhận; nội dung chưa bị xóa', effects: 'vòng cũ giữ nguyên; bài toán đang thử nghiệm bằng hồ sơ này trở về published'},
 });
+/* Sau khi tác giả xóa tài khoản: hồ sơ còn mã, điểm, kết quả nhưng không nhận thêm chữ. Chỉ còn lệnh này. */
+export const ERASED_CASE_ACTIONS: readonly string[] = ['case.close'];
 export const SUBMIT_TO: Partial<Record<CaseState, CaseState>> = {draft: 'received', received: 'received', supplement: 'review'};
 
+export const MEMBER_TRANSITIONS = table<MemberState>()({
+  'member.accept_invite': {from: ['invited'], to: 'active', needs: 'liên kết trong thư mời còn hạn; nội dung hồ sơ chưa bị xóa; tài khoản chưa có trong nhóm', effects: 'gắn tài khoản cổng vào thành viên'},
+  'member.accept_lead': {from: ['active'], to: null},
+  'member.offer_lead': {from: ['active'], to: null},
+  'member.manage': {from: ['invited', 'active'], to: 'removed', needs: 'không phải người đứng tên', effects: 'dòng thành viên giữ lại để còn kiểm xung đột'},
+});
 export const ROUND_TRANSITIONS = table<RoundState>()({
-  'minutes.create': {from: ['open'], to: 'minuted', needs: 'đủ số phiếu tối thiểu (kể cả phiếu giấy, không kể phiếu bị loại), mọi phân công còn hiệu lực đã nộp; người lập chưa từng quyết định hồ sơ này'},
+  'minutes.create': {from: ['open'], to: 'minuted', needs: 'đủ số phiếu tối thiểu (kể cả phiếu giấy, không kể phiếu bị loại), mọi phân công còn hiệu lực đã nộp; người lập chưa từng quyết định hồ sơ này; còn ít nhất một người có thẩm quyền khác quyết định được'},
   'review.exclude': {from: ['open'], to: null, needs: 'lý do', effects: 'phiếu giữ nguyên, thêm dòng loại; không phân công lại người này cho hồ sơ'},
   'minutes.return': {from: ['minuted'], to: 'open', needs: 'lý do', effects: 'biên bản cũ giữ nguyên, ghi thêm lần trả lại'},
   'decision.create': {from: ['minuted'], to: 'decided', needs: 'lý do'},

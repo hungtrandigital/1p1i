@@ -16,7 +16,7 @@ export type Round = {id: string; n: number; state: RoundState; caseVersion: numb
 export type File = Static<typeof M.FileInfo>;
 export type Case = {id: string; code: string; status: CaseState; statusAt: string; dueAt: string | null; receivedAt: string; source: 'portal' | 'direct'; urgent: boolean; unitId: string; handlerId: string | null; author: {name: string; org: string; email: string | null}; problemId: string | null;
   versions: {n: number; submittedAt: string; content: Content}[]; classes: Classes | null; supplement: {message: string; at: string} | null; supplementCount: number; rounds: Round[]; closing: {kind: 'done' | 'withdrawn' | 'author_left'; reason: string; at: string} | null;
-  notes: {id: string; text: string; by: string; at: string}[]; records: {id: string; type: 'recognition' | 'onep' | 'ip' | 'support'; ref: string; date: string; note: string; replacesId: string | null; by: string; at: string}[]; follows: {id: string; type: 'note' | 'prototype' | 'verified' | 'adopted' | 'transferred'; note: string; by: string; at: string}[]; files: File[]; version: number};
+  notes: {id: string; text: string; by: string; at: string}[]; records: {id: string; type: 'recognition' | 'onep' | 'ip' | 'support'; ref: string; date: string; note: string; replacesId: string | null; by: string; at: string}[]; follows: {id: string; type: 'note' | 'prototype' | 'verified' | 'adopted' | 'transferred'; note: string; by: string; at: string}[]; files: File[]; ownOf?: string; version: number};
 export type ProblemRow = {id: string; code: string; kind: 'government' | 'enterprise' | 'inspiration'; source: 'portal' | 'direct'; org: string; contact: string; sector: Classes['sector']; area: Classes['area']; unitId: string; status: ProblemState; statusAt: string; content: PContent; audience: 'public' | 'signed_in'; closesAt: string | null; publishedAt: string | null; message: string | null; responses: {text: string; by: string; at: string}[]; testCaseId: string | null; version: number};
 export type Log = {id: string; at: string; by: string | null; action: string; kind: string; subjectId: string | null; code: string | null; from: string | null; to: string | null; requestId: string | null};
 
@@ -90,6 +90,8 @@ export function seed(now = Date.now()) {
       records: [{id: other(), type: 'recognition', ref: 'QD-MH-01', date: ago(13).slice(0, 10), note: 'Dữ liệu minh họa', replacesId: null, by: AUTH, at: ago(13)}], follows: [{id: other(), type: 'note', note: 'Kết nối ba phường để thử nghiệm phiếu hẹn.', by: COORD, at: ago(12)}]}),
     make(11, 'closed', 30, 24, ['Bùi Minh Quân', 'Khoa Công nghệ, Trường Kỹ thuật Lam Thành'], null, {title: 'Ứng dụng tìm nhóm học tập', problem: 'Sinh viên khó tìm nhóm học cùng môn.', solution: 'Ghép nhóm theo lịch học.', users: 'Sinh viên', outcome: 'Có 5 nhóm dùng thử', deliverables: 'Mẫu thử'}, {closing: {kind: 'withdrawn', reason: 'Tác giả rút hồ sơ để gộp với nhóm khác.', at: ago(24)}}),
   ];
+  /* chuyengia4 là người trong nhóm của hồ sơ 6: chỉ thấy một dòng rút gọn để khai xung đột. */
+  cases[5]!.ownOf = uid('expert', 4); cases[5]!.rounds[0]!.assignments.push(pend(4, 1));
   const log: Log[] = cases.map(c => ({id: other(), at: c.receivedAt, by: null, action: 'case.submit', kind: 'case', subjectId: c.id, code: c.code, from: 'draft', to: 'received', requestId: null}));
   return {units, rules: [rules], experts, people, problems, cases, log};
 }

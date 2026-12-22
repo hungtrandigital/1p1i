@@ -16,7 +16,7 @@ export const SCOPES = {
   unit: 'theo đơn vị: cán bộ trung tâm thấy tất cả, đơn vị khác chỉ thấy phần của mình',
   unit_after_minutes: 'như "unit", nhưng chỉ khi vòng đang có biên bản hoặc đã quyết định',
   centre: 'chỉ cán bộ của trung tâm ĐMST',
-  assigned: 'phân công của mình: đang chờ hoặc đang chấm thì xem đúng phiên bản được giao; vòng đã kết thúc thì chỉ xem phiếu của mình và tên hồ sơ',
+  assigned: 'phân công của mình: vòng còn mở thì xem đúng phiên bản được giao, kể cả sau khi đã nộp (chỉ đọc, không thấy phiếu người khác); vòng đã kết thúc thì chỉ xem phiếu của mình và tên hồ sơ; hồ sơ của chính mình chỉ hiện một dòng rút gọn để khai xung đột',
 } as const;
 export type Scope = keyof typeof SCOPES;
 
@@ -49,6 +49,7 @@ export const PERMISSIONS = rows({
   'case.submit': portal('Gửi hồ sơ, gửi bổ sung', {author: 'lead'}),
   'case.withdraw': portal('Rút hồ sơ', {author: 'lead'}),
   'member.manage': portal('Mời và gỡ thành viên', {author: 'lead'}),
+  'member.accept_invite': portal('Nhận lời mời vào nhóm', {author: 'self'}),
   'member.offer_lead': portal('Mời thành viên nhận đứng tên', {author: 'lead'}),
   'member.accept_lead': portal('Nhận đứng tên', {author: 'team'}),
 

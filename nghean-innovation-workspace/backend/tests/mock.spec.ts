@@ -44,7 +44,7 @@ test('đi hết một hồ sơ: từ tiếp nhận đến quyết định', asyn
   for (const [i, name] of ['chuyengia1', 'chuyengia2'].entries()) {
     const e = await login(name), at = '/my/assignments/' + r.assignments[i].id; assert.equal((await call(e, 'GET', url)).status, 403);
     let m = await ok(e, 'POST', at + '/accept', {version: 1, noConflict: true}); const sheet = {scores: m.criteria.map((k: {id: string}) => ({criterion: k.id, score: 4, reason: 'Có cơ sở và nêu rõ cách kiểm chứng.'})), recommend: 'approved', comment: ''};
-    m = await ok(e, 'POST', at + '/submit', {version: m.version, ...sheet}); assert.equal(m.review.total, 80); assert.equal((await call(e, 'POST', at + '/submit', {version: m.version, ...sheet})).body.code, 'state_conflict');
+    m = await ok(e, 'POST', at + '/submit', {version: m.version, ...sheet}); assert.equal(m.review.total, 80); assert.ok(m.live && m.content && m.actions.length === 0, 'nộp rồi vẫn xem được bản hồ sơ, không sửa được'); assert.equal((await call(e, 'POST', at + '/submit', {version: m.version, ...sheet})).body.code, 'state_conflict');
   }
   r = (await ok(coord, 'GET', url + '/rounds')).items[0]; r = await ok(coord, 'POST', `/rounds/${r.id}/minutes`, {version: r.version, summary: 'Hai chuyên gia cùng khuyến nghị chấp thuận.', recommend: 'approved'}); assert.equal(r.state, 'minuted');
   assert.equal((await ok(auth, 'GET', `/rounds/${r.id}/reviews`)).average, 80);
@@ -59,6 +59,12 @@ test('phạm vi đơn vị, tách người lập biên bản và người quyế
   assert.equal((await call(both, 'POST', `/rounds/${r.id}/decision`, {version: r.version, outcome: 'approved', ref: 'X', reason: 'Thống nhất với biên bản.', authorNote: ''})).body.code, 'rule_failed');
   const note = `/cases/${c.id}/notes`, a = await ok(coord, 'POST', note, {text: 'Đã gọi cho nhóm.'}, 'khoa-gui-lap'), b = await ok(coord, 'POST', note, {text: 'Đã gọi cho nhóm.'}, 'khoa-gui-lap'); assert.equal(a.id, b.id); assert.equal(c.notes.length, 1);
   assert.equal((await call(coord, 'POST', note, {text: 'Khác'}, 'khoa-gui-lap')).body.code, 'idempotency_mismatch');
+});
+
+test('chuyên gia được giao hồ sơ của chính nhóm mình: thấy một dòng rút gọn, chỉ khai xung đột được', async () => {
+  const {ok, call, login} = start(), e = await login('chuyengia4'), row = (await ok(e, 'GET', '/my/assignments')).items.find((x: {own: boolean}) => x.own); assert.deepEqual([row.code, row.title, row.live], [null, null, true]);
+  const at = '/my/assignments/' + row.id; assert.equal((await call(e, 'GET', at)).body.code, 'own_case'); assert.equal((await call(e, 'POST', at + '/accept', {version: row.version, noConflict: true})).body.code, 'own_case');
+  assert.deepEqual(await ok(e, 'POST', at + '/recuse', {version: row.version, reason: 'Tôi là thành viên của nhóm.'}), {id: row.id}); assert.ok(!(await ok(e, 'GET', '/my/assignments')).items.some((x: {own: boolean}) => x.own));
 });
 
 test('phân trang đi hết danh sách, không lặp không sót', async () => {

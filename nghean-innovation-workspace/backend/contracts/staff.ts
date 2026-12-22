@@ -2,7 +2,7 @@ import {Type} from 'typebox';
 import * as C from './catalog.ts';
 import * as M from './models.ts';
 import {ROLES, STAFF_KINDS} from './permissions.ts';
-import {Empty, Id, obj, pageOf, paging, routes, Time, Uuid, Version} from './route.ts';
+import {Done, Empty, Id, obj, pageOf, paging, routes, Time, Uuid, Version} from './route.ts';
 import * as S from './states.ts';
 const {orNull, line, words, Ref, Count} = M, V = {version: Version}, opt = Type.Optional, Reason = obj({...V, reason: words});
 const Binary = Type.Unsafe<string>({type: 'string', format: 'binary'}), Token = Type.String({minLength: 20, maxLength: 200});
@@ -48,7 +48,7 @@ export const Expert = obj({id: Uuid, name: Type.String(), title: Type.String(), 
 const ExpertInput = {name: line(160), title: Type.String({maxLength: 160}), org: Type.String({maxLength: 160}), field: Type.String({maxLength: 160}), sectors: Type.Array(M.Sector, {minItems: 1, uniqueItems: true}), email: orNull(M.Email)};
 const DraftScore = obj({criterion: Type.String(), score: orNull(Type.Integer({minimum: 0, maximum: 5})), reason: Type.String({maxLength: 5000})});
 const Sheet = {scores: Type.Array(DraftScore, {maxItems: 20}), recommend: orNull(M.Outcome), comment: Type.String({maxLength: 5000})};
-const MyCard = obj({id: Uuid, code: Type.String(), title: orNull(Type.String()), state: M.oneOf(S.ASSIGNMENT_STATES), live: Type.Boolean({description: 'Vòng còn mở; hết thì chỉ xem phiếu của mình'}), assignedAt: Time, dueAt: orNull(Time), overdue: Type.Boolean(), version: Version});
+const MyCard = obj({id: Uuid, own: Type.Boolean({description: 'Hồ sơ của chính người gọi hoặc của nhóm họ: các ô khác để trống, chỉ khai xung đột được'}), code: orNull(Type.String()), title: orNull(Type.String()), state: M.oneOf(S.ASSIGNMENT_STATES), live: Type.Boolean({description: 'Vòng còn mở; hết thì chỉ xem phiếu của mình'}), assignedAt: Time, dueAt: orNull(Time), overdue: Type.Boolean(), version: Version});
 export const MyAssignment = obj({...MyCard.properties, criteria: Type.Array(Criterion), caseVersion: Type.Integer({minimum: 1}), author: orNull(obj({name: orNull(Type.String()), org: orNull(Type.String())})), content: orNull(M.CaseContent), files: Type.Array(M.FileInfo), problem: orNull(obj({code: Type.String(), content: M.ProblemContent})),
   draft: orNull(obj({...Sheet, savedAt: Time})), review: orNull(Review), actions: Actions});
 export const Rules = obj({id: Uuid, n: Type.Integer({minimum: 1}), criteria: Type.Array(Criterion), minReviews: Type.Integer({minimum: 1, maximum: 10}), sla: obj({received: Count, review: Count, supplement: Count, eligible: Count, evaluating: Count}), publishedAt: Time, by: orNull(Ref)});
@@ -95,10 +95,10 @@ export const STAFF = routes({
   classifyCase: {...onCase, path: '/cases/{id}/classify', summary: 'Phân loại', access: 'case.classify', body: obj({...V, classes: M.Classes})},
   setHandler: {...onCase, path: '/cases/{id}/set-handler', summary: 'Giao cán bộ phụ trách', access: 'case.set_handler', body: obj({...V, handlerId: orNull(Uuid), urgent: Type.Boolean()})},
   extendDue: {...onCase, path: '/cases/{id}/extend-due', summary: 'Gia hạn', access: 'case.extend_due', body: obj({...V, days: Type.Integer({minimum: 1, maximum: 30}), reason: words})},
-  transferUnit: {...onCase, path: '/cases/{id}/transfer-unit', summary: 'Chuyển đơn vị quản lý', access: 'case.transfer_unit', body: obj({...V, unitId: Uuid, reason: words})},
+  transferUnit: {...onCase, path: '/cases/{id}/transfer-unit', summary: 'Chuyển đơn vị quản lý; người chuyển có thể không còn xem được nên chỉ trả ID', access: 'case.transfer_unit', minimal: true, response: Done, body: obj({...V, unitId: Uuid, reason: words})},
   requestSupplement: {...onCase, path: '/cases/{id}/request-supplement', summary: 'Yêu cầu bổ sung', access: 'case.request_supplement', body: obj({...V, message: words})},
   markEligible: {...onCase, path: '/cases/{id}/mark-eligible', summary: 'Xác nhận đủ điều kiện', access: 'case.mark_eligible', body: obj(V)},
-  closeCase: {...onCase, path: '/cases/{id}/close', summary: 'Kết thúc hồ sơ', access: 'case.close', body: Reason},
+  closeCase: {...onCase, path: '/cases/{id}/close', summary: 'Kết thúc hồ sơ; reason chỉ là null khi nội dung đã bị xóa', access: 'case.close', body: obj({...V, reason: orNull(words)})},
   reopenCase: {...onCase, path: '/cases/{id}/reopen', summary: 'Mở lại hồ sơ', access: 'case.reopen', body: Reason},
   listHandlers: {...get, path: '/handlers', summary: 'Cán bộ có thể giao phụ trách', access: 'case.set_handler', response: obj({items: Type.Array(Ref)})},
   listUnits: {...get, path: '/units', summary: 'Đơn vị, để lọc và chuyển hồ sơ', access: 'case.read', response: obj({items: Type.Array(Ref)})},
@@ -124,7 +124,7 @@ export const STAFF = routes({
   downloadPaper: {...get, path: '/reviews/{id}/paper', summary: 'Tải bản quét phiếu giấy', access: 'review.read', download: true, params: Id, response: Binary},
   excludeReview: {...onRound, path: '/reviews/{id}/exclude', summary: 'Loại phiếu vì xung đột; version là của vòng', access: 'review.exclude', body: Reason},
   listMinutes: {...get, path: '/rounds/{id}/minutes', summary: 'Các biên bản của vòng, mới nhất trước', access: 'minutes.read', params: Id, response: obj({items: Type.Array(Minutes)})},
-  createMinutes: {...onRound, path: '/rounds/{id}/minutes', summary: 'Lập biên bản', access: 'minutes.create', body: obj({...V, summary: words, recommend: M.Outcome})},
+  createMinutes: {...onRound, path: '/rounds/{id}/minutes', summary: 'Lập biên bản; không còn ai quyết định được thì rule_failed, code no_decider_left', access: 'minutes.create', body: obj({...V, summary: words, recommend: M.Outcome})},
   returnMinutes: {...onRound, path: '/rounds/{id}/return-minutes', summary: 'Trả lại biên bản', access: 'minutes.return', body: Reason},
   decideCase: {...onRound, path: '/rounds/{id}/decision', summary: 'Quyết định kết quả', access: 'decision.create', body: obj({...V, outcome: M.Outcome, ref: Type.String({maxLength: 100}), reason: words, authorNote: Type.String({maxLength: 5000})})},
   correctDecision: {...onRound, path: '/rounds/{id}/correct-decision', summary: 'Đính chính, không đổi kết quả', access: 'decision.correct', body: obj({...V, ref: Type.String({maxLength: 100}), reason: words, authorNote: Type.String({maxLength: 5000})})},
@@ -132,7 +132,7 @@ export const STAFF = routes({
   listMyAssignments: {...get, path: '/my/assignments', summary: 'Việc của tôi', access: 'assignment.read_own', query: obj({...paging, live: opt(Type.Boolean())}), response: pageOf(MyCard)},
   getMyAssignment: {...get, path: '/my/assignments/{id}', summary: 'Hồ sơ được giao và phiếu của tôi', access: 'assignment.read_own', params: Id, response: MyAssignment},
   acceptAssignment: {...cmd, path: '/my/assignments/{id}/accept', summary: 'Cam kết không xung đột và nhận chấm', access: 'assignment.accept', body: obj({...V, noConflict: Type.Literal(true)}), response: MyAssignment},
-  recuseAssignment: {...cmd, path: '/my/assignments/{id}/recuse', summary: 'Khai báo xung đột', access: 'assignment.recuse', body: Reason, response: obj({id: Uuid, state: Type.Literal('recused')})},
+  recuseAssignment: {...cmd, path: '/my/assignments/{id}/recuse', summary: 'Khai báo xung đột', access: 'assignment.recuse', minimal: true, body: Reason, response: Done},
   saveMyDraft: {method: 'PUT', path: '/my/assignments/{id}/draft', summary: 'Lưu nháp phiếu', access: 'review.draft', params: Id, body: obj({...V, ...Sheet}), response: MyAssignment, status: 200},
   submitMyReview: {...cmd, path: '/my/assignments/{id}/submit', summary: 'Nộp phiếu; không sửa được nữa', access: 'review.submit', body: obj({...V, scores: Type.Array(obj({criterion: Type.String(), score: Type.Integer({minimum: 0, maximum: 5}), reason: words}), {minItems: 1, maxItems: 20}), recommend: M.Outcome, comment: Type.String({maxLength: 5000})}), response: MyAssignment},
   downloadMyFile: {...get, path: '/my/files/{id}/content', summary: 'Tải tệp của hồ sơ được giao', access: 'assignment.read_own', download: true, params: Id, response: Binary},
