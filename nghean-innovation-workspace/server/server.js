@@ -44,20 +44,21 @@ const STAFF_FILES = new Set(['admin.html', 'admin.js', 'admin-core.js', 'admin.c
 /* Trả null khi không đặt STAFF_URL: mọi thứ chạy chung một địa chỉ như trước. Khai sai thì không khởi động. */
 function readSites(siteUrl, staffUrl) {
   if (!staffUrl) return null;
-  const [portal, staff] = [['SITE_URL', siteUrl], ['STAFF_URL', staffUrl]].map(([name, v]) => {
-    let u; try { u = new URL(v); } catch { }
-    const local = u && /^(localhost|127\.0\.0\.1|.+\.localhost)$/.test(u.hostname);
-    if (!u || u.origin !== v || u.hostname.endsWith('.') || !(u.protocol === 'https:' || u.protocol === 'http:' && local)) throw new Error(name + ' phải có dạng https://ten-mien, không có / cuối. Đang là: ' + (v || '(trống)'));
-    return {origin: u.origin, host: u.host, port: u.protocol === 'https:' ? ':443' : ':80'};
-  });
+  const portal = readSite('SITE_URL', siteUrl), staff = readSite('STAFF_URL', staffUrl);
   if (portal.host === staff.host) throw new Error('STAFF_URL phải khác SITE_URL');
   return {portal, staff};
+}
+function readSite(name, v) {
+  let u; try { u = new URL(v); } catch { }
+  const local = u && /^(localhost|127\.0\.0\.1|.+\.localhost)$/.test(u.hostname);
+  if (!u || u.origin !== v || u.hostname.endsWith('.') || !(u.protocol === 'https:' || u.protocol === 'http:' && local)) throw new Error(name + ' phải có dạng https://ten-mien, không có / cuối. Đang là: ' + (v || '(trống)'));
+  return {origin: u.origin, host: u.host, port: u.protocol === 'https:' ? ':443' : ':80'};
 }
 
 /* Không có PUT /state: cổng tự gửi bản nháp trên máy lên tài khoản, mà tài khoản xem thử thì ai cũng mở được. */
 const DEMO_API = new Set(['POST /lang', 'GET /state', 'POST /credits/visit', 'POST /credits/spend', 'POST /credits/topup']);
-function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustProxy = false, adminOpen = false, demoEmail = '', demoPassword = '', siteUrl = '', staffUrl = '', now}) {
-  const sites = readSites(siteUrl, staffUrl);
+function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustProxy = false, adminOpen = false, demoEmail = '', demoPassword = '', siteUrl = '', staffUrl = '', noindex = false, now}) {
+  const sites = readSites(siteUrl, staffUrl), only = !sites && trustProxy && siteUrl ? readSite('SITE_URL', siteUrl) : null;
   const accounts = createAccounts(dbFile, {now, demoEmail: demoPassword && demoEmail, split: !!sites}), limit = limiter(), cache = new Map(); accounts.catchUp();
   // Tài khoản xem thử: ai cũng đọc được mật khẩu, nên không cho đổi, đặt lại hay xóa qua web. Lệnh reset trong cli.js vẫn dùng được.
   const demo = demoEmail && demoPassword ? {email: demoEmail, password: demoPassword} : null, isDemo = email => !!demo && normEmail(email) === normEmail(demo.email);
@@ -70,7 +71,8 @@ function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustP
     return ['portal', 'staff'].find(k => host === sites[k].host || host === sites[k].host + sites[k].port);
   }
   const ipOf = req => (trustProxy && req.headers['cf-connecting-ip']) || req.socket.remoteAddress;
-  const secure = req => trustProxy && req.headers['x-forwarded-proto'] === 'https';
+  /* Chỉ hiểu đúng một giá trị http hoặc https. Thiếu, lạ hay nhiều giá trị thì không kết luận gì, để không tạo vòng lặp chuyển hướng. */
+  const proto = req => trustProxy ? String(req.headers['x-forwarded-proto'] || '').trim().toLowerCase() : '', secure = req => proto(req) === 'https';
   const cookie = (req, value, age) => `iw_session=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}` + (secure(req) ? '; Secure' : '');
   function json(res, status, body, headers = {}) { res.writeHead(status, {...BASE, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers}); res.end(JSON.stringify(body)); }
 
@@ -178,9 +180,17 @@ function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustP
 
   const server = http.createServer(async (req, res) => {
     try {
+      if (noindex) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      // Không kèm includeSubDomains hay preload: cùng tên miền gốc còn trang của dự án khác.
+      if (secure(req)) res.setHeader('Strict-Transport-Security', 'max-age=86400');
       let url; try { url = new URL(req.url, 'http://x'); } catch { throw new Problem(400, 'url'); }
       if (url.pathname === '/healthz') return json(res, 200, {ok: true});
       const side = sites && siteOf(req); if (sites && !side) throw new Problem(421, 'host');
+      const home = sites ? sites[side] : only;
+      if (proto(req) === 'http' && home?.origin.startsWith('https:')) {
+        if (!['GET', 'HEAD'].includes(req.method)) throw new Problem(403, 'https');
+        return away(res, home.origin + url.pathname + url.search);
+      }
       if (url.pathname.startsWith('/api/')) return await api(req, res, url.pathname.slice(4), side);
       file(req, res, url, side);
     } catch (e) {
@@ -197,7 +207,7 @@ module.exports = {createServer};
 if (require.main === module) {
   const dbFile = process.env.DB_FILE || path.join(__dirname, '..', 'data', 'innovationworks.db'), port = Number(process.env.PORT || 8137), host = process.env.HOST || '127.0.0.1';
   fs.mkdirSync(path.dirname(dbFile), {recursive: true});
-  const server = createServer({dbFile, trustProxy: process.env.TRUST_PROXY === '1', adminOpen: process.env.ADMIN_OPEN === '1', demoEmail: process.env.DEMO_EMAIL, demoPassword: process.env.DEMO_PASSWORD, siteUrl: process.env.SITE_URL, staffUrl: process.env.STAFF_URL});
+  const server = createServer({dbFile, trustProxy: process.env.TRUST_PROXY === '1', adminOpen: process.env.ADMIN_OPEN === '1', demoEmail: process.env.DEMO_EMAIL, demoPassword: process.env.DEMO_PASSWORD, siteUrl: process.env.SITE_URL, staffUrl: process.env.STAFF_URL, noindex: process.env.NOINDEX === '1'});
   server.listen(port, host, () => console.log(`InnovationWorks: http://${host}:${port}/`));
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { server.close(() => process.exit(0)); server.closeAllConnections(); });
 }
