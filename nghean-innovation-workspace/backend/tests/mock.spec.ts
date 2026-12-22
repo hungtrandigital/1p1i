@@ -137,9 +137,15 @@ test('hồ sơ của chính cán bộ thì own_case và không có trong danh s�
   const url = '/cases/' + uid('case', 3), c = await ok(coord, 'GET', url), go = (version: number) => call(coord, 'POST', url + '/extend-due', {version, days: 2, reason: 'Chờ thêm số liệu khảo sát.'}), late = await go(c.version); assert.deepEqual([late.body.code, late.body.currentVersion], ['version_conflict', c.version + 1]); assert.equal((await go(c.version + 1)).status, 200);
 });
 
-test('liên hệ và tài khoản chuyên gia chỉ hiện cho người quản lý chuyên gia và chính họ', async () => {
+test('liên hệ và tài khoản chuyên gia chỉ hiện cho người quản lý chuyên gia', async () => {
   const {ok, login} = start(), shown = async (who: string, url = '/experts') => { const x = await ok(await login(who), 'GET', url), list = x.items ?? [x]; return list.some((e: Record<string, unknown>) => ['email', 'phone', 'login', 'password', 'account'].some(k => e[k] !== null)); };
-  assert.deepEqual([await shown('dieuphoi'), await shown('donvikhac'), await shown('thamquyen'), await shown('chuyengia1', '/my/availability')], [true, false, false, true]); assert.ok((await ok(await login('donvikhac'), 'GET', '/experts')).items.every((e: {name: string; status: string}) => e.name && e.status), 'vẫn đủ để phân công');
+  assert.deepEqual([await shown('dieuphoi'), await shown('donvikhac'), await shown('thamquyen')], [true, false, false]); assert.ok((await ok(await login('donvikhac'), 'GET', '/experts')).items.every((e: {name: string; status: string}) => e.name && e.status), 'vẫn đủ để phân công');
+});
+test('chuyên gia không nhận được tên cán bộ cấp mật khẩu, phiên đăng nhập, lý do tạm ngừng hay việc phiếu bị loại', async () => {
+  const {ok, login, db} = start(), who = await login('chuyengia1'), me = db.people.find(p => p.id === who.id)!, mark = 'DAU-NOI-BO', boss = db.people.find(p => p.roles.includes('coordinator'))!; boss.name = mark; me.password = {how: 'issued', by: boss.id, at: new Date().toISOString()};
+  const e = db.experts.find(x => x.id === me.expertId)!, a = db.cases.flatMap(c => c.rounds).flatMap(r => r.assignments).find(x => x.expertId === e.id && x.review)!; a.review!.signedIn = {at: new Date().toISOString(), password: me.password}; a.review!.excluded = {reason: mark, by: boss.id, at: new Date().toISOString()}; Object.assign(e, {status: 'paused', pausedBy: 'staff', pauseReason: mark});
+  const mine = await ok(who, 'GET', '/my/availability'), one = await ok(who, 'GET', '/my/assignments/' + a.id); assert.deepEqual(Object.keys(mine).sort(), ['id', 'openAssignments', 'pausedBy', 'status', 'version']); assert.ok(one.review); assert.ok(!('signedIn' in one.review || 'excluded' in one.review));
+  assert.ok(!JSON.stringify([mine, one, await ok(who, 'GET', '/my/assignments'), await ok(who, 'GET', '/me')]).includes(mark));
 });
 test('việc của tôi: máy chủ tính theo quyền; người có thẩm quyền chỉ thấy vòng đã có biên bản', async () => {
   const {ok, login, db} = start(), mine = async (who: string) => { const w = await login(who), rows = (await ok(w, 'GET', '/cases?limit=100&mine=true')).items as {code: string; status: string; round: {state: string; ready: boolean} | null; handler: {id: string} | null}[]; assert.equal((await ok(w, 'GET', '/cases/counts?mine=true')).total, rows.length, who); return {w, rows}; };

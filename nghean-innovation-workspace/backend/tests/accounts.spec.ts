@@ -91,7 +91,7 @@ test('một loạt đăng nhập ẩn danh cùng lúc không chiếm cơ sở d�
 test('cán bộ không quản lý chuyên gia thì không thấy liên hệ, tên đăng nhập, tình trạng tài khoản', async () => {
   const id = await t.expert(await t.person('expert', ['expert'], null, 'kin@example.test'), 'kin@example.test'), actor = (roles: string[], seesAll: boolean, expertId?: string) => ({app: 'staff' as const, accountId: id, sessionId: id, roles: roles as never, ...(!expertId && {unit: {id, seesAll}}), ...(expertId && {expertId}), verified: true});
   const see = async (a: ReturnType<typeof actor>) => { const x = await t.inTx(t.staff, tx => expertView(tx, a, id)); return [x.email, x.login, x.account]; }; const all = ['kin@example.test', 'kin@example.test', 'linked'], none = [null, null, null];
-  assert.deepEqual([await see(actor(['coordinator'], true)), await see(actor(['expert'], false, id)), await see(actor(['coordinator'], false)), await see(actor(['authority'], true))], [all, all, none, none]);
+  assert.deepEqual([await see(actor(['coordinator'], true)), await see(actor(['expert'], false, id)), await see(actor(['coordinator'], false)), await see(actor(['authority'], true))], [all, none, none, none]);
 });
 test('phiếu nộp giữ dấu phiên và lần cấp mật khẩu gần nhất; phiên của người khác thì bị từ chối', async () => {
   const boss = await officer(), e = await t.expert(null, null); await call(boss, 'POST', `/experts/${e}/account`, {version: 1, login: 'ky.phieu'}); const {password} = (await call(boss, 'POST', `/experts/${e}/account/password`, {version: 2, login: null})).body, ex = (await sign('ky.phieu', password)).who.id;

@@ -11261,7 +11261,50 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Expert"
+         "type": "object",
+         "required": [
+          "id",
+          "status",
+          "pausedBy",
+          "openAssignments",
+          "version"
+         ],
+         "properties": {
+          "id": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "status": {
+           "enum": [
+            "active",
+            "paused"
+           ]
+          },
+          "pausedBy": {
+           "anyOf": [
+            {
+             "enum": [
+              "self",
+              "staff"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "openAssignments": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "Chỉ tính hồ sơ người gọi xem được"
+          },
+          "version": {
+           "type": "integer",
+           "minimum": 1,
+           "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+          }
+         },
+         "additionalProperties": false
         }
        }
       }
@@ -11374,7 +11417,50 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Expert"
+         "type": "object",
+         "required": [
+          "id",
+          "status",
+          "pausedBy",
+          "openAssignments",
+          "version"
+         ],
+         "properties": {
+          "id": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "status": {
+           "enum": [
+            "active",
+            "paused"
+           ]
+          },
+          "pausedBy": {
+           "anyOf": [
+            {
+             "enum": [
+              "self",
+              "staff"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "openAssignments": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "Chỉ tính hồ sơ người gọi xem được"
+          },
+          "version": {
+           "type": "integer",
+           "minimum": 1,
+           "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+          }
+         },
+         "additionalProperties": false
         }
        }
       }
@@ -18539,7 +18625,100 @@
      "review": {
       "anyOf": [
        {
-        "$ref": "#/components/schemas/Review"
+        "type": "object",
+        "required": [
+         "id",
+         "channel",
+         "recommend",
+         "total",
+         "scores",
+         "comment",
+         "submittedAt"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "channel": {
+          "enum": [
+           "account",
+           "paper"
+          ]
+         },
+         "recommend": {
+          "anyOf": [
+           {
+            "enum": [
+             "approved",
+             "improve",
+             "rejected"
+            ]
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "total": {
+          "anyOf": [
+           {
+            "type": "number",
+            "description": "0 đến 100; phiếu giấy là null"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "scores": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "criterion",
+            "score",
+            "reason"
+           ],
+           "properties": {
+            "criterion": {
+             "type": "string"
+            },
+            "score": {
+             "type": "integer",
+             "minimum": 0,
+             "maximum": 5
+            },
+            "reason": {
+             "anyOf": [
+              {
+               "type": "string"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            }
+           },
+           "additionalProperties": false
+          }
+         },
+         "comment": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+         }
+        },
+        "additionalProperties": false
        },
        {
         "type": "null"
