@@ -2,13 +2,13 @@ import {randomUUID} from 'node:crypto';
 import type {Readable} from 'node:stream';
 import Fastify, {LogController, type FastifyReply, type FastifyRequest} from 'fastify';
 import {widest, type Scope} from '../contracts/permissions.ts';
-import type {Input, Output, Route, Routes} from '../contracts/route.ts';
+import type {Download, Input, Output, Route, Routes} from '../contracts/route.ts';
 import type {Actor} from './actor.ts';
 import type {Config} from './config.ts';
 import {Problem} from './errors.ts';
 import {validator} from './validate.ts';
 
-export const API = '/api/v1';
+export const API = '/api/v1', MAX_FILE = 20 * 1024 * 1024;
 export type Call = {route: Route; name: string; actor: Actor | null; scope: Scope | null; requestId: string; ip: string; key: string | null; input: {params: unknown; query: unknown; body: unknown}; setCookie(value: string): void};
 /* Một hàm xử lý. Tx là kết nối đã mở giao dịch, do `run` bên dưới đưa vào. */
 export type Context<R extends Route, Tx> = Input<R> & {tx: Tx; actor: Actor | null; scope: Scope | null; requestId: string; ip: string; setCookie(value: string): void};
@@ -64,7 +64,7 @@ export function createServer<R extends Routes, Tx>(deps: Deps<Tx>, routes: R, ha
     const check = {params: route.params && validator(route.params, 'params'), query: route.query && validator(route.query, 'query'), body: route.body && validator(route.body, 'body')};
     const handler = handlers[name as keyof R] as ((c: unknown) => Promise<unknown>) | undefined;
     app.route({
-      method: route.method, url: API + route.path.replace(/\{(\w+)\}/g, ':$1'), exposeHeadRoute: false,
+      method: route.method, url: API + route.path.replace(/\{(\w+)\}/g, ':$1'), exposeHeadRoute: false, ...(route.upload && {bodyLimit: MAX_FILE}),
       /* Quyền kiểm trước khi đọc thân yêu cầu. */
       onRequest: async req => { await authorize(req, route); },
       handler: async (req: FastifyRequest, reply: FastifyReply) => {
@@ -77,7 +77,12 @@ export function createServer<R extends Routes, Tx>(deps: Deps<Tx>, routes: R, ha
         const setCookie = (v: string) => { reply.header('Set-Cookie', v); };
         const call: Call = {route, name, actor: req.actor, scope: req.scope, requestId: req.id, ip: req.ip, key: route.key ? key as string : null, input, setCookie};
         const out = await deps.run(call, tx => handler({...input, tx, actor: req.actor, scope: req.scope, requestId: req.id, ip: req.ip, setCookie}));
-        reply.code(route.status); return route.status === 204 ? reply.send() : reply.send(out);
+        reply.code(route.status);
+        if (route.download) {
+          const f = out as Download;
+          return reply.type(f.mime).header('Content-Disposition', "attachment; filename*=UTF-8''" + encodeURIComponent(f.name).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16))).header('Content-Security-Policy', "sandbox; default-src 'none'").send(f.body);
+        }
+        return route.status === 204 ? reply.send() : reply.type('application/json; charset=utf-8').send(JSON.stringify(out ?? null));
       },
     });
   }

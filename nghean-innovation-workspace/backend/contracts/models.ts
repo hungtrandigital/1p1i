@@ -1,0 +1,38 @@
+import {Type, type TSchema} from 'typebox';
+import * as C from './catalog.ts';
+import {obj, Time, Uuid} from './route.ts';
+import * as S from './states.ts';
+export const keys = <T extends object>(x: T) => Object.keys(x) as (keyof T & string)[];
+export const oneOf = <T extends object>(x: T) => Type.Enum(keys(x));
+export const orNull = <T extends TSchema>(s: T) => Type.Union([s, Type.Null()]);
+export const line = (max = 200) => Type.String({minLength: 1, maxLength: max, pattern: '\\S'});
+export const words = Type.String({minLength: 10, maxLength: 5000, description: 'Ít nhất 10 ký tự'});
+export const Email = Type.String({format: 'email', maxLength: 254});
+export const Password = Type.String({minLength: 10, maxLength: 200});
+const Text = Type.String({maxLength: 20000}), record = <T extends object>(x: T) => obj(Object.fromEntries(keys(x).map(k => [k, Text])) as Record<keyof T & string, typeof Text>);
+
+/* Người và đơn vị. Chỉ có tên, không có liên hệ, trừ nơi cần. */
+export const Ref = obj({id: Uuid, name: Type.String()});
+export const CaseContent = record(C.CASE_FIELDS);
+export const ProblemContent = record(C.PROBLEM_FIELDS);
+const D = C.DIMENSIONS;
+export const Classes = obj({sector: oneOf(D.sector.items), area: oneOf(D.area.items), beneficiary: oneOf(D.beneficiary.items), solution: oneOf(D.solution.items), maturity: oneOf(D.maturity.items), purpose: oneOf(D.purpose.items)});
+export const Sector = oneOf(C.DIMENSIONS.sector.items), Area = oneOf(C.DIMENSIONS.area.items);
+export const Outcome = oneOf(C.OUTCOMES);
+export const CaseState = oneOf(S.CASE_STATES), ProblemState = oneOf(S.PROBLEM_STATES);
+export const Count = Type.Integer({minimum: 0});
+export const FileInfo = obj({id: Uuid, name: Type.String(), mime: Type.String(), size: Count, scan: Type.Enum(['pending', 'clean', 'infected', 'failed']), createdAt: Time});
+export const FileName = obj({name: Type.String({minLength: 1, maxLength: 200})});
+export const Notification = obj({id: Uuid, event: Type.String(), caseId: orNull(Uuid), problemId: orNull(Uuid), code: orNull(Type.String()), at: Time, readAt: orNull(Time)});
+export const VersionInfo = obj({n: Type.Integer({minimum: 1}), submittedAt: Time});
+/* erased: tác giả đã xóa tài khoản; mọi chữ là null, mã và kết quả vẫn còn. */
+export const CatalogView = obj({
+  dimensions: Type.Array(obj({id: Type.String(), label: Type.String(), items: Type.Array(obj({id: Type.String(), label: Type.String()}))})),
+  caseFields: Type.Array(obj({id: Type.String(), label: Type.String(), required: Type.Boolean()})),
+  problemFields: Type.Array(obj({id: Type.String(), label: Type.String(), required: Type.Boolean()})),
+});
+export const catalogView = () => ({
+  dimensions: keys(C.DIMENSIONS).map(id => ({id, label: C.DIMENSIONS[id].label as string, items: Object.entries(C.DIMENSIONS[id].items).map(([i, label]) => ({id: i, label: label as string}))})),
+  caseFields: keys(C.CASE_FIELDS).map(id => ({id, label: C.CASE_FIELDS[id].label as string, required: C.CASE_FIELDS[id].required as boolean})),
+  problemFields: keys(C.PROBLEM_FIELDS).map(id => ({id, label: C.PROBLEM_FIELDS[id].label as string, required: C.PROBLEM_FIELDS[id].required as boolean})),
+});

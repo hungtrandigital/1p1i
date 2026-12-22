@@ -1,3 +1,4 @@
+import type {Readable} from 'node:stream';
 import {Type, type Static, type TSchema} from 'typebox';
 import type {Action} from './permissions.ts';
 /* Một route là dữ liệu: máy chủ đăng ký, OpenAPI, API giả và test quyền đều đọc từ đây.
@@ -14,8 +15,10 @@ export type Route = {
 export type Routes = Record<string, Route>;
 export const routes = <const R extends Routes>(r: R) => r;
 type In<S> = S extends TSchema ? Static<S> : undefined;
-export type Input<R extends Route> = {params: In<R['params']>; query: In<R['query']>; body: In<R['body']>};
-export type Output<R extends Route> = Static<R['response']>;
+export type Input<R extends Route> = {params: In<R['params']>; query: In<R['query']>; body: R['upload'] extends true ? Readable : In<R['body']>};
+/* Tệp tải về: máy chủ tự đặt header, trình duyệt luôn lưu xuống chứ không mở. */
+export type Download = {body: Readable | Buffer; name: string; mime: string};
+export type Output<R extends Route> = R['download'] extends true ? Download : Static<R['response']>;
 
 export const Uuid = Type.String({format: 'uuid'});
 export const Time = Type.String({format: 'date-time'});

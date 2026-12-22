@@ -9,6 +9,8 @@
     "check": "tsc -p .",
     "test": "node --test \"tests/**/*.spec.ts\"",
     "setup": "node scripts/setup.ts",
+    "openapi": "node scripts/openapi.ts",
+    "mock": "node mock/main.ts",
     "print-design": "node scripts/print-design.ts"
   },
   "dependencies": {

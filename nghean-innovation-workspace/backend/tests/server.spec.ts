@@ -88,6 +88,6 @@ test('lỗi bất ngờ: có mã yêu cầu, không lộ dữ liệu ra phản h
   assert.ok(log.includes(r.json().requestId) && log.includes('23505')); assert.ok(!(log + r.body).includes('bi-mat'));
 });
 test('IP lấy từ proxy gần nhất, không từ phần người gọi tự ghi', async () => {
-  assert.equal((await send('GET', '/ip', {...base, 'x-forwarded-for': '1.1.1.1, 203.0.113.9'})).body, '203.0.113.9');
+  assert.equal((await send('GET', '/ip', {...base, 'x-forwarded-for': '1.1.1.1, 203.0.113.9'})).json(), '203.0.113.9');
 });
 test('Problem giữ mã HTTP theo bảng', () => { assert.equal(new Problem('version_conflict', {currentVersion: 3}).status, 409); });

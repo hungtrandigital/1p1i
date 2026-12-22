@@ -104,7 +104,6 @@ export const PERMISSIONS = rows({
   'assignment.recuse': staff('Khai báo xung đột', {expert: 'assigned'}, 'ok'),
   'review.draft': staff('Lưu nháp phiếu', {expert: 'assigned'}),
   'review.submit': staff('Nộp phiếu', {expert: 'assigned'}),
-  'review.read_own': staff('Xem phiếu mình đã nộp', {expert: 'assigned'}),
   'expert.availability': staff('Tự tạm ngừng, tham gia lại', {expert: 'self'}),
 
   /* Danh sách chuyên gia và quy tắc */
@@ -116,7 +115,6 @@ export const PERMISSIONS = rows({
   'report.read': staff('Xem số liệu, xuất báo cáo', BOTH),
 
   /* Hệ thống */
-  'me.read': staff('Xem tài khoản của mình', {coordinator: 'self', authority: 'self', expert: 'self', tech_admin: 'self'}),
   'me.notifications': staff('Xem thông báo', {coordinator: 'self', authority: 'self', expert: 'self', tech_admin: 'self'}),
   'me.update': staff('Đổi mật khẩu, đăng nhập hai lớp', {coordinator: 'self', authority: 'self', expert: 'self', tech_admin: 'self'}),
   'staff.read': staff('Xem tài khoản cán bộ', {tech_admin: 'any'}),
