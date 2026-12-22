@@ -76,7 +76,8 @@
 
 - Done: expert routes `#work`, `#done`, `#me`; scoring view in `viewSheet`; `readSheet` is the single check for both the review step and `submitReview`; `expertTasks`, `sheetProgress`; self pause and resume (`own` commands); drafts carry `draftAt` and are saved when leaving the sheet.
 - Files: `dist/admin.js`, `dist/admin-core.js`, `dist/admin.css`, `tests/admin-core.test.js`, `README.md`.
-- Tests: `node --test` 60/60. Browser at 1440 and 375 px: draft, validation focus, review step, send, pause, empty state, direct links to unassigned cases, coordinator and authority pages.
+- Review: independent reviewer, ten findings, all fixed. A sheet carries its assignment and version (`sheetKey`), so text for an old round cannot reach a new one; a newer draft from another tab is not overwritten; unsaved text is shown for copying when it cannot be saved. The fixes themselves were not reviewed again.
+- Tests: `node --test` 62/62. Browser at 1440 and 375 px: draft, validation focus, review step, send, pause, empty state, direct links to unassigned cases, coordinator and authority pages.
 - Problem `context` paragraphs (` // `): the admin page neither stores nor shows this field, so no change was needed.
 - Not done: real expert accounts. The role switcher is still a simulation; staff access opens every role.
 - Deployment: not yet.

@@ -6,7 +6,7 @@ function boot(portal) {
   const store = new Map();
   if (portal) store.set('innovationworks-na-v1', JSON.stringify(portal));
   const localStorage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k)};
-  const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + `;loadStore();({get db(){return db},expertTasks,readSheet,sheetProgress,allowed,assignmentOf,execute,findCase,findProblem,canView,visibleReviews,evaluation,similarCases,suggest,syncPortal,persist,actors,findActor,findExpert,freeExperts,rankExperts,expertLoad,workload,actorName,CRITERIA,DIMS,current,similarVerdict,versionFor,freeExperts,dueInfo,aiFindings,aiState,aiPending,aiStats,acceptedAsks,draftSummary,rankExperts,expertLoad,indicators,pipeline,weeklyIntake,caseSteps})`, {localStorage, console});
+  const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + `;loadStore();({get db(){return db},sheetKey,dueInfo,expertTasks,readSheet,sheetProgress,allowed,assignmentOf,execute,findCase,findProblem,canView,visibleReviews,evaluation,similarCases,suggest,syncPortal,persist,actors,findActor,findExpert,freeExperts,rankExperts,expertLoad,workload,actorName,CRITERIA,DIMS,current,similarVerdict,versionFor,freeExperts,dueInfo,aiFindings,aiState,aiPending,aiStats,acceptedAsks,draftSummary,rankExperts,expertLoad,indicators,pipeline,weeklyIntake,caseSteps})`, {localStorage, console});
   const as = id => api.findActor(id);
   return {api, store, run: (who, cmd, id, p) => api.execute(cmd, id, p, as(who)), as,
     ok(who, cmd, id, p) { const r = api.execute(cmd, id, p, as(who)); assert.equal(r.error, undefined, cmd + ': ' + r.error); },
@@ -371,4 +371,20 @@ test('chuyên gia tự tạm ngừng phần của mình; điều phối viên t�
   t.ok('ex4', 'resumeExpert', 'ex4');
   t.ok('coord', 'pauseExpert', 'ex4', {reason: long}); t.no('ex4', 'resumeExpert', 'ex4'); t.ok('coord', 'resumeExpert', 'ex4');
   t.no('ex4', 'saveExpert', 'ex4', person()); t.no('auth', 'pauseExpert', 'ex4', {reason: long});
+});
+test('phiếu của vòng cũ không ghi được vào vòng mới; nháp mới hơn không bị ghi đè', () => {
+  const t = boot(), {api} = t, full = sheet(api, 4), key = () => api.sheetKey(api.findCase('m5'), api.assignmentOf(api.findCase('m5'), t.as('ex4')));
+  t.ok('coord', 'assign', 'm5', {experts: ['ex4', 'ex6']}); t.ok('ex4', 'acceptReview', 'm5'); const old = key();
+  t.ok('ex4', 'saveDraft', 'm5', {s_fit: '1', sheet: old, base: ''});
+  t.no('ex4', 'saveDraft', 'm5', {s_fit: '2', sheet: old, base: ''}); assert.equal(t.run('ex4', 'saveDraft', 'm5', {s_fit: '2', base: ''}).newer, true);
+  t.ok('ex4', 'saveDraft', 'm5', {s_fit: '2', sheet: old});
+  api.findCase('m5').evalSetup.version = 2; api.persist(); assert.notEqual(key(), old);
+  t.no('ex4', 'saveDraft', 'm5', {...full, sheet: old}); t.no('ex4', 'submitReview', 'm5', {...full, sheet: old});
+  t.ok('ex4', 'submitReview', 'm5', {...full, sheet: key()});
+});
+test('điều phối viên đặt tạm ngừng đè lên phần chuyên gia tự báo; ngày hỏng không làm lỗi trang', () => {
+  const t = boot(), {api} = t;
+  t.ok('ex4', 'pauseExpert', 'ex4', {reason: long}); t.no('ex4', 'pauseExpert', 'ex4', {reason: long});
+  t.ok('coord', 'pauseExpert', 'ex4', {reason: long}); t.no('ex4', 'resumeExpert', 'ex4'); t.no('coord', 'pauseExpert', 'ex4', {reason: long});
+  const c = api.findCase('m5'); c.statusAt = 'hỏng'; assert.equal(api.dueInfo(c), null);
 });

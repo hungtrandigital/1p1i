@@ -207,7 +207,7 @@ function newProblem(p) {
 /* ---------- Tính toán ---------- */
 function dueInfo(c, now = Date.now()) {
   const base = db.config.sla[c.status], days = base + (c.extraDays || 0);
-  if (!base) return null;
+  if (!base || !Date.parse(c.statusAt)) return null;
   const left = Math.ceil((Date.parse(c.statusAt) + days * DAY - now) / DAY);
   return {left, at: new Date(Date.parse(c.statusAt) + days * DAY).toISOString(), overdue: Date.parse(c.statusAt) + days * DAY < now};
 }
@@ -220,6 +220,12 @@ const REASON_MIN = 10;
 const draftScore = (p, k) => /^[0-5]$/.test(p?.['s_' + k.id] ?? '') ? Number(p['s_' + k.id]) : null;
 const criterionDone = (p, k) => draftScore(p, k) !== null && text(p['r_' + k.id]).length >= REASON_MIN;
 const sheetProgress = (p, w) => ({done: CRITERIA.filter(k => criterionDone(p, k)).length, scored: CRITERIA.filter(k => draftScore(p, k) !== null).length, total: CRITERIA.reduce((s, k) => s + (draftScore(p, k) || 0) * w[k.id], 0) / 5});
+/* Một lần thẩm định: đúng phân công và đúng phiên bản. Form giữ mã này, để chữ gõ cho vòng cũ không ghi vào vòng mới. */
+const sheetKey = (c, a) => a.at + '|' + c.evalSetup?.version;
+function sheetError(c, a, p, state) {
+  if (a?.state !== 'accepted') return state;
+  return p.sheet !== undefined && p.sheet !== sheetKey(c, a) ? 'Hồ sơ đã sang phiên bản hoặc vòng thẩm định khác. Mở lại hồ sơ để chấm bản mới.' : '';
+}
 function readSheet(p) {
   const scores = {};
   for (const k of CRITERIA) {
@@ -446,7 +452,7 @@ const COMMANDS = {
     return {detail};
   }},
   /* Chuyên gia tự tạm ngừng và tự mở lại phần của mình; điều phối viên đã tạm ngừng thì chỉ điều phối viên mở lại. */
-  pauseExpert: {on: 'expert', roles: ['coord', 'expert'], own: true, from: ['active'], label: 'Tạm ngừng tham gia', run(e, p, actor) {
+  pauseExpert: {on: 'expert', roles: ['coord', 'expert'], own: true, from: ['active', 'paused'], label: 'Tạm ngừng tham gia', run(e, p, actor) {
     const stop = need(p.reason, 'Lý do'); if (stop) return {error: stop};
     e.status = 'paused'; e.pause = {by: actor.id, reason: text(p.reason), at: new Date().toISOString()}; return {detail: text(p.reason)};
   }},
@@ -512,7 +518,8 @@ const COMMANDS = {
   }},
   saveDraft: {on: 'case', roles: ['expert'], from: ['evaluating'], label: 'Lưu nháp phiếu đánh giá', run(c, p, actor) {
     const a = assignmentOf(c, actor);
-    if (a?.state !== 'accepted') return {error: 'Chỉ lưu nháp khi đang chấm.'};
+    const stop = sheetError(c, a, p, 'Chỉ lưu nháp khi đang chấm.'); if (stop) return {error: stop};
+    if (p.base !== undefined && p.base !== (a.draftAt || '')) return {error: 'Tab khác đã lưu một bản nháp mới hơn.', newer: true};
     a.draft = Object.fromEntries([...CRITERIA.flatMap(k => ['s_' + k.id, 'r_' + k.id]), 'recommend', 'comment'].map(k => [k, text(p[k])]));
     a.draftAt = new Date().toISOString();
   }},
@@ -586,7 +593,7 @@ const COMMANDS = {
   }},
   submitReview: {on: 'case', roles: ['expert'], from: ['evaluating'], label: 'Gửi phiếu đánh giá', run(c, p, actor) {
     const a = assignmentOf(c, actor);
-    if (a?.state !== 'accepted') return {error: 'Cần xác nhận không xung đột lợi ích trước khi chấm.'};
+    const stop = sheetError(c, a, p, 'Cần xác nhận không xung đột lợi ích trước khi chấm.'); if (stop) return {error: stop};
     const sheet = readSheet(p); if (sheet.error) return sheet;
     delete a.draft; delete a.draftAt; a.state = 'submitted'; a.review = {...sheet.review, at: new Date().toISOString()};
   }},
@@ -704,6 +711,8 @@ function allowed(name, target, actor) {
   if (!k || !actor || !k.roles.includes(actor.role)) return false;
   if (k.on === 'config' || k.on === 'new') return true;
   if (!target || !k.from.includes(target.status)) return false;
+  // Chuyên gia đang tự tạm ngừng: điều phối viên vẫn đặt tạm ngừng của mình đè lên được.
+  if (name === 'pauseExpert' && target.status === 'paused') return actor.role === 'coord' && target.pause?.by === target.id;
   if (k.own && actor.role === 'expert') return target.id === actor.id && (name !== 'resumeExpert' || target.pause?.by === actor.id);
   return k.on !== 'case' || canView(target, actor);
 }
