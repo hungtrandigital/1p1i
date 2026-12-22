@@ -464,7 +464,7 @@ function viewConfig() {
   const g = db.config, edit = allowed('saveRules', null, actor), dis = edit ? '' : 'disabled';
   return pageHead('Cấu hình', 'Giá trị thử nghiệm theo đề án, chưa phải quy chế thẩm định của tỉnh.')
     + `<div class="two"><section class="panel"><form data-cmd="saveRules"><h2>Trọng số tiêu chí (%)</h2><div class="grid">${CRITERIA.map(k => input('w_' + k.id, k.name, g.weights[k.id], 'type="number" min="0" max="100" ' + dis)).join('')}</div><h2>Thời hạn từng bước (ngày)</h2><div class="grid">${Object.keys(g.sla).map(k => input('d_' + k, STATUS[k], g.sla[k], 'type="number" min="1" max="90" ' + dis)).join('')}</div><h2>Thẩm định</h2><div class="grid">${input('minReviews', 'Số chuyên gia tối thiểu', g.minReviews, 'type="number" min="1" max="3" ' + dis)}</div>${edit ? '<button class="btn primary">Lưu cấu hình</button>' : '<p class="hint">Tiêu chí và thời hạn do điều phối viên cấu hình.</p>'}<p class="hint">Hồ sơ đang thẩm định giữ trọng số tại thời điểm phân công.</p></form></section>`
-    + '<div class="stack">' + (remote ? '' : `<section class="panel"><h2>Dữ liệu minh họa</h2><p>Đưa trang quản trị về dữ liệu minh họa ban đầu. Hồ sơ đã gửi trên cổng sẽ được nhận lại từ đầu.</p><button type="button" class="btn quiet" data-act="reset">Khôi phục dữ liệu minh họa</button></section>`) + '</div></div>'
+    + '<div class="stack">' + (remote ? '' : `<section class="panel"><h2>Dữ liệu minh họa</h2><p>Đưa trang quản trị về dữ liệu minh họa ban đầu.${demo ? '' : ' Hồ sơ đã gửi trên cổng sẽ được nhận lại từ đầu.'}</p><button type="button" class="btn quiet" data-act="reset">Khôi phục dữ liệu minh họa</button></section>`) + '</div></div>'
     + `<div class="two"><section class="panel"><h2>Quyền theo vai trò</h2>${permissionTable()}<p class="hint">Chuyên gia chỉ thao tác trên hồ sơ được giao. Quyền xem hồ sơ: điều phối viên và người có thẩm quyền xem tất cả, quản trị kỹ thuật không xem.</p></section>`
     + `<div class="stack"><section class="panel"><h2>Tài khoản mô phỏng</h2><ul class="plain">${actors().map(a => `<li class="split"><span>${esc(a.name)}${a.field ? `<small>${esc(a.field)}</small>` : ''}</span><span class="muted">${ROLES[a.role]}</span></li>`).join('')}</ul><p class="hint">Vai trò chọn ở góc trên bên phải, chưa gắn với tài khoản đăng nhập. Mười chuyên gia có sẵn là hư cấu.</p></section><section class="panel"><h2>Danh mục phân loại</h2>${Object.values(DIMS).map(([l, v]) => `<div class="read"><h3>${l}</h3><p>${v.map(esc).join('; ')}</p></div>`).join('')}</section></div></div>`;
 }
@@ -735,7 +735,7 @@ setInterval(refresh, 60000);
 document.addEventListener('visibilitychange', refresh);
 connect().then(() => {
   actor = findActor(sessionStorage.getItem('admin-actor')) || OFFICERS[0];
-  $('.poc').textContent = remote ? 'Kho dùng chung, tài khoản ' + remote.account + '. Có thông tin thật của người gửi hồ sơ.' : 'Dữ liệu minh họa, tên người và đơn vị là hư cấu. Thao tác chỉ lưu trên trình duyệt này.';
+  $('.poc').textContent = remote ? 'Kho dùng chung, tài khoản ' + remote.account + '. Có thông tin thật của người gửi hồ sơ.' : demo ? 'Đang xem thử với dữ liệu mẫu. Tên người, đơn vị là hư cấu. Thao tác chỉ lưu trên trình duyệt này.' : 'Dữ liệu minh họa, tên người và đơn vị là hư cấu. Thao tác chỉ lưu trên trình duyệt này.';
   render();
   if (remote) noteOnce(remote.warning);
 }).catch(e => {

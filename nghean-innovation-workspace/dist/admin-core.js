@@ -1,6 +1,8 @@
 /* Lớp nghiệp vụ của trang quản trị: danh mục, phân quyền, chuyển trạng thái, gợi ý, dữ liệu minh họa.
    Không đụng tới DOM. Quy trình bám theo mục 3–7 của đề án Portal ĐMST v0.1. */
-const ADMIN_KEY = 'innovationworks-admin-v1', PORTAL_KEY = 'innovationworks-na-v1', DAY = 864e5;
+/* demo: tài khoản xem thử công khai, do máy chủ báo. Dùng dữ liệu mẫu ở ngăn lưu riêng, không đọc dữ liệu có sẵn của trang hay của cổng. */
+let ADMIN_KEY = 'innovationworks-admin-v1', demo = false;
+const PORTAL_KEY = 'innovationworks-na-v1', DAY = 864e5;
 
 const OFFICERS = [
   {id: 'coord', role: 'coord', name: 'Điều phối viên TT ĐMST'},
@@ -163,6 +165,7 @@ function setStatus(c, status, at = new Date().toISOString()) { c.status = status
 
 /* Nhận hồ sơ và bài toán người dùng đã gửi trên cổng (cùng trình duyệt). Chỉ đọc kho của cổng. */
 function syncPortal() {
+  if (demo) return 0;
   const portal = readJSON(PORTAL_KEY);
   return portal ? importPortal(portal).changes : 0;
 }
@@ -254,6 +257,7 @@ async function connect() {
   try { me = await request('GET', '/me'); } catch (e) { if (e.status === 404 && isLocal()) return loadStore(); throw e; }
   if (!me.user) throw fail(401);
   if (!me.user.staff) throw fail(403);
+  if (me.user.demo === true) { demo = true; ADMIN_KEY = 'innovationworks-admin-demo'; return loadStore(); } // chỉ tin cờ này, không suy từ lỗi mạng hay 403
   remote = {rev: 0, user: me.user.id, account: me.user.name || me.user.email, warning: ''};
   try { await serial(pull); } catch (e) {
     remote = null; db = undefined; throw e; // đã biết là cán bộ thì mọi lỗi đều là lỗi, không quay về kho trình duyệt

@@ -286,3 +286,19 @@ test('không tải được nội dung thì khóa thao tác, không ghi nội du
   assert.match((await b.run('coord', 'startReview', 'p-u1-x1')).error, /Chưa tải được/); assert.equal(srv.state.cases[0].status, 'received');
   srv.submissions = [from('u1', [idea()])]; await b.api.pull(); assert.equal((await b.run('coord', 'startReview', 'p-u1-x1')).error, undefined); assert.equal(srv.state.cases[0].versions[0].data.title, 'T');
 });
+
+/* ---------- Tài khoản xem thử ---------- */
+test('tài khoản xem thử: dùng dữ liệu mẫu ở ngăn riêng, không gọi API nào khác, không hiện dữ liệu có sẵn trong trình duyệt', async () => {
+  const srv = fakeServer(), calls = []; srv.me = {id: 'd1', name: 'Xem thử', staff: true, demo: true}; srv.submissions = [from('u1', [idea()])]; srv.fail = k => { calls.push(k); return null; };
+  const a = browser(srv, 'portal.example.test'), old = JSON.stringify({v: 2, cases: [{id: 'that'}]});
+  a.store.set('innovationworks-admin-v1', old); a.store.set('innovationworks-na-v1', JSON.stringify({ideas: [idea()], customChallenges: []}));
+  await a.api.connect(); assert.equal((await a.run('coord', 'startReview', 'm1', {})).error, undefined); await a.api.change(() => ({ok: true}));
+  assert.deepEqual(calls, ['GET /api/me']); assert.equal(a.api.remote, null); assert.ok(a.api.db.cases.every(c => c.source === 'sample'));
+  assert.equal(a.store.get('innovationworks-admin-v1'), old); assert.equal(JSON.parse(a.store.get('innovationworks-admin-demo')).cases.find(c => c.id === 'm1').status, 'review');
+});
+test('không có cờ demo thì lỗi 403 vẫn là lỗi, không chuyển sang dữ liệu mẫu', async () => {
+  for (const demo of [undefined, false, 'true']) {
+    const srv = fakeServer(); srv.me = {id: 'd1', name: 'X', staff: true, demo}; srv.fail = k => k.includes('admin-state') && {status: 403}; const a = browser(srv);
+    await assert.rejects(a.api.connect()); assert.deepEqual([a.store.size, a.api.db], [0, undefined]);
+  }
+});
