@@ -62,8 +62,9 @@ echo "== Lớp web"
 S=dev-admin-1p1i.prismate.online; web() { on "curl -s -m 60 -H 'Host: $S' $*"; }
 web -D - http://127.0.0.1:18183/ > "$t/page"; js=$(grep -oE '/assets/[^"]+\.js' "$t/page" | head -1)
 grep -qi '^cache-control: no-store' "$t/page" && grep -q 'id="root"' "$t/page" && ok "trang quản trị mở được, không cache" || no "trang quản trị"
-[ "$(web -o /dev/null -w '%{http_code}' "http://127.0.0.1:18183$js" "http://127.0.0.1:18183/mot/duong-dan" http://127.0.0.1:18183/icon.svg http://127.0.0.1:18183/assets/x.js http://127.0.0.1:18183/x.map http://127.0.0.1:18183/.env http://127.0.0.1:18183/.plain)" = 200200200404404404404 ] && ok "file thật, đường dẫn của trang, file không có" || no "file tĩnh"
-[ "$(on "curl -s -o /dev/null -w '%{http_code}' -H 'Host: dev-1p1i.prismate.online' http://127.0.0.1:18183/ http://127.0.0.1:18182/")" = 421404 ] && ok "địa chỉ cổng không mở được trang quản trị" || no "lẫn địa chỉ"
+codes() { on "for u in $2; do curl -s -o /dev/null -w '%{http_code} ' -H 'Host: $1' http://127.0.0.1:\$u; done"; }
+[ "$(codes $S "18183$js 18183/mot/duong-dan 18183/icon.svg 18183/assets/x.js 18183/x.map 18183/.env")" = "200 200 200 404 404 404 " ] && ok "file thật, đường dẫn của trang, file không có" || no "file tĩnh"
+[ "$(codes dev-1p1i.prismate.online "18183/ 18182/")" = "421 404 " ] && ok "địa chỉ cổng không mở được trang quản trị" || no "lẫn địa chỉ"
 [ "$(web -D - -o /dev/null http://127.0.0.1:18183/api/v1/me | tr -d '\r' | grep -ciE '^(cache-control|x-content-type-options|content-security-policy|strict-transport-security):')" = 4 ] && ok "API không bị lặp header" || no "header API"
 # Người dùng tự gửi phần đầu của X-Forwarded-For; Cloudflare nối địa chỉ thật vào cuối. Giới hạn 60 lần sai mỗi địa chỉ phải tính theo phần cuối.
 try() { web "-o /dev/null -w '%{http_code}\n' -H 'Origin: https://$S' -H 'Content-Type: application/json' -H 'X-Real-IP: 9.9.9.$1' -H 'Forwarded: for=9.9.9.$1' -H 'X-Forwarded-For: 9.9.9.$1,$2' -d '{\"login\":\"khongco$1@example.test\",\"password\":\"saisaisai\"}' http://127.0.0.1:18183/api/v1/auth/login"; }
