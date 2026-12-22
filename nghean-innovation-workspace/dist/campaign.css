@@ -58,7 +58,7 @@ body[data-account=in] .sign-in,body[data-account=in] .sign-up,body:not([data-acc
 @media(max-width:600px){.sign-up{display:none}.head-right{gap:8px}.lang-switch button{min-width:32px}}
 
 /* Ảnh địa phương */
-.photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}.photo-grid figure{margin:0}.photo-grid figure:first-child{grid-column:1/-1}.photo-grid img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;background:#dfe8dc}.photo-grid figure:first-child img{aspect-ratio:2.35}.photo-grid figcaption{padding-top:10px}.photo-grid b{display:block;font-size:16px;font-weight:600}.photo-grid small{font-size:13px;line-height:1.5;color:#536e5c}.photo-grid a{text-decoration:underline;text-underline-offset:2px}
+.photo-section .section-head p{max-width:54ch;font-size:clamp(16px,1.2vw,17px);line-height:1.65;margin-top:10px;text-wrap:balance}.photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}.photo-grid figure{margin:0}.photo-grid figure:first-child{grid-column:1/-1}.photo-grid img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;background:#dfe8dc}.photo-grid figure:first-child img{aspect-ratio:2.35}.photo-grid figcaption{padding-top:10px}.photo-grid b{display:block;font-size:16px;font-weight:600}.photo-grid small{font-size:13px;line-height:1.5;color:#536e5c}.photo-grid a{text-decoration:underline;text-underline-offset:2px}
 @media(max-width:730px){.photo-grid{grid-template-columns:1fr}.photo-grid figure:first-child img{aspect-ratio:4/3}}
 .account-grid .xp-line b{color:#17694f}.account-grid .xp-line span{color:#536e5c}.account-grid .panel>p{margin-bottom:14px}
 @media(max-width:480px){body:not([data-account=in]) .search-trigger{display:none}}
