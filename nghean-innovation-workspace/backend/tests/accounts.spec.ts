@@ -80,6 +80,8 @@ test('IPv6 đếm theo /64; IPv4 viết kiểu IPv6 là chính IPv4 đó', async
   const reset = () => sql`DELETE FROM staff_login_limits`.execute(t.staff), near = async (ip: string) => { await reset(); await sign('mau.0', 'sai', ip); await sql`UPDATE staff_login_limits SET fails = 60`.execute(t.staff); }; let n = 0; const code = async (ip: string) => (await sign('v6.' + n++, 'sai', ip)).code;
   await near('2001:db8:1:2::1'); assert.deepEqual([await code('2001:db8:1:2:ffff:eeee:dddd:cccc'), await code('2001:0DB8:0001:0002::99'), await code('2001:db8:1:3::1')], ['too_many', 'too_many', 'unauthenticated']);
   await near('198.51.104.7'); assert.deepEqual([await code('::ffff:198.51.104.7'), await code('::ffff:c633:6807'), await code('::ffff:198.51.104.8')], ['too_many', 'too_many', 'unauthenticated']);
+  /* Cổng đổi mỗi kết nối nhưng địa chỉ là một; thứ không phải IP thì không được thử. */
+  await near('198.51.104.9:1111'); assert.deepEqual([await code('198.51.104.9:2222'), await code('khong-phai-ip')], ['too_many', 'internal']);
   /* Đúng lượt thật: 75 lần sai từ 75 địa chỉ trong một /64. */
   await reset(); const codes = await Promise.all(Array.from({length: 75}, (_, i) => sign('that.' + i, 'sai', '2001:db8:9:9::' + (i + 1).toString(16)))), bad = codes.filter(r => r.code === 'too_many').length; assert.ok(bad >= 10, String(bad)); assert.equal(await code('2001:db8:9:9:aaaa::1'), 'too_many'); await reset();
 });
