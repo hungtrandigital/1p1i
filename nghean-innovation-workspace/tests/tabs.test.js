@@ -4,8 +4,8 @@ const {createServer} = require('../server/server.js');
 const read = f => fs.readFileSync(path.join(__dirname, '../dist', f), 'utf8'), code = read('account.js'), save = /^function save\(\).*$/m.exec(read('app.js'))[0];
 const sleep = ms => new Promise(r => setTimeout(r, ms)), person = email => ({name: 'Người ' + email[0], email, password: 'song-lam-xanh', role: 'Sinh viên', org: '', consent: true});
 
-async function boot(t) {
-  const server = createServer({dbFile: ':memory:'}); await new Promise(r => server.listen(0, '127.0.0.1', r)); t.after(() => { server.close(); server.closeAllConnections(); });
+async function boot(t, opts) {
+  const server = createServer({dbFile: ':memory:', ...opts}); await new Promise(r => server.listen(0, '127.0.0.1', r)); t.after(() => { server.close(); server.closeAllConnections(); });
   const base = 'http://127.0.0.1:' + server.address().port, db = server.accounts.db;
   const browser = () => {
     const B = {store: new Map(), tabs: new Set(), down: false, fail: () => false, lose: () => false, hang: () => false, wait: null, jar: ''};
@@ -82,4 +82,10 @@ test('kết quả của ban tổ chức chỉ hiện cho đúng tài khoản và
   one.run('pulledAt=0'); one.fire('focus'); await sleep(150); assert.equal(one.run('results.cases[0].code'), 'HS-1');
   await one.run(`api('POST','/logout',{})`); one.run('dropAccount()'); assert.equal(one.run('JSON.stringify(results)'), '{}');
   await enter(one, 'b@example.com'); await sleep(150); assert.equal(one.run('results.cases.length'), 0);
+});
+test('tài khoản xem thử: không gửi dữ liệu lên máy chủ, đăng xuất không báo chưa lưu, bản nháp còn khi đăng nhập lại', async t => {
+  const w = await boot(t, {demoEmail: 'a@example.com', demoPassword: 'song-lam-xanh'}), B = w.browser(), one = await B.open(); let sent = 0; B.fail = x => { sent += x === 'PUT /api/state'; return false; };
+  await enter(one, 'a@example.com'); one.run(`edit('x',{title:'Nháp'})`); await one.run('pushState()'); one.fire('pagehide'); assert.equal(sent, 0);
+  one.run('var asked=0,closeModal=()=>{},go=()=>{},showModal=()=>{asked++}'); await one.run('logout()'); assert.deepEqual([one.run('asked'), one.run('account'), one.field('title')], [0, null, undefined]);
+  await enter(one, 'a@example.com', 'login'); assert.equal(one.field('title'), 'Nháp');
 });

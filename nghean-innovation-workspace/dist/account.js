@@ -110,7 +110,7 @@ function takeRemote(r) {
 }
 function pushState() {
   clearTimeout(syncTimer);
-  if (!account) return Promise.resolve();
+  if (!account || (account.demo && ownsState())) return Promise.resolve(); // máy chủ không nhận dữ liệu của tài khoản xem thử, bản nháp ở lại máy
   if (!ownsState()) { location.reload(); return Promise.resolve(); }
   if (syncing) return syncing.then(() => isDirty() ? pushState() : undefined);
   return syncing = (async () => {
@@ -140,7 +140,7 @@ function pullState() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pullState(); });
 addEventListener('focus', pullState);
-addEventListener('pagehide', () => { if (account && ownsState() && isDirty()) fetch('/api/state', {method: 'PUT', keepalive: true, headers: {'Content-Type': 'application/json'}, body: JSON.stringify({user: account.id, rev: syncRev, state})}).catch(() => {}); });
+addEventListener('pagehide', () => { if (account && !account.demo && ownsState() && isDirty()) fetch('/api/state', {method: 'PUT', keepalive: true, headers: {'Content-Type': 'application/json'}, body: JSON.stringify({user: account.id, rev: syncRev, state})}).catch(() => {}); });
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 addEventListener('storage', e => { if (e.key !== SYNC_KEY) return; const now = JSON.parse(e.newValue || 'null')?.user || null; if (now !== tabOwner || now !== (account?.id || null)) location.reload(); });
 
@@ -248,6 +248,7 @@ async function signedIn(user, message) {
 }
 async function logout() {
   await pushState();
+  if (account?.demo) return endSession(T('Đã đăng xuất. Bản nháp vẫn nằm trên máy này, đăng nhập lại tài khoản xem thử để thấy.'));
   if (isDirty()) { showModal('<h2>' + T('Có nội dung chưa lưu') + '</h2><p>' + errorText(syncError || 'server') + '</p><p>' + T('Nếu vẫn đăng xuất, phần chưa lưu sẽ nằm lại trên máy này và được đưa vào tài khoản khi bạn đăng nhập lại tại đây. Trên máy dùng chung, người khác có thể xem được phần này.') + '</p><div class="sticky-action">' + btn(T('Ở lại'), 'close', 'secondary') + btn(T('Vẫn đăng xuất'), 'forceLogout') + '</div>'); return; }
   await endSession(T('Đã đăng xuất. Dữ liệu của bạn không còn trên máy này.'));
 }
