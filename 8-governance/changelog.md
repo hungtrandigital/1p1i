@@ -4,6 +4,7 @@ For each change, record the date, reason, affected paths, and verification.
 
 | Date | Change | Verification |
 |---|---|---|
+| 2026-12-22 | The header logo on the portal and admin now loops without a pause: spin, close into a flower, keep turning, open again (7 seconds). It stops in hidden tabs, off screen and for visitors who ask for reduced motion; the footer logo is unchanged. | `node --test`; Chrome checks on both pages for the loop seam, pausing, reduced motion and main-thread load (0.1-0.2%). Not deployed. |
 | 2026-12-22 | Logo animation on the portal and admin: the four tiles spin, close into a flower, then spin back to the logo. Plays once on load and on hover; off when the visitor asks for reduced motion. | Frames inspected in the browser on both pages; unit tests pass. Not deployed. |
 | 2026-12-22 | Database restore steps in `nghean-innovation-workspace/deploy/README.md` now say that open admin pages must be reloaded, because they may still show submissions from before the restore. | Documentation only |
 | 2026-12-22 | Drafts stay with the visitor when they use the demo account in `nghean-innovation-workspace/dist/account.js`: after signing out they are guest drafts again, and a new personal account receives them. The server also starts when the organiser store is damaged, and deleting an account keeps the log of a published challenge that shares an id with a deleted proposal. | `node --test`; browser check of guest draft, demo sign-in, sign-out and registration |
