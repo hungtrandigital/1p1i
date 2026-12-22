@@ -6,7 +6,7 @@ const moment = iso => new Date(iso).toLocaleString('vi-VN', {day: '2-digit', mon
 const num = (n, d = 1) => Number(n).toLocaleString('vi-VN', {maximumFractionDigits: d});
 const lines = v => esc(v).replace(/\n/g, '<br>');
 
-let actor = ACTORS.find(a => a.id === sessionStorage.getItem('admin-actor')) || ACTORS[0];
+let actor = OFFICERS[0]; // đọc lại từ kho ở mỗi lần vẽ, vì hồ sơ chuyên gia sửa được
 let tab = 'dossier', shownCase = null, dirty = false, detailOpen = false, toastTimer;
 const NO_FILTER = {q: '', status: '', sector: '', late: false, sort: '', pq: '', pstatus: '', lq: '', lactor: '', rsector: '', handler: '', pkind: '', eq: '', esector: '', eload: ''};
 const filters = {...NO_FILTER, period: '0', dim: 'sector'};
@@ -54,7 +54,7 @@ const track = (part, label) => `<span class="track" role="img" aria-label="${esc
 const kpi = (icon, tone, label, value, note, base = null) => `<div class="kpi t-${tone}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[icon]}"/></svg><span>${esc(label)}</span><strong>${esc(value)}${base === null ? '' : `<em>/${base}</em>`}</strong>${base === null ? '' : track(base ? value / base : 0, base ? num(value / base * 100, 0) + '%' : 'Chưa có dữ liệu')}<small>${esc(note)}</small></div>`;
 const kpiRow = list => `<section class="kpis">${list.map(x => kpi(...x)).join('')}</section>`;
 const ratioRow = (tone, r) => `<li class="t-${tone}"><span>${esc(r.label)}</span><b>${num(r.value)}/${r.base}</b>${track(r.base ? r.value / r.base : 0, r.base ? num(r.value / r.base * 100, 0) + '%' : 'Chưa có dữ liệu')}</li>`;
-const expertLink = id => ACTORS.find(a => a.id === id)?.org ? `<a href="#expert/${esc(id)}">${esc(actorName(id))}</a>` : esc(actorName(id));
+const expertLink = id => actor.role !== 'expert' && findExpert(id) ? `<a href="#expert/${esc(id)}">${esc(actorName(id))}</a>` : esc(actorName(id));
 const empty = msg => `<p class="empty">${esc(msg)}</p>`;
 function dueTag(c) {
   const d = dueInfo(c);
@@ -125,7 +125,7 @@ function viewDashboard() {
       ['check', 'green', 'Đã có kết quả', v('judged'), 'trên số tiếp nhận', b('judged')], ['award', 'green', 'Được công nhận', v('recognized'), 'trên số có kết quả', b('recognized')], ['rocket', 'green', 'Được tiếp nhận sử dụng', v('adopted'), 'trên số đã vào theo dõi', b('adopted')], ['bulb', 'blue', 'Bài toán có phương án', v('solved'), 'đang công bố, không theo bộ lọc', b('solved')]])
     + `<section class="panel"><h2>Hồ sơ theo bước xử lý</h2><div class="pipeline">${pipeline(all).map(p => `<button type="button" class="t-${TONE[p.status]}" data-act="status" data-value="${p.status}"><strong>${p.count}</strong><span>${STATUS[p.status]}</span>${track(all.length ? p.count / all.length : 0, num(all.length ? p.count / all.length * 100 : 0, 0) + '% số hồ sơ')}${p.overdue ? tag(p.overdue + ' quá hạn', 'red') : `<small>${p.count && db.config.sla[p.status] ? 'Đã chờ TB ' + num(p.wait) + ' ngày' : ''}</small>`}</button>`).join('')}</div></section>`
     + `<div class="two"><section class="panel"><div class="split"><h2>Việc cần bạn xử lý</h2>${jobs.length ? `<button type="button" class="link" data-act="all-jobs">Xem tất cả hồ sơ</button>` : ''}</div>${jobList.length ? `<ul class="jobs">${jobList.join('')}</ul>` : empty('Không có việc nào đang chờ bạn.')}<p class="hint">${jobs.length > 6 ? '6 trên ' + jobs.length + ' hồ sơ cần xử lý. ' : ''}Mọi kỳ, không theo bộ lọc.</p></section>`
-    + `<section class="panel"><div class="split"><h2>Hoạt động gần đây</h2><a href="#log">Nhật ký</a></div><ul class="plain feed">${db.log.slice(-6).reverse().map(l => { const page = findCase(l.ref) ? 'case' : findProblem(l.ref) ? 'problem' : ''; return `<li><b>${esc(l.action)}</b><small>${page ? `<a href="#${page}/${esc(l.ref)}">${esc(l.code)}</a>` : esc(l.code)} · ${esc(actorName(l.actor))} · ${moment(l.at)}</small></li>`; }).join('')}</ul></section></div>`
+    + `<section class="panel"><div class="split"><h2>Hoạt động gần đây</h2><a href="#log">Nhật ký</a></div><ul class="plain feed">${db.log.slice(-6).reverse().map(l => { const page = findCase(l.ref) ? 'case' : findProblem(l.ref) ? 'problem' : findExpert(l.ref) ? 'expert' : ''; return `<li><b>${esc(l.action)}</b><small>${page ? `<a href="#${page}/${esc(l.ref)}">${esc(l.code)}</a>` : esc(l.code)} · ${esc(actorName(l.actor))} · ${moment(l.at)}</small></li>`; }).join('')}</ul></section></div>`
     + `<div class="three"><section class="panel"><h2>Hồ sơ nhận theo tuần</h2>${intakeChart(db.cases)}<p class="hint">8 khoảng 7 ngày gần nhất, ghi ngày cuối khoảng. Không theo bộ lọc.</p></section>`
     + `<section class="panel"><div class="split"><h2>Phân nhóm</h2><select data-filter="dim" aria-label="Chiều phân nhóm">${options(Object.entries(DIMS).map(([k, d]) => [k, d[0]]), filters.dim)}</select></div>${all.length ? dimChart(all) : empty('Không có hồ sơ trong phạm vi này.')}</section>`
     + `<section class="panel"><h2>Thời gian chờ so với thời hạn</h2>${slaChart(all)}<p class="hint">Trung bình các hồ sơ ở từng bước, thời hạn gồm cả gia hạn.</p></section></div>`
@@ -163,39 +163,44 @@ function viewCases() {
 
 /* ---------- Hàng đợi thẩm định ---------- */
 const ASSIGN_STATE = {pending: ['Chờ xác nhận', 'amber'], accepted: ['Đang chấm', 'blue'], submitted: ['Đã gửi phiếu', 'green'], recused: ['Rút do xung đột', 'gray'], withdrawn: ['Đã thu hồi', 'gray']};
+const waiting = () => db.cases.filter(c => c.status === 'eligible' && allowed('assign', c, actor));
+const expertChecks = c => { const list = rankExperts(c); return list.length ? list.map(x => `<label class="check"><input type="checkbox" name="experts" value="${esc(x.expert.id)}"> <span>${esc(x.expert.name)} ${db.config.ai && x.match ? tag('Phù hợp lĩnh vực', 'green') : ''}<small>${[x.expert.field && esc(x.expert.field), 'đang giữ ' + x.busy + ' phiếu'].filter(Boolean).join(' · ')}</small></span></label>`).join('') : '<p>Không còn chuyên gia nhận việc. Thêm người hoặc mở lại ở trang Chuyên gia.</p>'; };
 function viewEvaluation() {
   const by = s => db.cases.filter(c => c.status === s), eligible = by('eligible'), running = by('evaluating'), decide = running.filter(c => c.minutes), ready = running.filter(c => !c.minutes && readyForMinutes(c));
   const step = c => c.minutes ? 'Chờ quyết định' : readyForMinutes(c) ? 'Chờ lập biên bản' : activeAssignments(c).length < c.evalSetup.minReviews ? 'Thiếu chuyên gia' : 'Đang chấm';
   const score = c => { const e = visibleReviews(c, actor).length ? evaluation(c) : null; return e ? num(e.average) + '/100' + (e.count > 1 ? `<small>chênh ${num(e.spread)}</small>` : '') : '<span class="muted">Chưa có</span>'; };
-  return pageHead('Thẩm định', 'Hàng đợi, tiến độ chấm và khối lượng của từng chuyên gia.')
+  return pageHead('Thẩm định', 'Hàng đợi, tiến độ chấm và khối lượng của từng chuyên gia.', waiting().length ? askButton('assign', waiting()[0].id, 'Tạo lượt thẩm định', 'primary') : '')
     + metricRow([['Chờ phân công', eligible.length, 'đủ điều kiện, chưa có chuyên gia'], ['Đang chấm', running.length - decide.length - ready.length, 'chưa đủ phiếu đánh giá'], ['Chờ lập biên bản', ready.length, 'đã đủ phiếu'], ['Chờ quyết định', decide.length, 'đã có biên bản']], 'm4')
     + `<section class="panel"><h2>Hồ sơ đang thẩm định</h2>${running.length ? table(['Hồ sơ', 'Bước', 'Phiếu', 'Chuyên gia', 'Điểm trung bình', 'Thời hạn'], running.map(c => { const got = submittedReviews(c).length, need = Math.max(activeAssignments(c).length, c.evalSetup.minReviews); return [caseLink(c), step(c), `<span class="meter"><i style="width:${got / need * 100}%"></i></span>${got}/${need}`, `<ul class="experts">${c.assignments.map(a => `<li>${expertLink(a.expert)} ${tag(...ASSIGN_STATE[a.state])}</li>`).join('')}</ul>`, score(c), dueTag(c)]; }), 'queue') : empty('Không có hồ sơ nào đang thẩm định.')}</section>`
-    + `<div class="two even"><section class="panel"><h2>Chờ phân công chuyên gia</h2>${eligible.length ? table(['Hồ sơ', 'Lĩnh vực', 'Thời hạn'], eligible.map(c => [caseLink(c), esc(c.cls.sector || ''), dueTag(c)]), 'queue') : empty('Không có hồ sơ nào chờ phân công.')}</section>`
+    + `<div class="two even"><section class="panel"><h2>Chờ phân công chuyên gia</h2>${eligible.length ? table(['Hồ sơ', 'Lĩnh vực', 'Thời hạn', ...(waiting().length ? ['Phân công'] : [])], eligible.map(c => [caseLink(c), esc(c.cls.sector || ''), dueTag(c), ...(waiting().length ? [askButton('assign', c.id, 'Chọn chuyên gia')] : [])]), 'queue') : empty('Không có hồ sơ nào chờ phân công.')}</section>`
     + `<section class="panel"><div class="split"><h2>Khối lượng chuyên gia</h2><a href="#experts">Danh sách chuyên gia</a></div>${table(['Chuyên gia', '#Chờ xác nhận', '#Đang chấm', '#Đã gửi', '#Rút'], expertLoad().filter(x => x.pending + x.accepted + x.submitted + x.recused).map(x => [`${expertLink(x.expert.id)}<small>${esc(x.expert.field)}</small>`, x.pending, x.accepted, x.submitted, x.recused]))}<p class="hint">Chỉ gồm chuyên gia từng được phân công. “Đã gửi” tính cả phiếu của các vòng trước.</p></section></div>`
     + `<section class="panel"><h2>Tiêu chí đang áp dụng</h2>${table(['Tiêu chí', 'Nội dung xem xét', '#Trọng số'], CRITERIA.map(k => [k.name, k.desc, db.config.weights[k.id] + '%']))}<p class="hint">Mỗi hồ sơ cần tối thiểu ${db.config.minReviews} chuyên gia. Hồ sơ đang thẩm định giữ trọng số tại thời điểm phân công.</p></section>`;
 }
 
 /* ---------- Chuyên gia ---------- */
-const LOAD_TONE = {free: 'green', busy: 'blue', full: 'amber'};
+const LOAD_TONE = {free: 'green', busy: 'blue', full: 'amber', paused: 'gray'};
+const personForm = (e = {}) => `<p class="hint">Chỉ lưu trên trình duyệt này; máy khác chưa thấy.</p>` + input('name', EXPERT_FIELDS.name, e.name, 'required maxlength="160"') + '<div class="fields">' + ['title', 'org', 'field'].map(k => input(k, EXPERT_FIELDS[k], e[k], 'maxlength="160"')).join('') + input('email', 'Email (không bắt buộc)', e.email, 'type="email" maxlength="160"') + '</div>'
+  + `<fieldset><legend>Lĩnh vực nhận thẩm định</legend><div class="fields picks">${DIMS.sector[1].map(v => `<label class="check"><input type="checkbox" name="sectors" value="${esc(v)}" ${e.sectors?.includes(v) ? 'checked' : ''}> <span>${esc(v)}</span></label>`).join('')}</div></fieldset>`;
 const avatar = name => `<span class="avatar" aria-hidden="true">${esc(name.split(' ').slice(-2).map(w => w[0]).join(''))}</span>`;
 function expertRows() {
-  const q = filters.eq.toLowerCase().trim(), list = expertLoad().filter(x => (!filters.esector || EXPERT_SECTORS[x.expert.id].includes(filters.esector)) && (!filters.eload || workload(x) === filters.eload) && (!q || [x.expert.name, x.expert.title, x.expert.org, x.expert.field].join(' ').toLowerCase().includes(q)));
+  const q = filters.eq.toLowerCase().trim(), list = expertLoad().filter(x => (!filters.esector || x.expert.sectors.includes(filters.esector)) && (!filters.eload || workload(x) === filters.eload) && (!q || [x.expert.name, x.expert.title, x.expert.org, x.expert.field].join(' ').toLowerCase().includes(q)));
   if (!list.length) return `<section class="panel">${empty('Không có chuyên gia phù hợp bộ lọc.')}</section>`;
-  return `<p class="muted count">${list.length} chuyên gia</p><div class="panel flush">${table(['Chuyên gia', 'Đơn vị', 'Lĩnh vực nhận thẩm định', '#Chờ xác nhận', '#Đang chấm', '#Đã gửi', 'Nhận việc'], list.map(x => [`<div class="person">${avatar(x.expert.name)}<div><a href="#expert/${x.expert.id}">${esc(x.expert.name)}</a><small>${esc(x.expert.title)}</small></div></div>`, esc(x.expert.org), EXPERT_SECTORS[x.expert.id].map(esc).join('; '), x.pending, x.accepted, x.submitted, tag(WORKLOAD[workload(x)], LOAD_TONE[workload(x)])]), 'list')}</div>`;
+  return `<p class="muted count">${list.length} chuyên gia</p><div class="panel flush">${table(['Chuyên gia', 'Đơn vị', 'Lĩnh vực nhận thẩm định', '#Chờ xác nhận', '#Đang chấm', '#Đã gửi', 'Nhận việc'], list.map(x => [`<div class="person">${avatar(x.expert.name)}<div><a href="#expert/${x.expert.id}">${esc(x.expert.name)}</a><small>${esc(x.expert.title)}</small></div></div>`, esc(x.expert.org), x.expert.sectors.map(esc).join('; '), x.pending, x.accepted, x.submitted, tag(WORKLOAD[workload(x)], LOAD_TONE[workload(x)])]), 'list')}</div>`;
 }
 function viewExperts() {
   const load = expertLoad(), sum = k => load.reduce((s, x) => s + x[k], 0);
-  return pageHead('Chuyên gia', 'Lĩnh vực, khối lượng việc và hồ sơ được giao của từng chuyên gia.')
+  return pageHead('Chuyên gia', 'Lĩnh vực, khối lượng việc và hồ sơ được giao của từng chuyên gia.', allowed('createExpert', null, actor) ? askButton('createExpert', '', 'Thêm chuyên gia', 'primary') : '')
     + kpiRow([['people', 'blue', 'Chuyên gia', load.length, load.filter(x => workload(x) === 'free').length + ' sẵn sàng nhận việc'], ['alert', 'amber', 'Chờ xác nhận', sum('pending'), 'phân công chưa khai báo xung đột lợi ích'], ['edit', 'violet', 'Đang chấm', sum('accepted'), 'phiếu chưa gửi'], ['check', 'green', 'Đã gửi', sum('submitted'), 'phiếu, tính cả các vòng trước']])
-    + `<div class="filters"><input type="search" data-filter="eq" value="${esc(filters.eq)}" placeholder="Tìm theo tên, chức danh, đơn vị" aria-label="Tìm chuyên gia"><select data-filter="esector" aria-label="Lĩnh vực">${options(DIMS.sector[1], filters.esector, 'Mọi lĩnh vực')}</select><select data-filter="eload" aria-label="Tình trạng nhận việc">${options(Object.entries(WORKLOAD), filters.eload, 'Mọi tình trạng')}</select></div><div id="results">${expertRows()}</div><p class="hint">Danh sách minh họa, tên người và đơn vị là hư cấu. Tình trạng nhận việc tính theo số phiếu đang giữ: từ 3 phiếu là nhiều việc.</p>`;
+    + `<div class="filters"><input type="search" data-filter="eq" value="${esc(filters.eq)}" placeholder="Tìm theo tên, chức danh, đơn vị" aria-label="Tìm chuyên gia"><select data-filter="esector" aria-label="Lĩnh vực">${options(DIMS.sector[1], filters.esector, 'Mọi lĩnh vực')}</select><select data-filter="eload" aria-label="Tình trạng nhận việc">${options(Object.entries(WORKLOAD), filters.eload, 'Mọi tình trạng')}</select></div><div id="results">${expertRows()}</div><p class="hint">Mười chuyên gia có sẵn là minh họa, tên người và đơn vị là hư cấu. Tình trạng nhận việc tính theo số phiếu đang giữ: từ 3 phiếu là nhiều việc.</p>`;
 }
 function viewExpert(id) {
   const x = expertLoad().find(l => l.expert.id === id);
   if (!x) return pageHead('Không tìm thấy chuyên gia', '', '<a class="btn secondary" href="#experts">Về danh sách</a>');
   const e = x.expert, jobs = expertCases(id);
-  return `<a class="back" href="#experts">Chuyên gia</a>${pageHead(e.name, e.title + ' · ' + e.org, tag(WORKLOAD[workload(x)], LOAD_TONE[workload(x)]))}`
+  return `<a class="back" href="#experts">Chuyên gia</a>${pageHead(e.name, [e.title, e.org].filter(Boolean).join(' · '), `<div class="row">${tag(WORKLOAD[workload(x)], LOAD_TONE[workload(x)])}${['saveExpert', 'pauseExpert'].filter(n => allowed(n, e, actor)).map(n => askButton(n, id, n === 'saveExpert' ? 'Sửa' : COMMANDS[n].label)).join('')}${allowed('resumeExpert', e, actor) ? cmdButton('resumeExpert', id, COMMANDS.resumeExpert.label) : ''}</div>`)}`
     + `<div class="two"><section class="panel"><h2>Hồ sơ được giao</h2>${jobs.length ? table(['Hồ sơ', 'Ngày giao', 'Tình trạng phiếu', 'Bước của hồ sơ'], jobs.map(({c, a, live, round}) => [caseLink(c) + (round ? `<small>Vòng ${round}</small>` : ''), day(a.at), live || !['pending', 'accepted'].includes(a.state) ? tag(...ASSIGN_STATE[a.state]) : tag('Đã dừng', 'gray'), statusTag(c)]), 'queue') : empty('Chưa được giao hồ sơ nào.')}</section>`
-    + `<section class="panel"><h2>Thông tin</h2>${facts([['Chuyên môn', esc(e.field)], ['Nhận thẩm định', EXPERT_SECTORS[id].map(esc).join('<br>')], ['Chờ xác nhận', x.pending], ['Đang chấm', x.accepted], ['Đã gửi', x.submitted], ['Rút do xung đột', x.recused]])}<p class="hint">Hồ sơ minh họa, tên người và đơn vị là hư cấu.</p></section></div>`;
+    + `<section class="panel"><h2>Thông tin</h2>${facts([['Chuyên môn', esc(e.field || 'Chưa có')], ['Nhận thẩm định', e.sectors.map(esc).join('<br>')], ['Email', esc(e.email || 'Chưa có')], ['Chờ xác nhận', x.pending], ['Đang chấm', x.accepted], ['Đã gửi', x.submitted], ['Rút do xung đột', x.recused]])}${e.status === 'paused' ? '<p class="hint">Không nhận phân công mới. Việc đang giao vẫn chấm tiếp.</p>' : ''}${e.source === 'sample' ? '<p class="hint">Hồ sơ minh họa, tên người và đơn vị là hư cấu.</p>' : ''}</section></div>`
+    + `<section class="panel"><h2>Lịch sử thay đổi</h2>${db.log.some(l => l.ref === id) ? `<ul class="plain">${db.log.filter(l => l.ref === id).reverse().map(logRow).join('')}</ul>` : empty('Chưa có thay đổi nào.')}</section>`;
 }
 
 /* ---------- Kết quả ứng dụng ---------- */
@@ -295,7 +300,7 @@ function tabEvaluate(c) {
   const e = evaluation(c), shown = visibleReviews(c, actor), free = rankExperts(c), can = allowed('assign', c, actor) && !c.minutes && free.length;
   if (!c.assignments.length && !can) return `<section class="panel">${empty('Hồ sơ chưa được phân công thẩm định.')}</section>` + pastRounds(c);
   return `<div class="two"><div class="stack">${shown.length ? `<section class="panel"><h2>Phiếu đánh giá</h2>${e ? `<p>Điểm trung bình <b>${num(e.average)}/100</b> từ ${e.count} phiếu, chênh lệch ${num(e.spread)} điểm. Điểm số để tham khảo, không tự động thành kết quả.</p>` : ''}${shown.map(a => reviewCard(a, c.evalSetup.weights)).join('')}</section>` : actor.role === 'auth' && c.assignments.length ? `<section class="panel">${empty('Phiếu đánh giá hiển thị sau khi điều phối viên lập biên bản.')}</section>` : ''}${minutesPanel(c)}</div>`
-    + `<section class="panel"><h2>Phân công chuyên gia</h2>${c.assignments.length ? `<ul class="plain">${c.assignments.map(a => `<li class="split"><span>${esc(actorName(a.expert))}<small>${esc(a.reason || ACTORS.find(x => x.id === a.expert).field)}</small></span>${tag(...ASSIGN_STATE[a.state])}</li>`).join('')}</ul>` : ''}${allowed('withdrawAssign', c, actor) && c.assignments.some(a => ['pending', 'accepted'].includes(a.state)) ? `<div class="row gap">${askButton('withdrawAssign', c.id, 'Thu hồi phân công')}</div>` : ''}${can ? `<form data-cmd="assign" data-id="${esc(c.id)}"><fieldset><legend>${c.assignments.length ? 'Phân công thêm' : 'Chọn chuyên gia'}</legend>${free.map(x => `<label class="check"><input type="checkbox" name="experts" value="${x.expert.id}"> <span>${esc(x.expert.name)} ${db.config.ai && x.match ? tag('Phù hợp lĩnh vực', 'green') : ''}<small>${esc(x.expert.field)} · đang giữ ${x.busy} phiếu</small></span></label>`).join('')}</fieldset><button class="btn primary">Phân công</button><p class="hint">Chuyên gia chấm độc lập, không thấy phiếu của nhau.</p></form>` : ''}</section></div>` + pastRounds(c);
+    + `<section class="panel"><h2>Phân công chuyên gia</h2>${c.assignments.length ? `<ul class="plain">${c.assignments.map(a => `<li class="split"><span>${esc(actorName(a.expert))}<small>${esc(a.reason || findExpert(a.expert)?.field)}</small></span>${tag(...ASSIGN_STATE[a.state])}</li>`).join('')}</ul>` : ''}${allowed('withdrawAssign', c, actor) && c.assignments.some(a => ['pending', 'accepted'].includes(a.state)) ? `<div class="row gap">${askButton('withdrawAssign', c.id, 'Thu hồi phân công')}</div>` : ''}${can ? `<form data-cmd="assign" data-id="${esc(c.id)}"><fieldset><legend>${c.assignments.length ? 'Phân công thêm' : 'Chọn chuyên gia'}</legend>${expertChecks(c)}</fieldset><button class="btn primary">Phân công</button><p class="hint">Chuyên gia chấm độc lập, không thấy phiếu của nhau.</p></form>` : ''}</section></div>` + pastRounds(c);
 }
 function minutesPanel(c) {
   if (c.minutes) return `<section class="panel"><h2>Biên bản thẩm định</h2><p>${lines(c.minutes.summary)}</p>${facts([['Đề xuất', tag(OUTCOME[c.minutes.recommend], TONE[c.minutes.recommend])], ['Ngày lập', day(c.minutes.at)]])}</section>${allowed('decide', c, actor) ? `<section class="panel"><h2>Quyết định kết quả thẩm định</h2><form data-cmd="decide" data-id="${esc(c.id)}">${select('outcome', 'Kết quả', Object.entries(OUTCOME), '', 'Chọn kết quả')}${area('reason', 'Căn cứ quyết định')}${input('ref', 'Số văn bản (nếu có)')}<div class="row"><button class="btn primary">Ghi nhận kết quả</button>${askButton('returnMinutes', c.id, 'Trả lại biên bản')}</div></form></section>` : ''}`;
@@ -359,7 +364,7 @@ function viewLog() {
   return pageHead('Nhật ký thao tác', actor.role === 'tech' ? 'Quản trị kỹ thuật xem được thao tác, không xem nội dung nghiệp vụ.' : 'Mới nhất ở trên.')
     + `<div class="filters"><input type="search" data-filter="lq" value="${esc(filters.lq)}" placeholder="Tìm theo mã hoặc thao tác" aria-label="Tìm trong nhật ký"><select data-filter="lactor" aria-label="Người thực hiện">${options(who, filters.lactor, 'Mọi người thực hiện')}</select></div><div id="results">${logRows()}</div>`;
 }
-const ROLES = {coord: 'Điều phối viên', expert: 'Chuyên gia', auth: 'Người có thẩm quyền', tech: 'Quản trị kỹ thuật'}, TARGETS = {new: 'Nhập mới', case: 'Hồ sơ sáng kiến', problem: 'Bài toán', config: 'Cấu hình'};
+const ROLES = {coord: 'Điều phối viên', expert: 'Chuyên gia', auth: 'Người có thẩm quyền', tech: 'Quản trị kỹ thuật'}, TARGETS = {new: 'Nhập mới', case: 'Hồ sơ sáng kiến', problem: 'Bài toán', expert: 'Chuyên gia', config: 'Cấu hình'};
 /* Bảng quyền dựng thẳng từ COMMANDS nên luôn khớp với quy tắc đang chạy. */
 const permissionTable = () => Object.entries(TARGETS).map(([on, label]) => `<h3 class="group">${label}</h3>${table(['Thao tác', ...Object.values(ROLES)], Object.values(COMMANDS).filter(k => k.on === on).map(k => [esc(k.label), ...Object.keys(ROLES).map(r => k.roles.includes(r) ? '<span class="yes">Được phép</span>' : '<span class="muted" aria-label="Không">–</span>')]), 'fixed perms')}`).join('');
 function viewConfig() {
@@ -368,7 +373,7 @@ function viewConfig() {
     + `<div class="two"><section class="panel"><form data-cmd="saveRules"><h2>Trọng số tiêu chí (%)</h2><div class="grid">${CRITERIA.map(k => input('w_' + k.id, k.name, g.weights[k.id], 'type="number" min="0" max="100" ' + dis)).join('')}</div><h2>Thời hạn từng bước (ngày)</h2><div class="grid">${Object.keys(g.sla).map(k => input('d_' + k, STATUS[k], g.sla[k], 'type="number" min="1" max="90" ' + dis)).join('')}</div><h2>Thẩm định</h2><div class="grid">${input('minReviews', 'Số chuyên gia tối thiểu', g.minReviews, 'type="number" min="1" max="3" ' + dis)}</div>${edit ? '<button class="btn primary">Lưu cấu hình</button>' : '<p class="hint">Tiêu chí và thời hạn do điều phối viên cấu hình.</p>'}<p class="hint">Hồ sơ đang thẩm định giữ trọng số tại thời điểm phân công.</p></form></section>`
     + `<div class="stack"><section class="panel"><h2>Dữ liệu minh họa</h2><p>Đưa trang quản trị về dữ liệu minh họa ban đầu. Hồ sơ đã gửi trên cổng sẽ được nhận lại từ đầu.</p><button type="button" class="btn quiet" data-act="reset">Khôi phục dữ liệu minh họa</button></section></div></div>`
     + `<div class="two"><section class="panel"><h2>Quyền theo vai trò</h2>${permissionTable()}<p class="hint">Chuyên gia chỉ thao tác trên hồ sơ được giao. Quyền xem hồ sơ: điều phối viên và người có thẩm quyền xem tất cả, quản trị kỹ thuật không xem.</p></section>`
-    + `<div class="stack"><section class="panel"><h2>Tài khoản mô phỏng</h2><ul class="plain">${ACTORS.map(a => `<li class="split"><span>${esc(a.name)}${a.field ? `<small>${esc(a.field)}</small>` : ''}</span><span class="muted">${ROLES[a.role]}</span></li>`).join('')}</ul><p class="hint">Vai trò chọn ở góc trên bên phải, chưa gắn với tài khoản đăng nhập. Tên chuyên gia là hư cấu.</p></section><section class="panel"><h2>Danh mục phân loại</h2>${Object.values(DIMS).map(([l, v]) => `<div class="read"><h3>${l}</h3><p>${v.map(esc).join('; ')}</p></div>`).join('')}</section></div></div>`;
+    + `<div class="stack"><section class="panel"><h2>Tài khoản mô phỏng</h2><ul class="plain">${actors().map(a => `<li class="split"><span>${esc(a.name)}${a.field ? `<small>${esc(a.field)}</small>` : ''}</span><span class="muted">${ROLES[a.role]}</span></li>`).join('')}</ul><p class="hint">Vai trò chọn ở góc trên bên phải, chưa gắn với tài khoản đăng nhập. Mười chuyên gia có sẵn là hư cấu.</p></section><section class="panel"><h2>Danh mục phân loại</h2>${Object.values(DIMS).map(([l, v]) => `<div class="read"><h3>${l}</h3><p>${v.map(esc).join('; ')}</p></div>`).join('')}</section></div></div>`;
 }
 
 /* ---------- Hộp thoại cho lệnh cần lý do ---------- */
@@ -386,21 +391,23 @@ const ASK = {
   addFollow: () => select('result', 'Loại cập nhật', Object.entries(FOLLOW), 'note') + area('note', 'Nội dung, minh chứng'), reopen: () => area('reason', 'Lý do mở lại'),
   closeCase: () => select('kind', 'Hình thức', [['done', 'Kết thúc xử lý'], ['withdrawn', 'Tác giả rút hồ sơ']], 'done') + area('reason', 'Lý do'),
   askOwner: () => area('message', 'Nội dung cần đơn vị bổ sung'), rejectPublish: () => area('reason', 'Lý do trả lại'), ownerResponse: () => area('note', 'Nội dung phản hồi'),
+  createExpert: () => personForm(), saveExpert: personForm, pauseExpert: e => `<p>${esc(e.name)} sẽ không hiện trong ô phân công và gợi ý. Việc đang giao vẫn giữ.</p>` + area('reason', 'Lý do'),
+  assign: c => { const list = waiting(); return select('caseId', 'Hồ sơ đủ điều kiện', list.map(x => [x.id, x.code + ' · ' + current(x).data.title]), c.id) + `<fieldset><legend>Chuyên gia, cần ít nhất ${db.config.minReviews} người</legend><div id="assign-experts">${expertChecks(c)}</div></fieldset><p class="hint">Chuyên gia chấm độc lập, không thấy phiếu của nhau.</p>`; },
   startTest: p => select('caseId', 'Phương án đã được chấp thuận', db.cases.filter(c => c.problemId === p.id && c.decision?.outcome === 'approved' && c.status !== 'closed').map(c => [c.id, c.code + ' · ' + current(c).data.title]), '', 'Chọn phương án'), closeProblem: () => area('reason', 'Lý do')
 };
 function openAsk(name, id) {
-  const target = {case: findCase, problem: findProblem}[COMMANDS[name].on]?.(id);
+  const target = {case: findCase, problem: findProblem, expert: findExpert}[COMMANDS[name].on]?.(id);
   $('#dialog').innerHTML = `<form data-cmd="${name}" data-id="${esc(id)}"><h2>${esc(COMMANDS[name].label)}</h2>${ASK[name](target)}<p class="error" role="alert"></p><div class="row end"><button type="button" class="btn secondary" data-act="cancel">Hủy</button><button class="btn primary">Xác nhận</button></div></form>`;
-  $('#dialog').classList.toggle('wide', ['createCase', 'createProblem', 'enterSupplement'].includes(name));
+  $('#dialog').classList.toggle('wide', ['createCase', 'createProblem', 'enterSupplement', 'createExpert', 'saveExpert', 'assign'].includes(name));
   $('#dialog').showModal();
 }
 
 /* ---------- Xuất báo cáo ---------- */
 function exportCSV() {
   const cell = v => { let s = String(v ?? ''); if (/^[\s]*[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-  const head = ['Mã hồ sơ', 'Tên', 'Nguồn', 'Mã bài toán', 'Ngày tiếp nhận', 'Phiên bản', 'Phiên bản thẩm định', 'Trạng thái', 'Quá hạn', ...Object.values(DIMS).map(d => d[0]), 'Số lần bổ sung', 'Số phiếu', 'Điểm trung bình', 'Kết quả thẩm định', 'Số văn bản kết quả', 'Quyết định công nhận', 'Mã 1PERSON1IP'];
+  const head = ['Mã hồ sơ', 'Tên', 'Nguồn', 'Mã bài toán', 'Ngày tiếp nhận', 'Phiên bản', 'Phiên bản thẩm định', 'Trạng thái', 'Quá hạn', ...Object.values(DIMS).map(d => d[0]), 'Số lần bổ sung', 'Chuyên gia', 'Số phiếu', 'Điểm trung bình', 'Kết quả thẩm định', 'Số văn bản kết quả', 'Quyết định công nhận', 'Mã 1PERSON1IP'];
   const ref = (c, t) => c.records.find(r => r.type === t)?.ref || '';
-  const rows = reportCases().map(c => { const e = actor.role === 'coord' || c.minutes ? evaluation(c) : null; return [c.code, current(c).data.title, SOURCE[c.source], findProblem(c.problemId)?.code, day(c.receivedAt), current(c).n, c.evalSetup?.version, STATUS[c.status], dueInfo(c)?.overdue ? 'Có' : '', ...Object.keys(DIMS).map(k => c.cls[k]), c.supplementCount, e?.count ?? '', e ? num(e.average) : '', c.decision ? OUTCOME[c.decision.outcome] : '', c.decision?.ref, ref(c, 'recognition'), ref(c, 'onep')]; });
+  const rows = reportCases().map(c => { const e = actor.role === 'coord' || c.minutes ? evaluation(c) : null; return [c.code, current(c).data.title, SOURCE[c.source], findProblem(c.problemId)?.code, day(c.receivedAt), current(c).n, c.evalSetup?.version, STATUS[c.status], dueInfo(c)?.overdue ? 'Có' : '', ...Object.keys(DIMS).map(k => c.cls[k]), c.supplementCount, activeAssignments(c).map(a => actorName(a.expert)).join('; '), e?.count ?? '', e ? num(e.average) : '', c.decision ? OUTCOME[c.decision.outcome] : '', c.decision?.ref, ref(c, 'recognition'), ref(c, 'onep')]; });
   const url = URL.createObjectURL(new Blob(['\ufeff' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n')], {type: 'text/csv;charset=utf-8'})), a = document.createElement('a');
   a.href = url; a.download = 'tong-quan-ho-so-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -410,6 +417,7 @@ function exportCSV() {
 /* ---------- Điều hướng, sự kiện ---------- */
 const PARENT = {case: 'cases', problem: 'problems', expert: 'experts'};
 function render() {
+  actor = findActor(actor.id) || OFFICERS[0];
   if (location.hash === '#reports') history.replaceState(null, '', '#dashboard'); // đường dẫn cũ
   const [route, id] = location.hash.slice(1).split('/'), pages = NAV.filter(n => n[2].includes(actor.role));
   const section = PARENT[route] || route, groups = [...new Set(pages.map(n => n[3]))];
@@ -418,7 +426,7 @@ function render() {
   if (page !== 'case') shownCase = null;
   dirty = false;
   $('#nav').innerHTML = groups.map(g => `<div><p>${g}</p>${pages.filter(n => n[3] === g).map(n => { const k = n[0] === 'cases' ? db.cases.filter(todo).length : n[0] === 'problems' && actor.role === 'auth' ? db.problems.filter(p => p.status === 'pending').length : n[0] === 'assistant' && actor.role === 'coord' ? db.cases.filter(aiPending).length : 0; return `<a href="#${n[0]}" ${active === n[0] ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${n[4]}"/></svg>${n[1]}${k ? `<span title="Việc cần xử lý">${k}</span>` : ''}</a>`; }).join('')}</div>`).join('');
-  $('#actor').innerHTML = [['Ban tổ chức', ACTORS.filter(a => a.role !== 'expert')], ['Chuyên gia', ACTORS.filter(a => a.role === 'expert')]].map(([l, list]) => `<optgroup label="${l}">${options(list.map(a => [a.id, a.name + (a.field ? ' (' + a.field + ')' : '')]), actor.id)}</optgroup>`).join('');
+  $('#actor').innerHTML = [['Ban tổ chức', OFFICERS], ['Chuyên gia', db.experts]].map(([l, list]) => `<optgroup label="${l}">${options(list.map(a => [a.id, a.name + (a.status === 'paused' ? ' (tạm ngừng)' : a.field ? ' (' + a.field + ')' : '')]), actor.id)}</optgroup>`).join('');
   $('#main').innerHTML = {dashboard: viewDashboard, evaluation: viewEvaluation, experts: viewExperts, expert: () => viewExpert(id), assistant: viewAssistant, results: viewResults, cases: viewCases, case: () => viewCase(id), problems: viewProblems, problem: () => viewProblem(id), log: viewLog, config: viewConfig}[page]();
   document.title = ($('#main h1')?.textContent || 'Quản trị') + ' · Quản trị InnovationWorks';
 }
@@ -439,6 +447,7 @@ function keepDrafts(sent) {
 }
 function runCommand(name, id, payload, form) {
   const r = execute(name, id, payload, actor);
+  if (r.duplicate && form && !form.elements.same) form.querySelector('.error').insertAdjacentHTML('beforebegin', '<label class="check"><input type="checkbox" name="same" value="yes"> <span>Đây là người khác, vẫn lưu</span></label>');
   if (r.error) { const box = form?.querySelector('.error'); if (box) box.textContent = r.error; else toast(r.error, true); return; }
   if ($('#dialog').open) $('#dialog').close();
   const c = COMMANDS[name].on === 'case' && findCase(id);
@@ -446,6 +455,7 @@ function runCommand(name, id, payload, form) {
   const restore = keepDrafts(form);
   if (name === 'recuse') location.hash = 'cases';
   if (name === 'createCase') location.hash = 'case/' + r.id;
+  if (name === 'createExpert') location.hash = 'expert/' + r.id;
   if (name === 'createProblem') location.hash = 'problem/' + r.id;
   render();
   restore();
@@ -460,6 +470,13 @@ function runBulk(name) {
   render();
   toast(`${COMMANDS[name].label}: ${ids.length - failed.length}/${ids.length} hồ sơ` + (failed.length ? '. Bỏ qua ' + failed.map(id => findCase(id).code).join(', ') + ' vì không ở bước phù hợp.' : ''), failed.length === ids.length);
 }
+/* Đổi hồ sơ trong hộp tạo lượt thẩm định: danh sách chuyên gia và gợi ý theo hồ sơ mới, giữ người đã chọn. */
+document.addEventListener('change', e => {
+  const f = e.target.closest('#dialog form[data-cmd=assign]'); if (!f || e.target.name !== 'caseId') return;
+  const kept = new FormData(f).getAll('experts');
+  f.dataset.id = e.target.value; $('#assign-experts').innerHTML = expertChecks(findCase(e.target.value));
+  f.querySelectorAll('[name=experts]').forEach(x => { x.checked = kept.includes(x.value); });
+});
 document.addEventListener('change', e => {
   if (!e.target.matches('[name=pick],[data-pick-all]')) return;
   const all = [...document.querySelectorAll('[name=pick]')];
@@ -496,6 +513,7 @@ document.addEventListener('submit', e => {
   const data = new FormData(f), payload = Object.fromEntries(data);
   if (e.submitter?.name) payload[e.submitter.name] = e.submitter.value;
   if (data.has('experts')) payload.experts = data.getAll('experts');
+  if (data.has('sectors')) payload.sectors = data.getAll('sectors');
   runCommand(f.dataset.cmd, f.dataset.id, payload, f);
 });
 document.addEventListener('input', e => {
@@ -506,7 +524,7 @@ document.addEventListener('input', e => {
   if (['period', 'rsector', 'dim'].includes(k)) { render(); $(`[data-filter=${k}]`)?.focus(); } else $('#results').innerHTML = rows();
 });
 $('#actor').addEventListener('change', e => {
-  actor = ACTORS.find(a => a.id === e.target.value); sessionStorage.setItem('admin-actor', actor.id);
+  actor = findActor(e.target.value); sessionStorage.setItem('admin-actor', actor.id);
   shownCase = null; Object.assign(filters, NO_FILTER); render();
 });
 window.addEventListener('hashchange', () => { if ($('#dialog').open) $('#dialog').close(); render(); scrollTo(0, 0); });
@@ -518,4 +536,5 @@ window.addEventListener('storage', e => {
   if (dirty || $('#dialog').open) toast('Dữ liệu vừa thay đổi ở tab khác. Nội dung bạn đang nhập vẫn được giữ.'); else render();
 });
 loadStore();
+actor = findActor(sessionStorage.getItem('admin-actor')) || OFFICERS[0];
 render();

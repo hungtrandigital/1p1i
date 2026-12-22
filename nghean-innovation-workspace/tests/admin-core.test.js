@@ -6,8 +6,8 @@ function boot(portal) {
   const store = new Map();
   if (portal) store.set('innovationworks-na-v1', JSON.stringify(portal));
   const localStorage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k)};
-  const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + `;loadStore();({get db(){return db},execute,findCase,findProblem,canView,visibleReviews,evaluation,similarCases,suggest,syncPortal,persist,ACTORS,CRITERIA,DIMS,current,similarVerdict,versionFor,freeExperts,dueInfo,aiFindings,aiState,aiPending,aiStats,acceptedAsks,draftSummary,rankExperts,expertLoad,indicators,pipeline,weeklyIntake,caseSteps})`, {localStorage, console});
-  const as = id => api.ACTORS.find(a => a.id === id);
+  const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + `;loadStore();({get db(){return db},execute,findCase,findProblem,canView,visibleReviews,evaluation,similarCases,suggest,syncPortal,persist,actors,findActor,findExpert,freeExperts,rankExperts,expertLoad,workload,actorName,CRITERIA,DIMS,current,similarVerdict,versionFor,freeExperts,dueInfo,aiFindings,aiState,aiPending,aiStats,acceptedAsks,draftSummary,rankExperts,expertLoad,indicators,pipeline,weeklyIntake,caseSteps})`, {localStorage, console});
+  const as = id => api.findActor(id);
   return {api, store, run: (who, cmd, id, p) => api.execute(cmd, id, p, as(who)), as,
     ok(who, cmd, id, p) { const r = api.execute(cmd, id, p, as(who)); assert.equal(r.error, undefined, cmd + ': ' + r.error); },
     no(who, cmd, id, p) { const before = JSON.stringify(api.db); assert.ok(api.execute(cmd, id, p, as(who)).error, cmd + ' phải bị từ chối'); assert.equal(JSON.stringify(api.db), before, 'dữ liệu không được đổi'); }};
@@ -231,14 +231,14 @@ test('tên minh họa mới thay tên cũ mà không đụng dữ liệu ngườ
 });
 
 test('danh sách chuyên gia: hồ sơ, lĩnh vực, khối lượng việc', () => {
-  const src = read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({ACTORS,EXPERT_SECTORS,DIMS,expertLoad,expertCases,workload,execute,db})';
-  const api = vm.runInNewContext(src, {console, localStorage: {getItem: () => null, setItem() {}}}), experts = api.ACTORS.filter(a => a.role === 'expert');
+  const src = read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({actors,DIMS,expertLoad,expertCases,workload,execute,db})';
+  const api = vm.runInNewContext(src, {console, localStorage: {getItem: () => null, setItem() {}}}), experts = api.actors().filter(a => a.role === 'expert');
   assert.equal(experts.length, 10); assert.equal(new Set(experts.map(e => e.name)).size, 10);
-  for (const e of experts) { assert.ok(e.title && e.org && e.field); assert.ok(api.EXPERT_SECTORS[e.id].length && api.EXPERT_SECTORS[e.id].every(s => api.DIMS.sector[1].includes(s))); }
+  for (const e of experts) { assert.ok(e.title && e.org && e.field); assert.ok(e.sectors.length && e.sectors.every(s => api.DIMS.sector[1].includes(s))); }
   const load = Object.fromEntries(api.expertLoad().map(x => [x.expert.id, x]));
   assert.deepEqual([api.workload(load.ex1), api.workload(load.ex10), api.workload({pending: 1, accepted: 2})], ['busy', 'free', 'full']);
   assert.deepEqual([...api.expertCases('ex4').map(x => x.c.id)].sort(), ['m10', 'm7']);
-  api.execute('requestSupplement', 'm6', {message: long}, api.ACTORS[0]);
+  api.execute('requestSupplement', 'm6', {message: long}, api.actors()[0]);
   assert.deepEqual(api.expertCases('ex1').filter(x => x.c.id === 'm6').map(x => [x.live, x.round])[0].join(), 'false,1');
 });
 
@@ -277,4 +277,60 @@ test('tên đơn vị ra đề đã lưu theo tên mới trong danh mục, trừ
   old.problems.push({...JSON.parse(JSON.stringify(p('na1'))), id: 'd-bt-1', source: 'direct'});
   const now = load(old, ";for (const c of baseChallenges) if (/^(na|dn)\\d/.test(c.id)) c.org = 'Mới ' + c.id;"), org = id => now.findProblem(id).data.org;
   assert.deepEqual([org('na1'), org('na2'), org('na3'), org('dn01'), org('d-bt-1')], ['Mới na1', 'Người dùng đã sửa', na[0], 'Mới dn01', na[0]]);
+});
+
+const person = (over = {}) => ({name: 'TS. Lưu Bạch Dương', title: 'Giảng viên', org: 'Trường Kỹ thuật Lam Giang', field: 'Tự động hóa', email: 'duong@example.com', sectors: ['Dịch vụ công'], ...over});
+test('thêm chuyên gia mới rồi phân công, chấm phiếu bằng chính người đó', () => {
+  const t = boot(), {api} = t, r = t.run('coord', 'createExpert', '', person());
+  assert.equal(r.id, 'ex11'); assert.equal(api.actorName('ex11'), 'TS. Lưu Bạch Dương');
+  assert.equal(api.db.log.at(-1).ref, 'ex11');
+  const x = api.rankExperts(api.findCase('m5')).find(e => e.expert.id === 'ex11'); assert.equal(x.match, true);
+  t.ok('coord', 'assign', 'm5', {experts: ['ex11', 'ex6']});
+  assert.equal(api.workload(api.expertLoad().find(e => e.expert.id === 'ex11')), 'busy');
+  t.ok('ex11', 'acceptReview', 'm5'); t.ok('ex11', 'submitReview', 'm5', sheet(api, 4));
+  assert.equal(api.db.log.at(-1).actor, 'ex11');
+});
+test('chỉ điều phối viên thêm, sửa, tạm ngừng chuyên gia', () => {
+  const t = boot();
+  for (const who of ['auth', 'tech', 'ex1']) { t.no(who, 'createExpert', '', person()); t.no(who, 'saveExpert', 'ex2', person()); t.no(who, 'pauseExpert', 'ex2', {reason: long}); }
+  t.ok('coord', 'pauseExpert', 'ex2', {reason: long});
+  for (const who of ['auth', 'tech', 'ex2']) t.no(who, 'resumeExpert', 'ex2');
+  assert.ok(t.api.execute('createExpert', '', person(), {id: 'gia', role: 'coord'}).error, 'người không có trong danh sách');
+  assert.ok(t.api.execute('createExpert', '', person(), {id: 'ex1', role: 'coord'}).error, 'vai trò đọc từ kho, không tin nơi gọi');
+});
+test('người tạm ngừng không nhận việc mới, việc đang giao vẫn chấm được', () => {
+  const t = boot(), {api} = t;
+  t.no('coord', 'pauseExpert', 'ex1', {reason: 'ngắn'});
+  t.ok('coord', 'assign', 'm5', {experts: ['ex1', 'ex4']});
+  t.ok('coord', 'pauseExpert', 'ex1', {reason: long}); t.no('coord', 'pauseExpert', 'ex1', {reason: long});
+  t.ok('ex1', 'acceptReview', 'm5'); t.ok('ex1', 'submitReview', 'm5', sheet(api, 3));
+  t.ok('coord', 'pauseExpert', 'ex10', {reason: long});
+  assert.equal(api.freeExperts(api.findCase('m5')).some(e => e.id === 'ex10'), false);
+  t.no('coord', 'assign', 'm5', {experts: ['ex10']});
+  assert.equal(api.workload(api.expertLoad().find(e => e.expert.id === 'ex10')), 'paused');
+  t.ok('coord', 'resumeExpert', 'ex10'); t.ok('coord', 'assign', 'm5', {experts: ['ex10']});
+});
+test('kiểm tra nhập và cảnh báo trùng', () => {
+  const t = boot(), bad = [{name: ' '}, {sectors: []}, {sectors: ['Lĩnh vực lạ']}, {email: 'abc'}, {name: 'x'.repeat(161)}];
+  for (const b of bad) t.no('coord', 'createExpert', '', person(b));
+  t.ok('coord', 'createExpert', '', person());
+  const twin = person({name: ' ts.  lưu bạch dương ', email: ''}), mail = person({name: 'Người Khác', email: 'DUONG@example.com'});
+  for (const p of [twin, mail]) { t.no('coord', 'createExpert', '', p); assert.equal(t.run('coord', 'createExpert', '', p).duplicate, true); }
+  t.no('coord', 'saveExpert', 'ex3', twin);
+  t.ok('coord', 'createExpert', '', {...twin, same: 'yes'});
+  t.no('coord', 'saveExpert', 'ex11', person());
+  t.ok('coord', 'saveExpert', 'ex11', person({org: 'Đơn vị mới', sectors: ['Giáo dục', 'Môi trường']}));
+  const e = t.api.findExpert('ex11'); assert.deepEqual([e.org, e.sectors.length, e.id], ['Đơn vị mới', 2, 'ex11']);
+  assert.match(t.api.db.log.at(-1).detail, /Đơn vị: Trường Kỹ thuật Lam Giang → Đơn vị mới/);
+  assert.deepEqual(t.run('coord', 'createExpert', '', person({name: 'Tên Khác', email: '', sectors: 'Giáo dục'})).error, undefined);
+});
+test('kho cũ chưa có danh sách chuyên gia: thêm đủ mười người mẫu, giữ người đã thêm và đã sửa', () => {
+  const load = saved => { let out = saved; const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db})', {console, localStorage: {getItem: k => k.includes('admin') ? out : null, setItem: (k, v) => { out = v; }}}); return {db: api.db, out: () => out}; };
+  const old = JSON.parse(load(null).out()); delete old.experts;
+  const up = load(JSON.stringify(old));
+  assert.deepEqual([...up.db.experts.map(e => e.id)], Array.from({length: 10}, (_, i) => 'ex' + (i + 1)));
+  assert.equal(up.db.cases.length, old.cases.length);
+  const next = JSON.parse(up.out()); next.experts[0].name = 'Đã sửa'; next.experts[1].status = 'paused'; next.experts.push({...next.experts[2], id: 'ex11'});
+  const again = load(JSON.stringify(next)).db.experts;
+  assert.deepEqual([again.length, again[0].name, again[1].status], [11, 'Đã sửa', 'paused']);
 });

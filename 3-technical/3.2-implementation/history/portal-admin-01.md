@@ -63,3 +63,11 @@
 - Known issue: at about 920 px wide the notice in the admin header is squeezed into a narrow column.
 - Rollback: restore `dist` and `compose.yaml` from `backups/20261222-pre-accounts` on the server, then `docker compose up -d`. Keep `data/`.
 - Next action / owner: fix the header notice; add scheduled database backups before real users join.
+
+## Checkpoint 2026-12-22: expert records and evaluation rounds
+
+- Done: experts live in `db.experts` (ids unchanged, ten samples added to older stores); create, edit, pause, resume with role checks in `execute()`, duplicate warning and log entries; "start evaluation" dialog on the Evaluation page, using the existing `assign` command; expert names column in the CSV; header layout at 800-1100px.
+- Files: `dist/admin.js`, `dist/admin-core.js`, `dist/admin.css`, `dist/admin.html` (`?v=20261222-12`), `tests/admin-core.test.js`, `README.md`.
+- Tests: `tests/admin-core.test.js` 25/25. Browser: add, edit, duplicate warning, assign, switch to the new expert, submit a review, pause, view as authority, technical admin and expert, CSV content, older store, 375px.
+- Two-way link: drafted outside the repository, waiting for the server API and review. The expert list travels inside the shared store, so the agreed API does not change.
+- Deployment: live on stg-1p1ip.prismate.online, 2026-12-22; both new buttons checked there.

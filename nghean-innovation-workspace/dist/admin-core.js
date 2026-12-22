@@ -2,25 +2,26 @@
    Không đụng tới DOM. Quy trình bám theo mục 3–7 của đề án Portal ĐMST v0.1. */
 const ADMIN_KEY = 'innovationworks-admin-v1', PORTAL_KEY = 'innovationworks-na-v1', DAY = 864e5;
 
-const ACTORS = [
+const OFFICERS = [
   {id: 'coord', role: 'coord', name: 'Điều phối viên TT ĐMST'},
-  {id: 'ex1', role: 'expert', name: 'TS. Hoàng Khắc Duy', field: 'Công nghệ số', title: 'Trưởng nhóm nghiên cứu hệ thống thông tin', org: 'Viện Công nghệ số Lam Thành'},
-  {id: 'ex2', role: 'expert', name: 'PGS.TS. Cao Thị Nhã Uyên', field: 'Nông nghiệp, môi trường', title: 'Nghiên cứu viên cao cấp', org: 'Viện Nông nghiệp Sinh thái Đồi Xanh'},
-  {id: 'ex3', role: 'expert', name: 'TS. Đặng Trọng Nghi', field: 'Kinh tế, quản trị', title: 'Giảng viên chính', org: 'Trường Quản trị Kinh doanh Sông Cả'},
-  {id: 'ex4', role: 'expert', name: 'ThS. Võ Khánh Tường Mai', field: 'Dịch vụ công', title: 'Chuyên gia cải cách hành chính', org: 'Trung tâm Sáng kiến Dịch vụ công Tân Lam'},
-  {id: 'ex5', role: 'expert', name: 'TS. Trần Hữu Quyết Tâm', field: 'Cơ khí, chế biến nông sản', title: 'Kỹ sư trưởng', org: 'Công ty Cơ điện Nông sản Trường Lam'},
-  {id: 'ex6', role: 'expert', name: 'ThS. Ngô Bá Thuần', field: 'Quy trình, chuyển đổi số hành chính', title: 'Tư vấn trưởng', org: 'Công ty Tư vấn Quy trình Bến Sông'},
-  {id: 'ex7', role: 'expert', name: 'BSCKII. Phạm Diệu Hân', field: 'Y tế cộng đồng', title: 'Bác sĩ, trưởng khoa', org: 'Phòng khám Cộng đồng An Lam'},
-  {id: 'ex8', role: 'expert', name: 'TS. Lô Thị Sương Mai', field: 'Văn hóa, du lịch cộng đồng', title: 'Nghiên cứu viên', org: 'Trung tâm Văn hóa Bản địa Mường Xanh'},
-  {id: 'ex9', role: 'expert', name: 'TS. Hồ Viết Kỳ Nam', field: 'Môi trường, tài nguyên nước', title: 'Trưởng phòng thí nghiệm', org: 'Viện Môi trường Nước Lam Giang'},
-  {id: 'ex10', role: 'expert', name: 'ThS. Bùi Thanh Nguyệt Hà', field: 'Sở hữu trí tuệ, chuyển giao công nghệ', title: 'Chuyên gia tư vấn', org: 'Văn phòng Sở hữu trí tuệ Minh Lam'},
   {id: 'auth', role: 'auth', name: 'Người có thẩm quyền'},
   {id: 'tech', role: 'tech', name: 'Quản trị kỹ thuật'}
 ];
+/* Mười chuyên gia minh họa, nạp vào db.experts khi kho chưa có. Từ đó danh sách nằm trong kho; id không đổi vì phiếu và nhật ký trỏ tới id. */
+const SAMPLE_EXPERTS = [
+  {id: 'ex1', name: 'TS. Hoàng Khắc Duy', field: 'Công nghệ số', title: 'Trưởng nhóm nghiên cứu hệ thống thông tin', org: 'Viện Công nghệ số Lam Thành', sectors: ['Dịch vụ công', 'Giáo dục', 'Sản xuất, chuỗi cung ứng']},
+  {id: 'ex2', name: 'PGS.TS. Cao Thị Nhã Uyên', field: 'Nông nghiệp, môi trường', title: 'Nghiên cứu viên cao cấp', org: 'Viện Nông nghiệp Sinh thái Đồi Xanh', sectors: ['Nông nghiệp', 'Môi trường']},
+  {id: 'ex3', name: 'TS. Đặng Trọng Nghi', field: 'Kinh tế, quản trị', title: 'Giảng viên chính', org: 'Trường Quản trị Kinh doanh Sông Cả', sectors: ['Du lịch, văn hóa', 'Sản xuất, chuỗi cung ứng']},
+  {id: 'ex4', name: 'ThS. Võ Khánh Tường Mai', field: 'Dịch vụ công', title: 'Chuyên gia cải cách hành chính', org: 'Trung tâm Sáng kiến Dịch vụ công Tân Lam', sectors: ['Dịch vụ công', 'Y tế, cộng đồng', 'Giáo dục']},
+  {id: 'ex5', name: 'TS. Trần Hữu Quyết Tâm', field: 'Cơ khí, chế biến nông sản', title: 'Kỹ sư trưởng', org: 'Công ty Cơ điện Nông sản Trường Lam', sectors: ['Sản xuất, chuỗi cung ứng', 'Nông nghiệp']},
+  {id: 'ex6', name: 'ThS. Ngô Bá Thuần', field: 'Quy trình, chuyển đổi số hành chính', title: 'Tư vấn trưởng', org: 'Công ty Tư vấn Quy trình Bến Sông', sectors: ['Dịch vụ công', 'Giáo dục']},
+  {id: 'ex7', name: 'BSCKII. Phạm Diệu Hân', field: 'Y tế cộng đồng', title: 'Bác sĩ, trưởng khoa', org: 'Phòng khám Cộng đồng An Lam', sectors: ['Y tế, cộng đồng']},
+  {id: 'ex8', name: 'TS. Lô Thị Sương Mai', field: 'Văn hóa, du lịch cộng đồng', title: 'Nghiên cứu viên', org: 'Trung tâm Văn hóa Bản địa Mường Xanh', sectors: ['Du lịch, văn hóa', 'Giáo dục']},
+  {id: 'ex9', name: 'TS. Hồ Viết Kỳ Nam', field: 'Môi trường, tài nguyên nước', title: 'Trưởng phòng thí nghiệm', org: 'Viện Môi trường Nước Lam Giang', sectors: ['Môi trường', 'Nông nghiệp']},
+  {id: 'ex10', name: 'ThS. Bùi Thanh Nguyệt Hà', field: 'Sở hữu trí tuệ, chuyển giao công nghệ', title: 'Chuyên gia tư vấn', org: 'Văn phòng Sở hữu trí tuệ Minh Lam', sectors: ['Sản xuất, chuỗi cung ứng', 'Khác']}
+];
 /* Tên người, đơn vị ở đây và trong dữ liệu minh họa đều là hư cấu, chờ TT ĐMST cung cấp danh sách thật. */
 const STAFF = {cb1: 'Nguyễn Hoài An', cb2: 'Trương Quốc Bảo', cb3: 'Đậu Thị Minh Châu'};
-const EXPERT_SECTORS = {ex1: ['Dịch vụ công', 'Giáo dục', 'Sản xuất, chuỗi cung ứng'], ex2: ['Nông nghiệp', 'Môi trường'], ex3: ['Du lịch, văn hóa', 'Sản xuất, chuỗi cung ứng'], ex4: ['Dịch vụ công', 'Y tế, cộng đồng', 'Giáo dục'],
-  ex5: ['Sản xuất, chuỗi cung ứng', 'Nông nghiệp'], ex6: ['Dịch vụ công', 'Giáo dục'], ex7: ['Y tế, cộng đồng'], ex8: ['Du lịch, văn hóa', 'Giáo dục'], ex9: ['Môi trường', 'Nông nghiệp'], ex10: ['Sản xuất, chuỗi cung ứng', 'Khác']};
 const SOURCE = {portal: 'Gửi từ cổng', direct: 'Nhập trực tiếp', sample: 'Dữ liệu minh họa'};
 const STATUS = {
   received: 'Đã tiếp nhận', review: 'Đang rà soát', supplement: 'Cần bổ sung', eligible: 'Đủ điều kiện đánh giá',
@@ -75,7 +76,12 @@ const text = v => String(v ?? '').trim();
 /* Bản chuyên gia và người có thẩm quyền đọc: đúng phiên bản đang/đã được chấm. */
 const versionFor = (c, actor) => (actor.role !== 'coord' && c.evalSetup && c.versions.find(v => v.n === c.evalSetup.version)) || current(c);
 const everRecused = c => [c.assignments, ...c.rounds.map(r => r.assignments)].flat().filter(a => a.state === 'recused').map(a => a.expert);
-const freeExperts = c => ACTORS.filter(a => a.role === 'expert' && !c.assignments.some(x => x.expert === a.id && x.state !== 'withdrawn') && !everRecused(c).includes(a.id));
+const EXPERT_FIELDS = {name: 'Họ tên', title: 'Học vị, chức danh', org: 'Đơn vị', field: 'Chuyên môn', email: 'Email'};
+const EXPERT_STATUS = {active: 'Đang nhận việc', paused: 'Tạm ngừng'};
+const findExpert = id => db.experts.find(e => e.id === id);
+const actors = () => [OFFICERS[0], ...db.experts, ...OFFICERS.slice(1)];
+const findActor = id => actors().find(a => a.id === id);
+const freeExperts = c => db.experts.filter(a => a.status === 'active' && !c.assignments.some(x => x.expert === a.id && x.state !== 'withdrawn') && !everRecused(c).includes(a.id));
 const isPublished = p => ['published', 'testing'].includes(p.status);
 const isOpen = c => !['decided', 'followup', 'closed'].includes(c.status);
 
@@ -87,6 +93,7 @@ function loadStore() {
   db = readJSON(ADMIN_KEY);
   if (db?.v === 1) migrateV1();
   if (!db || db.v !== 2) db = seedStore();
+  addSampleExperts();
   renameSamples();
   for (const c of baseChallenges) if (!findProblem(c.id)) db.problems.push(sampleProblem(c));
   syncPortal();
@@ -150,7 +157,7 @@ const nextCode = kind => kind === 'case'
 const findCase = id => db.cases.find(c => c.id === id);
 const findProblem = id => db.problems.find(p => p.id === id);
 const current = c => c.versions[c.versions.length - 1];
-const actorName = id => id === 'system' ? 'Hệ thống' : id === 'author' ? 'Tác giả' : ACTORS.find(a => a.id === id)?.name || id;
+const actorName = id => id === 'system' ? 'Hệ thống' : id === 'author' ? 'Tác giả' : findActor(id)?.name || id;
 
 function setStatus(c, status, at = new Date().toISOString()) { c.status = status; c.statusAt = at; c.extraDays = 0; }
 
@@ -230,7 +237,7 @@ const weeklyIntake = (cases, weeks = 8, now = Date.now()) => Array.from({length:
   return {from, to, count: cases.filter(c => Date.parse(c.receivedAt) > from && Date.parse(c.receivedAt) <= to).length};
 });
 /* Phiếu của các vòng cũ vẫn tính vào số đã gửi; việc đang mở chỉ tính ở vòng hiện tại. */
-const expertLoad = () => ACTORS.filter(a => a.role === 'expert').map(expert => {
+const expertLoad = () => db.experts.map(expert => {
   const live = db.cases.filter(c => c.status === 'evaluating').flatMap(c => c.assignments.filter(a => a.expert === expert.id)),
     all = db.cases.flatMap(c => [...c.assignments, ...c.rounds.flatMap(r => r.assignments)]).filter(a => a.expert === expert.id), count = (list, s) => list.filter(a => a.state === s).length;
   return {expert, pending: count(live, 'pending'), accepted: count(live, 'accepted'), submitted: count(all, 'submitted'), recused: count(all, 'recused')};
@@ -238,8 +245,8 @@ const expertLoad = () => ACTORS.filter(a => a.role === 'expert').map(expert => {
 /* Đã vào theo dõi theo kết quả hiện hành; mở lại hồ sơ thì tính lại từ đầu. */
 const isFollowed = c => !!c.decision && c.follow.length > 0;
 /* Tình trạng nhận việc suy ra từ số phiếu đang giữ, không phải lịch do chuyên gia khai. */
-const WORKLOAD = {free: 'Sẵn sàng nhận việc', busy: 'Đang có việc', full: 'Nhiều việc'};
-const workload = x => { const n = x.pending + x.accepted; return n >= 3 ? 'full' : n ? 'busy' : 'free'; };
+const WORKLOAD = {free: 'Sẵn sàng nhận việc', busy: 'Đang có việc', full: 'Nhiều việc', paused: EXPERT_STATUS.paused};
+const workload = x => { if (x.expert?.status === 'paused') return 'paused'; const n = x.pending + x.accepted; return n >= 3 ? 'full' : n ? 'busy' : 'free'; };
 /* Mọi lần được phân công, gồm cả các vòng cũ. live: phân công còn hiệu lực. */
 const expertCases = id => db.cases.flatMap(c => [...c.assignments.map(a => ({c, a, live: c.status === 'evaluating'})), ...c.rounds.flatMap((r, i) => r.assignments.map(a => ({c, a, live: false, round: i + 1})))])
   .filter(x => x.a.expert === id).sort((x, y) => y.live - x.live || y.a.at.localeCompare(x.a.at));
@@ -324,7 +331,7 @@ function aiStats() {
 }
 /* Xếp chuyên gia chưa được phân công: đúng lĩnh vực trước, đang ít việc trước. */
 const rankExperts = c => expertLoad().filter(x => freeExperts(c).includes(x.expert))
-  .map(x => ({...x, match: EXPERT_SECTORS[x.expert.id].includes(c.cls.sector), busy: x.pending + x.accepted})).sort((a, b) => b.match - a.match || a.busy - b.busy);
+  .map(x => ({...x, match: x.expert.sectors.includes(c.cls.sector), busy: x.pending + x.accepted})).sort((a, b) => b.match - a.match || a.busy - b.busy);
 
 /* Gợi ý theo quy tắc từ khóa. Đây là mô phỏng, không gọi mô hình AI. */
 const RULES = {
@@ -389,7 +396,41 @@ const archiveRound = (c, reason) => {
   if (tested) { tested.testCase = null; setStatus(tested, 'published'); addLog('system', tested.id, tested.code, 'Dừng thử nghiệm', 'Phương án ' + c.code + ' được mở lại để xem xét'); }
   c.returned = null; c.assignments = []; c.evalSetup = null; c.minutes = null; c.decision = null;
 };
+const plain = v => text(v).normalize('NFC').replace(/\s+/g, ' ');
+/* Đọc form chuyên gia. Trùng thì cảnh báo; người nhập xác nhận là người khác (same) mới lưu. */
+function readExpert(p, self) {
+  const data = Object.fromEntries(Object.keys(EXPERT_FIELDS).map(k => [k, plain(p[k])]));
+  data.sectors = DIMS.sector[1].filter(s => [].concat(p.sectors || []).includes(s));
+  if (data.name.length < 2) return {error: 'Nhập họ tên chuyên gia.'};
+  const long = Object.keys(EXPERT_FIELDS).find(k => data[k].length > 160);
+  if (long) return {error: EXPERT_FIELDS[long] + ' dài quá 160 ký tự.'};
+  if (data.email && !/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(data.email)) return {error: 'Email chưa đúng định dạng.'};
+  if (!data.sectors.length) return {error: 'Chọn ít nhất một lĩnh vực nhận thẩm định.'};
+  const key = v => plain(v).toLowerCase(), others = db.experts.filter(e => e !== self);
+  const twin = others.find(e => key(e.name) === key(data.name) && key(e.org) === key(data.org)), mail = data.email && others.find(e => key(e.email) === key(data.email));
+  if ((twin || mail) && p.same !== 'yes') return {error: twin ? 'Đã có ' + twin.name + (twin.org ? ' ở ' + twin.org : ', chưa ghi đơn vị') + ' trong danh sách.' : 'Email này đang dùng cho ' + mail.name + '.', duplicate: true};
+  return {data};
+}
 const COMMANDS = {
+  createExpert: {on: 'new', roles: ['coord'], label: 'Thêm chuyên gia', run(_, p) {
+    const {data, ...stop} = readExpert(p); if (!data) return stop;
+    const id = 'ex' + (Math.max(0, ...db.experts.map(e => Number(e.id.slice(2)) || 0)) + 1), e = {id, role: 'expert', status: 'active', source: 'direct', ...data};
+    db.experts.push(e);
+    return {target: e, detail: data.sectors.join('; ')};
+  }},
+  saveExpert: {on: 'expert', roles: ['coord'], from: ['active', 'paused'], label: 'Sửa chuyên gia', run(e, p) {
+    const {data, ...stop} = readExpert(p, e); if (!data) return stop;
+    const show = v => [].concat(v).join('; ') || 'trống', changed = Object.keys(data).filter(k => show(data[k]) !== show(e[k]));
+    if (!changed.length) return {error: 'Chưa có thay đổi nào.'};
+    const detail = changed.map(k => (EXPERT_FIELDS[k] || 'Lĩnh vực') + ': ' + show(e[k]) + ' → ' + show(data[k])).join('. ');
+    Object.assign(e, data);
+    return {detail};
+  }},
+  pauseExpert: {on: 'expert', roles: ['coord'], from: ['active'], label: 'Tạm ngừng nhận việc', run(e, p) {
+    const stop = need(p.reason, 'Lý do'); if (stop) return {error: stop};
+    e.status = 'paused'; return {detail: text(p.reason)};
+  }},
+  resumeExpert: {on: 'expert', roles: ['coord'], from: ['paused'], label: 'Mở lại nhận việc', run(e) { e.status = 'active'; }},
   startReview: {on: 'case', roles: ['coord'], from: ['received'], label: 'Bắt đầu rà soát', run(c) { c.firstResponseAt = new Date().toISOString(); setStatus(c, 'review'); }},
   classify: {on: 'case', roles: ['coord'], from: ['review'], label: 'Xác nhận phân loại', run(c, p) {
     const next = {};
@@ -654,12 +695,13 @@ function allowed(name, target, actor) {
 function execute(name, id, payload, actor) {
   const latest = readJSON(ADMIN_KEY);
   if (latest?.v === 2) db = latest; // tab khác có thể vừa ghi
-  const k = COMMANDS[name], target = k?.on === 'case' ? findCase(id) : k?.on === 'problem' ? findProblem(id) : null;
+  actor = findActor(actor?.id);
+  const k = COMMANDS[name], target = {case: findCase, problem: findProblem, expert: findExpert}[k?.on]?.(id) || null;
   if (!allowed(name, target, actor)) return {error: 'Vai trò hiện tại không thực hiện được thao tác này ở trạng thái của hồ sơ.'};
   const backup = clone(db), result = k.run(target, payload || {}, actor) || {};
   if (result.error) { db = backup; return result; }
   const done = target || result.target;
-  addLog(actor.id, done?.id || 'config', done?.code || 'Cấu hình', k.label, result.detail);
+  addLog(actor.id, done?.id || 'config', done ? done.code || done.name : 'Cấu hình', k.label, result.detail);
   persist();
   return {ok: true, label: k.label, id: done?.id};
 }
@@ -690,9 +732,15 @@ function sampleProblem(c) {
   if (c.source) p.note = 'Tư liệu tham khảo, chương trình gốc đã đóng nhận hồ sơ.';
   return p;
 }
+/* Kho lưu trước khi có danh sách chuyên gia: thêm đủ mười người mẫu, không đụng người đã có. */
+function addSampleExperts() {
+  if (!Array.isArray(db.experts)) db.experts = [];
+  for (const e of SAMPLE_EXPERTS) if (!findExpert(e.id)) db.experts.push({...clone(e), role: 'expert', email: '', status: 'active', source: 'sample'});
+}
 function seedStore() {
   const now = Date.now(), ago = d => new Date(now - d * DAY).toISOString();
-  db = {v: 2, seq: {case: 0, problem: 0}, cases: [], problems: [], log: [], config: clone(DEFAULT_CONFIG)};
+  db = {v: 2, seq: {case: 0, problem: 0}, cases: [], problems: [], log: [], experts: [], config: clone(DEFAULT_CONFIG)};
+  addSampleExperts();
   for (const c of baseChallenges) { const p = sampleProblem(c); db.problems.push(p); addLog('system', p.id, p.code, 'Nạp bài toán minh họa', '', p.createdAt); }
   const drafts = [
     {id: 'bt-m1', status: 'pending', at: ago(3), title: 'Quản lý lịch bảo trì hệ thống chiếu sáng công cộng', org: SAMPLE_OWNERS['bt-m1'][0], contact: SAMPLE_OWNERS['bt-m1'][1], sector: 'Dịch vụ công', area: 'Khu vực đô thị', desc: 'Sự cố đèn được báo qua nhiều kênh, chưa có lịch bảo trì chung.', beneficiary: 'Người dân', kpi: 'Giảm thời gian từ khi báo sự cố đến khi khắc phục', data: 'Mô tả danh mục tuyến đèn và lịch bảo trì', need: 'Quy trình và công cụ theo dõi sự cố', criteria: 'Theo 5 tiêu chí thẩm định', visibility: 'Công khai'},
