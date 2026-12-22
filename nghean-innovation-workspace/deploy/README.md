@@ -1,6 +1,6 @@
-# Làm việc và deploy staging
+# Làm việc và deploy
 
-Mã đi theo một đường: nhánh riêng → PR → `main` trên GitHub → staging. Không sửa trong thư mục gốc của repo và không chép tay lên máy chủ.
+Mã đi theo một đường: nhánh riêng → PR → `main` trên GitHub → dev. Không sửa trong thư mục gốc của repo và không chép tay lên máy chủ.
 
 ## Mỗi phiên làm một nhánh ngắn
 
@@ -30,7 +30,7 @@ Gửi số PR cho phiên DevOps. PR xung đột thì phiên mở PR tự rebase 
 
 ```bash
 gh pr merge <số> --squash --delete-branch
-nghean-innovation-workspace/deploy/staging.sh
+nghean-innovation-workspace/deploy/deploy.sh dev
 ```
 
 Script lấy mã từ commit trên `origin/main`, chạy `node --test`, sao lưu `dist`, `server`, `compose.yaml` và cơ sở dữ liệu, chép lên, chỉ khởi động lại khi `server/` hoặc `compose.yaml` đổi, rồi so từng file trên trang thật. Máy chủ mới không chạy được thì script tự trả lại bản cũ.
@@ -38,25 +38,34 @@ Script lấy mã từ commit trên `origin/main`, chạy `node --test`, sao lưu
 - Bản đang chạy: file `DEPLOYED` trong thư mục ứng dụng trên máy chủ.
 - Máy chạy script cần khóa SSH và `git config staging.ssh <user@host>`. Địa chỉ máy chủ không ghi trong repo.
 
-- `deploy/staging.sh --try` mở thử máy chủ với `.env` hiện tại trong một container tạm, cơ sở dữ liệu trống. Dùng sau khi sửa `.env`, trước `docker compose up -d`. Mỗi lần deploy cũng tự chạy bước này với bản mới.
-- `deploy/staging.sh --check` chỉ so trang thật với bản đang chạy, không đổi gì. Dùng sau `docker compose up -d`.
+- `deploy/deploy.sh <môi trường> --try` mở thử máy chủ với `.env` hiện tại trong một container tạm, cơ sở dữ liệu trống. Dùng sau khi sửa `.env`, trước `docker compose up -d`. Mỗi lần deploy cũng tự chạy bước này với bản mới.
+- `deploy/deploy.sh <môi trường> --check` chỉ so trang thật với bản đang chạy, không đổi gì. Dùng sau `docker compose up -d`.
 
-## Địa chỉ quản trị riêng
+## Hai môi trường
 
-`STAFF_URL` trong `.env` là địa chỉ riêng của trang quản trị và chuyên gia, ví dụ `https://admin-stg-1p1ip.prismate.online`, không có `/` cuối. Để trống thì trang admin nằm chung với cổng như trước. Cùng container, cùng cơ sở dữ liệu.
+| | Cổng | Quản trị và chuyên gia | Thư mục trên máy chủ | Cổng máy chủ |
+|---|---|---|---|---|
+| `dev` | https://dev-1p1i.prismate.online | https://dev-admin-1p1i.prismate.online | `~/apps/1p1i-dev` | 18172 và 18173 |
+| `stg` | https://stg-1p1ip.prismate.online | chung với cổng | `~/apps/1p1ip` | 18171 |
 
-Bật theo thứ tự:
+- `dev` là nơi làm thật, việc mới lên đây. `stg` để bên ĐMST xem, chỉ deploy khi chủ dự án yêu cầu.
+- Hai môi trường tách hẳn: container, `.env`, cơ sở dữ liệu và bản sao lưu riêng. Không chép dữ liệu hay tài khoản giữa hai bên.
+- Địa chỉ ghi ở đầu `deploy.sh` và trong `.env`. Hai nơi khác nhau thì script dừng, vì sai `SITE_URL` làm liên kết đặt lại mật khẩu dẫn sang môi trường khác.
+- Có `STAFF_URL` thì `check.sh` kiểm từng file ở cả hai địa chỉ: cổng không phục vụ file admin nào, địa chỉ quản trị chỉ phục vụ trang đăng nhập và các file dùng chung cho khách, API cán bộ và khung tài khoản xem thử chỉ có ở địa chỉ quản trị.
+- Trên Cloudflare không đặt HTTP Host Header: máy chủ phân biệt hai địa chỉ bằng Host.
 
-1. Deploy bản máy chủ đã hiểu `STAFF_URL`, chưa đặt biến. Người dùng không thấy gì đổi.
-2. Trên Cloudflare, trong tunnel đang phục vụ cổng, thêm public hostname trỏ tới đúng dịch vụ của cổng (`http://127.0.0.1:18171`), không đặt HTTP Host Header: máy chủ phân biệt hai địa chỉ bằng Host.
-3. Nhờ cán bộ mở trang admin ở địa chỉ cũ và bấm nút tải dữ liệu nếu trang có hiện. Dữ liệu cũ lưu trong trình duyệt không theo sang địa chỉ mới.
-4. Báo cán bộ và chuyên gia rằng họ sẽ đăng nhập lại ở địa chỉ mới.
-5. Thêm `STAFF_URL` vào `.env`, rồi chạy `deploy/staging.sh --try <địa chỉ>`. Chưa đạt thì **không** chạy `up -d`: máy chủ từ chối khởi động với giá trị sai, và cả cổng cũng ngừng.
-6. Chạy `docker compose up -d` (`restart` không nạp lại `.env`), xem `docker compose ps`, rồi chạy `deploy/staging.sh --check <địa chỉ>`. Lệnh này báo lỗi nếu container không nhận đúng địa chỉ đó. Có lỗi thì xóa biến và chạy lại `docker compose up -d`.
+Mỗi thư mục có `.env` (quyền 600). `dev` gồm `SITE_URL`, `STAFF_URL` (dạng `https://ten-mien`, không có `/` cuối), `WEB_PORT=18172`, `NOINDEX=1` (chặn công cụ tìm kiếm lập chỉ mục), và thêm file `compose.override.yaml` cho cổng thứ hai:
 
-Tắt: xóa biến, chạy `--try ""`, `docker compose up -d`, rồi `--check ""`.
+```yaml
+services:
+  web:
+    ports:
+      - "127.0.0.1:18173:80"
+```
 
-Script đọc `STAFF_URL` từ container đang chạy. Khi có biến này, `deploy/check.sh` kiểm từng file ở cả hai địa chỉ: cổng không phục vụ file admin nào, địa chỉ quản trị chỉ phục vụ trang đăng nhập và các file dùng chung cho khách, API cán bộ và khung tài khoản xem thử chỉ có ở địa chỉ quản trị.
+Hai file này chỉ có trên máy chủ; script không đọc hay ghi chúng.
+
+Đổi địa chỉ hay `.env`: sửa `.env`, chạy `deploy.sh <môi trường> --try`. Chưa đạt thì **không** chạy `up -d`: máy chủ từ chối khởi động với giá trị sai, và cả cổng cũng ngừng. Đạt rồi thì chạy `docker compose up -d` (`restart` không nạp lại `.env`) và `deploy.sh <môi trường> --check`.
 
 ## Tài khoản xem thử trên staging
 
@@ -89,7 +98,7 @@ Khi `DEMO_EMAIL` còn đặt, máy chủ không cho lưu hay xóa tài khoản n
 ## Quay lại bản cũ
 
 ```bash
-nghean-innovation-workspace/deploy/staging.sh --rollback <commit>
+nghean-innovation-workspace/deploy/deploy.sh <môi trường> --rollback <commit>
 ```
 
 **Lệnh này chỉ đổi mã, không đổi cơ sở dữ liệu.** Tài khoản và dữ liệu tạo sau lần deploy đó vẫn còn. Khi máy chủ mới không chạy được, script tự trả lại mã cũ và cũng không đụng tới dữ liệu.
