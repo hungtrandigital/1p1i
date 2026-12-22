@@ -231,7 +231,7 @@ async function manageAccount(act, id) {
   const restore = keepDrafts(); render(); showRescue(restore());
   if (r.error) return toast(r.error, true);
   if (act !== 'invite') return toast(act === 'revoke' ? 'Đã thu hồi liên kết' : 'Đã gỡ quyền');
-  $('#dialog').innerHTML = `<h2 id="dialog-title">Liên kết mời ${esc(e.name)}</h2><p>Chỉ hiện một lần. Dùng được một lần, hết hạn ${moment(r.expiresAt)}. Ai có liên kết này đều nhận được quyền, nên hãy gửi riêng cho chuyên gia.</p><label class="field"><span>Liên kết</span><input type="text" id="invite-link" readonly value="${esc(new URL('index.html#expert-invite/' + r.token, location.href).href)}"></label><div class="row end"><button type="button" class="btn secondary" data-act="cancel">Đóng</button><button type="button" class="btn primary" data-act="copy-invite">Sao chép</button></div>`;
+  $('#dialog').innerHTML = `<h2 id="dialog-title">Liên kết mời ${esc(e.name)}</h2><p>Chỉ hiện một lần. Dùng được một lần, hết hạn ${moment(r.expiresAt)}. Ai có liên kết này đều nhận được quyền, nên hãy gửi riêng cho chuyên gia.</p><label class="field"><span>Liên kết</span><input type="text" id="invite-link" readonly value="${esc(new URL('index.html#expert-invite/' + r.token, r.site || location.href).href)}"></label><div class="row end"><button type="button" class="btn secondary" data-act="cancel">Đóng</button><button type="button" class="btn primary" data-act="copy-invite">Sao chép</button></div>`;
   $('#dialog').classList.remove('wide'); $('#dialog').showModal(); $('#invite-link').select();
 }
 async function copyInvite() {
@@ -243,7 +243,7 @@ async function copyInvite() {
    ended: đã đăng xuất, giữ phần chưa lưu trong bộ nhớ của tab (held), chỉ trả lại khi đúng tài khoản đó đăng nhập lại. */
 let held = null, removed = false;
 const LOCKED = {
-  ended: () => ['Phiên đăng nhập đã kết thúc', held.drafts.length || held.rescue ? 'Phần bạn chưa lưu được giữ tạm trong tab này. Đăng nhập lại ở tab mới bằng đúng tài khoản, rồi quay lại đây để làm tiếp.' : 'Đăng nhập lại để tiếp tục.', `<a class="btn primary" href="index.html#login/admin"${held.drafts.length || held.rescue ? ' target="_blank" rel="noopener"' : ''}>Đăng nhập lại</a>`],
+  ended: () => ['Phiên đăng nhập đã kết thúc', held.drafts.length || held.rescue ? 'Phần bạn chưa lưu được giữ tạm trong tab này. Đăng nhập lại ở tab mới bằng đúng tài khoản, rồi quay lại đây để làm tiếp.' : 'Đăng nhập lại để tiếp tục.', `<a class="btn primary" href="admin.html"${held.drafts.length || held.rescue ? ' target="_blank" rel="noopener"' : ''}>Đăng nhập lại</a>`],
   switched: () => ['Trình duyệt đang dùng tài khoản khác', 'Dữ liệu của tài khoản trước đã được xóa khỏi trang này.', '<a class="btn primary" href="admin.html">Mở lại trang</a>'],
   gone: expert => [expert ? 'Bạn không còn quyền chuyên gia' : 'Bạn không còn quyền quản trị', expert ? REFUSED.expert_only + ' Phiếu đã gửi vẫn được giữ.' : 'Liên hệ người vận hành nếu bạn cần tiếp tục.', '']
 };
@@ -253,7 +253,8 @@ function lock(why, expert) {
   main.innerHTML = ''; $('#dialog').innerHTML = ''; if ($('#dialog').open) $('#dialog').close();
   $('#nav').innerHTML = ''; $('#actor').innerHTML = ''; $('.role').hidden = true; $('.poc').textContent = ''; $('#toast').textContent = ''; $('#toast').className = '';
   const [title, text, link] = LOCKED[why](expert);
-  main.innerHTML = `<section class="panel"><h1>${title}</h1><p>${text}</p><p class="row gap">${link}<a class="btn secondary" href="index.html">Về cổng công khai</a></p></section>`;
+  main.innerHTML = `<section class="panel"><h1>${title}</h1><p>${text}</p><p class="row gap">${link}<a class="btn secondary" href="index.html">Về cổng công khai</a>${apart && why !== 'ended' ? '<button type="button" class="btn secondary" data-act="signout">Đăng xuất</button>' : ''}</p></section>`;
+  $('#signout').hidden = true;
   setTitle();
 }
 /* Gọi sau mỗi lần nói chuyện với máy chủ. true: trang đã khóa, dừng việc đang làm. */
@@ -265,6 +266,28 @@ function locked() {
   lock(why, expert);
   if (why === 'gone') addRescue(joined(rescue, ...draftText(drafts)));
   return true;
+}
+/* Đăng xuất ở địa chỉ quản trị riêng: kết thúc phiên trên máy chủ, xóa trang này và các tab khác cùng địa chỉ.
+   Tab khác đang có chữ chưa lưu thì khóa như khi hết phiên, chữ chỉ hiện lại cho đúng tài khoản đó. */
+let leaving = false;
+const tabs = globalThis.BroadcastChannel && new BroadcastChannel('iw-admin');
+const toSignIn = () => { leaving = true; document.body.replaceChildren(); location.replace('staff-login.html'); };
+if (tabs) tabs.onmessage = () => {
+  if (leaving || held) return;
+  if (!remote) return toSignIn();
+  remote.out ||= 'ended'; if (!saving) locked();
+};
+async function signOut(b) {
+  if (saving) return toast('Đang lưu. Hãy đợi lưu xong rồi đăng xuất.', true);
+  const unsaved = sheetForm()?.dataset.unsaved || unsent().length || $('.rescue')?.value;
+  if (unsaved && !confirm('Có nội dung chưa lưu trên trang này. Đăng xuất sẽ làm mất phần đó. Bạn vẫn muốn đăng xuất?')) return;
+  b.disabled = true;
+  try { await request('POST', '/logout', {}); } catch (e) {
+    b.disabled = false; const m = 'Chưa đăng xuất được. ' + explain(e);
+    if (covered()) $('#cover p').textContent = m; else toast(m, true);
+    return;
+  }
+  tabs?.postMessage('out'); toSignIn();
 }
 /* Đang khóa vì hết phiên: đúng người đăng nhập lại thì trả lại trang và phần chưa lưu, người khác thì bỏ hẳn. */
 let returning = false;
@@ -760,6 +783,7 @@ document.addEventListener('click', e => {
   else if (act === 'bulk') runBulk(value);
   else if (['invite', 'revoke', 'unlink'].includes(act)) manageAccount(act, id);
   else if (act === 'copy-invite') copyInvite();
+  else if (act === 'signout') signOut(b);
   else if (act === 'print') window.print();
   else if (act === 'export') exportCSV();
   else if (act === 'reload-view') { const restore = keepDrafts(); render(); showRescue(restore()); }
@@ -795,7 +819,7 @@ $('#actor').addEventListener('change', e => {
   actor = findActor(e.target.value); sessionStorage.setItem('admin-actor', actor.id);
   shownCase = null; Object.assign(filters, NO_FILTER); render(); after();
 });
-window.addEventListener('beforeunload', e => { if (saving || sheetForm()?.dataset.unsaved || unsent().length || held?.drafts.length || held?.rescue) e.preventDefault(); });
+window.addEventListener('beforeunload', e => { if (!leaving && (saving || sheetForm()?.dataset.unsaved || unsent().length || held?.drafts.length || held?.rescue)) e.preventDefault(); });
 window.addEventListener('hashchange', () => { if (!db) return; const after = leave(); if ($('#dialog').open) $('#dialog').close(); render(); after(); scrollTo(0, 0); });
 window.addEventListener('storage', e => {
   if (remote || !db) return;
@@ -833,7 +857,7 @@ const cover = $('#cover'), covered = () => document.documentElement.classList.co
 /* Tiêu đề tab có tên hồ sơ nên cũng phải che. */
 const setTitle = () => { document.title = (!covered() && $('#main h1')?.textContent || 'Quản trị') + ' · Quản trị InnovationWorks'; };
 function hide(failed) {
-  cover.innerHTML = failed ? '<h2 id="cover-title">Chưa kiểm tra được phiên đăng nhập</h2><p>Nội dung được ẩn cho tới khi kết nối lại với máy chủ. Phần bạn đang gõ vẫn còn.</p><div class="row end"><button type="button" class="btn primary" id="recheck">Thử lại</button></div>' : '<h2 id="cover-title" class="soon">Đang kiểm tra phiên đăng nhập</h2>';
+  cover.innerHTML = failed ? '<h2 id="cover-title">Chưa kiểm tra được phiên đăng nhập</h2><p>Nội dung được ẩn cho tới khi kết nối lại với máy chủ. Phần bạn đang gõ vẫn còn.</p><div class="row end">' + (apart ? '<button type="button" class="btn secondary" data-act="signout">Đăng xuất</button>' : '') + '<button type="button" class="btn primary" id="recheck">Thử lại</button></div>' : '<h2 id="cover-title" class="soon">Đang kiểm tra phiên đăng nhập</h2>';
   if (!covered()) typingAt = document.activeElement;
   if (!cover.open) cover.showModal();
   document.documentElement.classList.add('away'); setTitle();
@@ -860,14 +884,15 @@ addEventListener('pageshow', e => { if (e.persisted) recheck(); });
 addEventListener('online', recheck);
 function begin() {
   actor = pickActor(sessionStorage.getItem('admin-actor'));
-  $('.role').hidden = !!remote?.expert;
+  $('.role').hidden = !!remote?.expert; $('#signout').hidden = !apart;
   $('.poc').textContent = remote?.expert ? 'Tài khoản ' + remote.account + '. Hồ sơ là thông tin riêng của người gửi, chỉ dùng để thẩm định.' : remote ? 'Kho dùng chung, tài khoản ' + remote.account + '. Có thông tin thật của người gửi hồ sơ.' : demo ? 'Đang xem thử với dữ liệu mẫu. Tên người, đơn vị là hư cấu. Thao tác chỉ lưu trên trình duyệt này.' : 'Dữ liệu minh họa, tên người và đơn vị là hư cấu. Thao tác chỉ lưu trên trình duyệt này.';
   render();
   if (remote) noteOnce(remote.warning);
   if (remote && document.hidden) hide(); // tab mở ở nền, chưa xem lần nào: không có visibilitychange
 }
 connect().then(begin).catch(e => {
-  console.error(e);
+  if (leaving || apart && e.status === 401) return toSignIn();
+  console.error(e); try { apart ||= localStorage.getItem('iw-apart') === '1'; } catch (x) { } $('#signout').hidden = !apart; // /me lỗi thì chưa biết, dựa vào lần đăng nhập ở trang riêng
   $('.poc').textContent = '';
   $('#main').innerHTML = `<section class="panel"><h1>Chưa mở được trang quản trị</h1><p>${esc(explain(e))}</p><button type="button" class="btn secondary" id="retry">Tải lại trang</button></section>`;
   $('#retry').onclick = () => location.reload();
