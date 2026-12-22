@@ -31,7 +31,7 @@ Cloudflare → cloudflared → nginx (`web/`) → tiến trình. nginx là conta
 - Mỗi địa chỉ một cổng và một thư mục trang: quản trị là bản build của `staff/`, làm trong Docker từ `package-lock.json`. Trang của cổng còn trống cho tới khi giao diện nối xong. Chỉ `/api/v1/` và `/healthz` được chuyển tới tiến trình của đúng địa chỉ đó; tên miền lạ nhận 421.
 - `http` sang `https` bằng 302, giữ đường dẫn và query; gửi dữ liệu qua `http` nhận 403 `origin_refused`; `/healthz` không chuyển. HSTS một ngày, `NOINDEX=1` trong `.env` chặn công cụ tìm kiếm, cùng CSP, nosniff, chặn nhúng khung, Referrer-Policy.
 - **Địa chỉ người dùng.** Người dùng tự viết được phần đầu `X-Forwarded-For`, còn Cloudflare luôn nối địa chỉ thật vào cuối (đo ngày 2026-12-22). nginx chỉ tin kết nối từ tunnel, lấy phần cuối, rồi ghi đè thành một địa chỉ. `TRUST_PROXY` đếm số địa chỉ cuối do proxy của mình ghi, nên ở đây là 1; đổi nginx sang nối thêm thì phải là 2. Đặt thêm proxy trước nginx cũng phải xem lại chỗ này, vì giới hạn đăng nhập sai tính theo địa chỉ.
-- **Vì sao hai tiến trình nghe `0.0.0.0`.** nginx ở container khác nên `127.0.0.1` không dùng được. Ai gọi thẳng tiến trình thì tự khai được địa chỉ, nên phải chặn bằng mạng: hai mạng nối nginx với tiến trình không có container nào khác, và chỉ nginx mở cổng. `check` so toàn bộ cổng và thành viên từng mạng, khác thiết kế là báo lỗi. Người đã vào được máy chủ vẫn gọi thẳng được địa chỉ container.
+- **Ai gọi thẳng được tiến trình thì tự khai được địa chỉ và vượt giới hạn đăng nhập.** Vì vậy mỗi tiến trình chỉ nghe ở một địa chỉ cố định trên mạng riêng nối nó với nginx; PostgreSQL, ClamAV và container chạy lệnh một lần không gọi tới được. ClamAV có mạng `scan` riêng với tiến trình cán bộ và đường tải mẫu virus riêng. `check` so địa chỉ đang nghe, mọi cổng mở trên máy chủ và thành viên từng mạng; khác thiết kế là báo lỗi. Người đã vào được máy chủ vẫn gọi thẳng được địa chỉ container.
 - Tệp gửi lên đi thẳng tới tiến trình, tối đa 20 MB như `MAX_FILE` của backend. Đổi một bên thì đổi cả hai.
 - nginx không ghi log truy cập; tiến trình đã ghi một dòng mỗi yêu cầu API, không có IP.
 
@@ -45,7 +45,7 @@ Cloudflare → cloudflared → nginx (`web/`) → tiến trình. nginx là conta
 - `backups/`: mỗi bản có cơ sở dữ liệu, tệp, số dòng từng bảng và mã băm. Bản quá 14 ngày bị xóa ở lần sao lưu hoặc deploy kế tiếp, luôn giữ 5 bản mới nhất. Bản sao lưu chứa dữ liệu cá nhân và nằm cùng ổ đĩa với dữ liệu thật.
 - Mỗi lần khôi phục tạo cụm PostgreSQL và kho tệp mới; volume cũ giữ nguyên và hiện ở `status`. Volume cũ cũng chứa dữ liệu cá nhân: kiểm xong thì xóa tay bằng `docker volume rm`.
 - Giới hạn: PostgreSQL 1 GB RAM và 2 CPU, mỗi tiến trình 512 MB và 1 CPU, nginx 128 MB, ClamAV 3 GB và 1 CPU.
-- Mạng `10.251.7.0` tới `10.251.7.95`, khai sẵn vì máy chủ gần hết dải mạng mặc định của Docker. Cơ sở dữ liệu và tiến trình cổng không mở cổng, không ra được Internet, và cổng không gọi thẳng được tiến trình cán bộ.
+- Mạng `10.251.7.0/25`, khai sẵn vì máy chủ gần hết dải mạng mặc định của Docker. Cơ sở dữ liệu và tiến trình cổng không mở cổng, không ra được Internet, và cổng không gọi thẳng được tiến trình cán bộ.
 
 ## Khi chuyển từng địa chỉ
 

@@ -135,12 +135,18 @@ check() {
     x=$(docker compose exec -T $a env </dev/null | sed -n 's/=.*//p' | grep -E '_DATABASE_URL$|PASSWORD' || true)
     [ "$x" = "$([ $a = web ] || echo "$(tr a-z A-Z <<<$a)_DATABASE_URL")" ] || no "$a thấy các biến: $(echo $x)"
   done
-  # Tiến trình nghe 0.0.0.0 trong container nên an toàn nhờ mạng: cả bộ chỉ được mở đúng hai cổng của nginx, trên 127.0.0.1.
+  # Ai gọi thẳng được tiến trình thì tự khai được địa chỉ và vượt giới hạn đăng nhập, nên nó chỉ nghe trên mạng nối với nginx.
+  for a in portal:62 staff:78; do
+    x=$(docker compose exec -T ${a%:*} netstat -ltn </dev/null | awk '$4 !~ /^127\./ && $6 == "LISTEN" {print $4}' | sort | xargs)
+    [ "$x" = "$(get NET).${a#*:}:8080" ] || no "${a%:*} nghe ở: $x"
+  done
+  # Cả bộ chỉ được mở đúng hai cổng của nginx, trên 127.0.0.1.
   x=$(docker ps -q --filter "label=com.docker.compose.project=$(get PROJECT)" | xargs docker inspect -f '{{$n := index .Config.Labels "com.docker.compose.service"}}{{range $p, $l := .NetworkSettings.Ports}}{{range $l}}{{$n}} {{.HostIp}}:{{.HostPort}} {{$p}}{{"\n"}}{{end}}{{end}}{{if eq .HostConfig.NetworkMode "host"}}{{$n}} dùng mạng của máy chủ{{"\n"}}{{end}}' | sed '/^$/d' | sort)
   [ "$x" = "$(printf '%s\n' "web 127.0.0.1:$(get PORTAL_PORT) 8081/tcp" "web 127.0.0.1:$(get STAFF_PORT) 8082/tcp" | sort)" ] || no "cổng mở trên máy chủ khác thiết kế: $(tr '\n' ';' <<<"$x")"
-  for a in "portal-web portal web" "staff-web staff web" "portal-db db portal" "staff-db db staff" "edge web"; do # lệnh run giữ khóa nên không có container tool lúc kiểm
-    x=$(docker network inspect -f '{{range .Containers}}{{.Name}}{{"\n"}}{{end}}' "$(get PROJECT)_${a%% *}" | sed "/^$/d; s/^$(get PROJECT)-//; s/-1$//" | sort | xargs)
-    [ "$x" = "${a#* }" ] || no "mạng ${a%% *} có: $x"
+  for a in "portal-web portal web" "staff-web staff web" "portal-db db portal" "staff-db db staff" "edge web" "out staff" "scan staff" "signatures"; do # lệnh run giữ khóa nên không có container tool lúc kiểm
+    [ -z "$(docker compose ps -q clamav)" ] || case $a in scan*) a="scan clamav staff";; signatures) a="signatures clamav";; esac
+    x=$(docker network inspect -f '{{range .Containers}}{{.Name}}{{"\n"}}{{end}}' "$(get PROJECT)_${a%% *}" 2>/dev/null | sed "/^$/d; s/^$(get PROJECT)-//; s/-1$//" | sort | xargs)
+    [ "$a" = "${a%% *}${x:+ $x}" ] || no "mạng ${a%% *} có: $x"
   done
   [ "$(sql "SELECT has_table_privilege('iw_portal','public.staff_accounts','SELECT') OR has_table_privilege('iw_portal','public.reviews','SELECT') OR EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('iw_owner','iw_portal','iw_staff') AND rolsuper)")" = f ] || no "quyền cơ sở dữ liệu rộng hơn thiết kế"
   [ $bad = 0 ] && echo "Đạt: bản $t ở cổng $(get PORTAL_PORT) và $(get STAFF_PORT)"; return $bad

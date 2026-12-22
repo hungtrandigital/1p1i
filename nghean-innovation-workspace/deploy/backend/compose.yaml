@@ -22,7 +22,7 @@ x-app: &app
   stop_grace_period: 30s # tiến trình tự dừng êm trong tối đa 25 giây
   depends_on: {db: {condition: service_healthy}}
   healthcheck:
-    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+    test: ["CMD-SHELL", "wget -q -O /dev/null http://$$HOST:8080/healthz"]
     interval: 10s
     timeout: 5s
     retries: 3
@@ -81,17 +81,18 @@ services:
   portal:
     <<: *app
     env_file: [secrets/portal.env, config/common.env, {path: config/portal.env, required: false}]
-    environment: {APP: portal, HOST: 0.0.0.0, PORT: "8080", TRUST_PROXY: "1", FILES_DIR: /data/files, PORTAL_URL: "${PORTAL_URL:?}"}
+    # HOST là địa chỉ của chính nó trên mạng nối với nginx: không nghe ở mạng nào khác, nên chỉ nginx gọi được.
+    environment: {APP: portal, HOST: "${NET:?}.62", PORT: "8080", TRUST_PROXY: "1", FILES_DIR: /data/files, PORTAL_URL: "${PORTAL_URL:?}"}
     volumes: [files:/data/files]
-    networks: [portal-db, portal-web]
+    networks: {portal-db: {}, portal-web: {ipv4_address: "${NET}.62"}}
 
   staff:
     <<: *app
     env_file: [secrets/staff.env, config/common.env, {path: config/staff.env, required: false}]
-    environment: {APP: staff, HOST: 0.0.0.0, PORT: "8080", TRUST_PROXY: "1", FILES_DIR: /data/files, OUTBOX_DIR: /data/outbox, STAFF_URL: "${STAFF_URL:?}", PORTAL_URL: "${PORTAL_URL:?}"} # thư gửi tác giả cần địa chỉ cổng
+    environment: {APP: staff, HOST: "${NET:?}.78", PORT: "8080", TRUST_PROXY: "1", FILES_DIR: /data/files, OUTBOX_DIR: /data/outbox, STAFF_URL: "${STAFF_URL:?}", PORTAL_URL: "${PORTAL_URL:?}"} # thư gửi tác giả cần địa chỉ cổng
     # Hộp thư thử của gói email; chỉ tiến trình cán bộ chạy việc nền nên cổng không thấy thư mục này.
     volumes: [files:/data/files, outbox:/data/outbox]
-    networks: [staff-db, staff-web, out]
+    networks: {staff-db: {}, staff-web: {ipv4_address: "${NET}.78"}, scan: {}, out: {}}
 
   # Lệnh chạy một lần bằng tài khoản chủ bảng: migration, dữ liệu mẫu, tạo cán bộ đầu tiên. Không tự khởi động.
   tool:
@@ -116,7 +117,7 @@ services:
     cpus: 1
     pids_limit: 200
     volumes: [clamav:/var/lib/clamav]
-    networks: [out]
+    networks: [scan, signatures]
 
 # external: `docker compose down -v` không xóa được dữ liệu. Tên thật nằm trong .env vì mỗi lần khôi phục dùng volume mới.
 volumes:
@@ -125,7 +126,7 @@ volumes:
   outbox: {external: true, name: "${PROJECT}-outbox"}
   clamav: {external: true, name: "${PROJECT}-clamav"}
 
-# Khai dải mạng nhỏ vì máy chủ gần hết dải mặc định của Docker. Chỉ edge (cho tunnel vào) và out (cho gửi thư, tải mẫu virus) nối ra ngoài.
+# Khai dải mạng nhỏ vì máy chủ gần hết dải mặc định của Docker. Nối ra ngoài chỉ có edge (tunnel vào), out (cán bộ gửi thư) và signatures (ClamAV tải mẫu).
 networks:
   edge: {ipam: {config: [{subnet: "${NET:?}.0/28", gateway: "${NET}.1"}]}} # tunnel vào qua đúng địa chỉ .1, nginx chỉ tin địa chỉ đó
   portal-db: {internal: true, ipam: {config: [{subnet: "${NET}.16/28"}]}}
@@ -133,3 +134,5 @@ networks:
   portal-web: {internal: true, ipam: {config: [{subnet: "${NET}.48/28"}]}}
   staff-web: {internal: true, ipam: {config: [{subnet: "${NET}.64/28"}]}}
   out: {ipam: {config: [{subnet: "${NET}.80/28"}]}}
+  scan: {internal: true, ipam: {config: [{subnet: "${NET}.96/28"}]}}
+  signatures: {ipam: {config: [{subnet: "${NET}.112/28"}]}}

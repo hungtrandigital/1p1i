@@ -53,6 +53,12 @@ want "kiểm lại độc lập" run check; want "bản cũ không bị ảnh h�
 on 'cd apps/1p1i-dev-api && printf "services:\n  staff:\n    networks: [staff-web, edge]\n    ports: [\"0.0.0.0:18199:8080\"]\n" > compose.override.yaml && docker compose up -d --wait staff 2>/dev/null' </dev/null
 deny "mở thêm một cổng thì lệnh kiểm báo lỗi" "cổng mở trên máy chủ khác thiết kế" run check; grep -q 'mạng edge có: staff web' "$t/out" && ok "nối thêm mạng cũng bị báo" || no "nối thêm mạng"
 on 'cd apps/1p1i-dev-api && rm compose.override.yaml && docker compose up -d --wait staff 2>/dev/null' </dev/null; want "gỡ ra thì đạt lại" run check
+from() { on "docker run --rm --network 1p1i-dev-api_$1 \$(sed -n 's/^TAG=/iw-backend:/p' apps/1p1i-dev-api/.env) wget -T 3 -O - http://$2:8080/healthz" </dev/null; }
+for m in scan staff-db out; do from $m staff >"$t/out" 2>&1 && no "mạng $m gọi được tiến trình cán bộ" || ok "mạng $m không gọi được tiến trình cán bộ"; from $m 10.251.7.78 >"$t/out" 2>&1 && no "mạng $m gọi được bằng địa chỉ" || ok "mạng $m không gọi được cả bằng địa chỉ"; done
+want "mạng của nginx thì gọi được (phép thử trên có giá trị)" from staff-web staff
+on 'cd apps/1p1i-dev-api && printf "services:\n  staff:\n    environment: {HOST: 0.0.0.0}\n" > compose.override.yaml && docker compose up -d --wait staff 2>/dev/null' </dev/null
+deny "tiến trình nghe mọi mạng thì lệnh kiểm báo lỗi" "staff nghe ở: " run check; from scan staff >/dev/null 2>&1 && ok "và đúng là khi đó mạng quét gọi được" || no "phép thử mạng không phân biệt được"
+on 'cd apps/1p1i-dev-api && rm compose.override.yaml && docker compose up -d --wait staff 2>/dev/null' </dev/null; want "trả lại thì đạt" run check
 want "nạp dữ liệu mẫu" run run scripts/sample.ts load; run run scripts/sample.ts load >/dev/null 2>&1 && no "nạp hai lần" || ok "nạp lần hai bị từ chối"
 [ "$(on 'stat -c %a apps/1p1i-dev-api/private/sample-accounts.txt')" = 600 ] && ok "tệp mật khẩu mẫu quyền 600" || no "quyền tệp mẫu"
 # Đăng nhập thật bằng một tài khoản mẫu; mật khẩu không ra khỏi máy chủ giả.
