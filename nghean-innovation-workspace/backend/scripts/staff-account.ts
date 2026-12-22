@@ -1,4 +1,4 @@
-/* Tạo tài khoản cán bộ hoặc quản trị kỹ thuật từ dòng lệnh máy chủ, cho những người đầu tiên khi chưa ai mời được ai:
+/* Tạo tài khoản cán bộ hoặc quản trị kỹ thuật từ dòng lệnh máy chủ, cho người đầu tiên của mỗi loại khi chưa ai mời được ai. Đã có người đang hoạt động thì lệnh từ chối: người sau được mời trong trang quản trị:
    npm run staff-account -- --email a@don-vi.vn --name "Họ tên" --roles coordinator,authority --unit "Tên đơn vị" [--create-centre]
    Mật khẩu do lệnh sinh, ghi vào một tệp chỉ chủ tiến trình đọc được; không nhận qua tham số, không in ra màn hình. */
 import {mkdir, rm, writeFile} from 'node:fs/promises';
@@ -24,6 +24,8 @@ export async function createStaff(db: Db, x: NewStaff, save: (login: string, pas
     /* Hai lệnh chạy cùng lúc không tạo hai đơn vị trùng tên. */
     await sql`SELECT pg_advisory_xact_lock(hashtext('iw_staff_account'))`.execute(tx);
     if (await tx.selectFrom('staff_accounts').select('id').where(q => q.or([q('email', '=', login.value), q('login', '=', login.value)])).executeTakeFirst()) throw new Refused('Email này đã có tài khoản làm việc');
+    /* Hai loại tính riêng: quản trị kỹ thuật là người duy nhất mời được cán bộ, nên có cán bộ rồi vẫn phải tạo được quản trị kỹ thuật đầu tiên, và ngược lại. */
+    const kind = tech ? 'tech' as const : 'officer' as const; if (await tx.selectFrom('staff_accounts').select('id').where('kind', '=', kind).where('status', '=', 'active').limit(1).executeTakeFirst()) throw new Refused(`Đã có ${tech ? 'quản trị kỹ thuật' : 'cán bộ'} đang hoạt động. Lệnh này chỉ tạo người đầu tiên; người sau được mời trong trang quản trị`);
     let unit: string | null = null;
     if (unitName) {
       const found = await tx.selectFrom('org_units').select('id').where('name', '=', unitName).where('active', '=', true).execute(); if (found.length > 1) throw new Refused('Có nhiều đơn vị cùng tên này');
@@ -32,7 +34,7 @@ export async function createStaff(db: Db, x: NewStaff, save: (login: string, pas
       unit = found[0]?.id ?? (await tx.insertInto('org_units').values({name: unitName, kind: 'centre', sees_all: true}).returning('id').executeTakeFirstOrThrow()).id;
       if (!found.length) await audit(tx, by, {action: 'unit.create', subject: ['unit', unit]});
     }
-    const kind = tech ? 'tech' : 'officer', {id} = await tx.insertInto('staff_accounts').values({kind, login: login.value, email: login.value, name, org_unit_id: unit, status: 'active', password_hash: hash}).returning('id').executeTakeFirstOrThrow();
+    const {id} = await tx.insertInto('staff_accounts').values({kind, login: login.value, email: login.value, name, org_unit_id: unit, status: 'active', password_hash: hash}).returning('id').executeTakeFirstOrThrow();
     await tx.insertInto('staff_roles').values(roles.map(role => ({account_id: id, kind, role}))).execute(); await audit(tx, by, {action: 'staff.create', subject: ['staff', id], fields: roles});
     /* Ghi tệp trước khi xong giao dịch: không ghi được thì tài khoản cũng không tồn tại. */
     await save(login.value, password); return id;

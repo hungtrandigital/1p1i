@@ -12,8 +12,8 @@ npm run setup                # tạo .env: mật khẩu ngẫu nhiên, tên Dock
 docker compose up -d --wait  # PostgreSQL 18, chỉ nghe trên máy này, cổng DB_PORT trong .env
 npm run migrate              # bảng, hàng đợi, quyền; chạy lại được
 npm run check && npm test
+npm run staff-account -- --email toi@example.test --name "Tên tôi" --roles coordinator,authority --unit "Trung tâm thử" --create-centre   # chạy trước dữ liệu mẫu
 npm run sample -- load       # dữ liệu mẫu; mật khẩu ngẫu nhiên ở var/sample-accounts.txt
-npm run staff-account -- --email toi@example.test --name "Tên tôi" --roles coordinator,authority --unit "Trung tâm thử" --create-centre
 npm run portal               # địa chỉ ở PORTAL_URL trong .env
 npm run staff                # địa chỉ ở STAFF_URL trong .env
 ```
@@ -68,7 +68,7 @@ Không có bước build. Môi trường dev: cổng `https://dev-1p1i.prismate.
 3. **Migration**, mỗi lần deploy, trước khi đổi tiến trình: `node db/migrate.ts` với `OWNER_DATABASE_URL`. Có khóa nên hai lần chạy cùng lúc không hỏng. Mã thoát khác 0 thì dừng deploy. Không có lệnh lùi: sao lưu trước, hỏng thì khôi phục.
 4. **Chạy hai tiến trình**: `node main.ts` với biến ở bảng dưới. `SIGTERM` dừng êm trong tối đa 25 giây.
 5. **Dữ liệu mẫu**, chỉ ở dev: `node scripts/sample.ts load` với `APP_ENV=dev`, `STAFF_URL`, `OWNER_DATABASE_URL`, `FILES_DIR`, và `SAMPLE_ACCOUNTS_FILE` là tệp nhận mật khẩu, chỉ người vận hành đọc được. Mật khẩu không in ra màn hình; giao tệp cho người dùng rồi xóa.
-6. **Cán bộ đầu tiên**: `node scripts/staff-account.ts --email … --name "…" --roles coordinator,authority --unit "…"` với `STAFF_DATABASE_URL`. Đơn vị chưa có thì thêm `--create-centre`: tạo trung tâm mới, nơi được xem mọi hồ sơ. `--roles tech_admin` thì bỏ `--unit`. Lệnh sinh mật khẩu, ghi vào `STAFF_ACCOUNT_FILE` (mặc định `var/staff-account.txt`, quyền 0600), không nhận qua tham số và không in ra. Giao xong xóa tệp; tệp cũ còn đó thì lệnh từ chối chạy. Nếu có dữ liệu mẫu, đừng đặt người thật vào đơn vị mẫu, vì sẽ không xóa được dữ liệu mẫu.
+6. **Cán bộ đầu tiên**: `node scripts/staff-account.ts --email … --name "…" --roles coordinator,authority --unit "…"` với `STAFF_DATABASE_URL`. Đơn vị chưa có thì thêm `--create-centre`: tạo trung tâm mới, nơi được xem mọi hồ sơ. Quản trị kỹ thuật đầu tiên: chạy thêm một lần với email khác, `--roles tech_admin`, bỏ `--unit`. Mỗi loại chỉ tạo được một người: đã có cán bộ (hoặc quản trị kỹ thuật) đang hoạt động thì lệnh từ chối, người sau được mời trong trang quản trị. Tài khoản mẫu cũng tính, nên **ở dev chạy bước này trước bước 5**. Lệnh sinh mật khẩu, ghi vào `STAFF_ACCOUNT_FILE` (mặc định `var/staff-account.txt`, quyền 0600), không nhận qua tham số và không in ra. Giao xong xóa tệp; tệp cũ còn đó thì lệnh từ chối chạy. Nếu có dữ liệu mẫu, đừng đặt người thật vào đơn vị mẫu, vì sẽ không xóa được dữ liệu mẫu.
 7. **Kiểm**: `GET /healthz` trả 200 khi nối được cơ sở dữ liệu, không cần đúng `Host`.
 
 | Biến | Cổng | Cán bộ | Ghi chú |
@@ -81,7 +81,7 @@ Không có bước build. Môi trường dev: cổng `https://dev-1p1i.prismate.
 | `FILES_DIR` | có | có | **cùng một** thư mục bền cho cả hai, ghi được: cổng ghi tệp, cán bộ xóa tệp |
 | `APP_ENV` | dev | dev | chỉ đặt `dev` ở môi trường thử; staging và bản chính thức để trống |
 | `STAFF_MFA` | | tùy | mặc định `required`. `off` bỏ bước hai lớp, **chỉ dev** |
-| `MAIL_MODE`, `OUTBOX_DIR` | | tùy | mặc định `none`: thư nằm chờ trong hàng đợi. `outbox`: ghi thư ra thư mục, **chỉ dev**; mặc định `var/outbox` |
+| `MAIL_MODE`, `OUTBOX_DIR` | | tùy | mặc định `none`: thư nằm chờ trong hàng đợi. `outbox`: ghi thư ra thư mục, **chỉ dev**; mặc định `var/outbox`. Cần thêm `PORTAL_URL` cho tiến trình cán bộ, cũng phải là địa chỉ thử, để liên kết trong thư của tác giả trỏ đúng cổng |
 | `LOG_LEVEL` | tùy | tùy | mặc định `info`; log là JSON, một dòng mỗi yêu cầu |
 
 **`TRUST_PROXY` đếm phần tử, không đếm số lớp.** Mọi địa chỉ đứng trước số phần tử đó là do khách tự ghi được nên bị bỏ qua. Đi qua Cloudflare, cloudflared, nginx rồi tiến trình:
@@ -97,7 +97,7 @@ Không có bước build. Môi trường dev: cổng `https://dev-1p1i.prismate.
 
 **Hai thứ chỉ có ở dev.** `STAFF_MFA=off` và `MAIL_MODE=outbox` chỉ chạy khi `APP_ENV=dev` **và** địa chỉ của tiến trình là localhost hoặc bắt đầu bằng `dev-`. Thiếu một điều thì tiến trình dừng ngay lúc khởi động và báo tên biến.
 
-**Xem email trên dev.** Dev chưa có SMTP. Với `MAIL_MODE=outbox`, tiến trình cán bộ ghi mỗi thư thành một tệp `.txt` trong `OUTBOX_DIR`, kể cả thư của cổng. Thư có mã đăng nhập dùng một lần nên thư mục có quyền 0700, tệp 0600, tự xóa sau 7 ngày; không có đường web nào tới đó. Đặt thư mục trên ổ bền, riêng với `FILES_DIR`. Xem thư mới nhất: `ls -t "$OUTBOX_DIR" | head`, rồi `cat` tệp đó bằng tài khoản chạy tiến trình. Hiện chưa có gì ghi thư: nội dung thư tới cùng gói email.
+**Xem email trên dev.** Dev chưa có SMTP. Với `MAIL_MODE=outbox`, tiến trình cán bộ ghi mỗi thư thành một tệp `.txt` trong `OUTBOX_DIR`, kể cả thư của cổng. Thư có mã đăng nhập dùng một lần nên thư mục có quyền 0700, tệp 0600, tự xóa sau 7 ngày; không có đường web nào tới đó. Đặt thư mục trên ổ bền, riêng với `FILES_DIR`. Xem thư mới nhất: `ls -t "$OUTBOX_DIR" | head`, rồi `cat` tệp đó bằng tài khoản chạy tiến trình. Nội dung thư ở [modules/letters.ts](modules/letters.ts), địa chỉ trang mà thư dẫn tới ở [contracts/links.ts](contracts/links.ts). Tới gói 1 mới có lệnh thật xếp thư, nên trước đó hộp thư vẫn trống.
 
 **Sao lưu và khôi phục.** Sao lưu cả cơ sở dữ liệu (`pg_dump -Fc`) và `FILES_DIR`, tệp sau cơ sở dữ liệu. Khôi phục bằng `pg_restore --create` để giữ quyền ở mức cơ sở dữ liệu. Tự tạo cơ sở dữ liệu rồi mới khôi phục vào thì `PUBLIC` có lại quyền `TEMP` và `CONNECT`; khi đó phải chạy lại:
 

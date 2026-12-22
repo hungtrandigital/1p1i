@@ -38,7 +38,7 @@ Quy ước: khóa `uuid` v7; giờ `timestamptz`; **S** sửa được, có `ver
 | `portal_sessions`, `staff_sessions` | S | `token_hash`, `expires_at`, `last_seen_at`; bên cán bộ thêm `mfa_at` |
 | `password_issues` | T | mỗi lần đặt mật khẩu bên làm việc: `how` (`issued`, `reissued`, `invite`, `reset`, `self`), `issued_by`, `issued_at` |
 | `staff_login_limits` | S | số lần đăng nhập sai theo tên đăng nhập và theo địa chỉ; chỉ lưu mã băm |
-| `portal_tokens`, `staff_tokens` | S | mã dùng một lần, chỉ lưu băm. Mã được tạo trong việc nền lúc gửi email; hàng đợi chỉ chứa loại thư và ID. Mời cán bộ, chuyên gia: lệnh mời ghi trước một dòng `staff_tokens` với mã không ai biết để trạng thái đổi thành đã mời ngay; việc nền chỉ gửi, kèm một mã mới, khi dòng đó chưa bị thu hồi |
+| `portal_tokens`, `staff_tokens` | S | mã dùng một lần, chỉ lưu băm. Mã được tạo trong việc nền lúc gửi email; hàng đợi chỉ chứa loại thư và ID. Mời cán bộ, chuyên gia: lệnh mời ghi trước một dòng `staff_tokens` với mã không ai biết để trạng thái đổi thành đã mời ngay; việc nền chỉ gửi, kèm một mã mới, khi dòng đó chưa bị thu hồi. Hạn dùng: xác minh email 24 giờ, đặt lại mật khẩu 1 giờ, lời mời 7 ngày. Một người có thể có nhiều mã cùng loại còn hạn (gửi lại): nhận mã nào thì đánh dấu đã dùng mọi mã cùng loại của người đó; đổi email thì hủy mọi mã của email cũ. Thư không nêu mã hồ sơ hay nội dung |
 | `experts` | S | `name`, `title`, `org`, `field`, `sectors`, `email`, `phone`, `status`, `paused_by`, `account_id` |
 | `staff_portal_links` | S | tài khoản làm việc (hoặc chuyên gia chưa có tài khoản) và `portal_account_id` của cùng một người, `source` (`email`, `phone`, `declared`, `staff`) |
 
