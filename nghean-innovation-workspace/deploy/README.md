@@ -36,5 +36,40 @@ nghean-innovation-workspace/deploy/staging.sh
 Script lấy mã từ commit trên `origin/main`, chạy `node --test`, sao lưu `dist`, `server`, `compose.yaml` và cơ sở dữ liệu, chép lên, chỉ khởi động lại khi `server/` hoặc `compose.yaml` đổi, rồi so từng file trên trang thật. Máy chủ mới không chạy được thì script tự trả lại bản cũ.
 
 - Bản đang chạy: file `DEPLOYED` trong thư mục ứng dụng trên máy chủ.
-- Quay lại: `staging.sh --rollback <commit>`. Lệnh này chỉ đổi mã, không đổi dữ liệu. Bản sao cơ sở dữ liệu nằm trong thư mục sao lưu của từng lượt.
 - Máy chạy script cần khóa SSH và `git config staging.ssh <user@host>`. Địa chỉ máy chủ không ghi trong repo.
+
+## Quay lại bản cũ
+
+```bash
+nghean-innovation-workspace/deploy/staging.sh --rollback <commit>
+```
+
+**Lệnh này chỉ đổi mã, không đổi cơ sở dữ liệu.** Tài khoản và dữ liệu tạo sau lần deploy đó vẫn còn. Khi máy chủ mới không chạy được, script tự trả lại mã cũ và cũng không đụng tới dữ liệu.
+
+### Khi bản mới đã đổi cấu trúc cơ sở dữ liệu
+
+- PR đổi cấu trúc chỉ nên thêm bảng hoặc cột có giá trị mặc định, để mã cũ vẫn đọc và ghi được. Mô tả PR phải ghi mã của commit ngay trước đó có chạy được với cấu trúc mới không, và đã thử chưa.
+- Chạy được: chỉ quay lại mã. Để nguyên cột và bảng mới.
+- Không chạy được (đã xóa, đổi tên hoặc đổi nghĩa cột): sửa tiếp bằng một PR mới nếu có thể. Nếu buộc phải quay lại thì quay lại mã rồi khôi phục cơ sở dữ liệu như dưới đây.
+
+### Khôi phục cơ sở dữ liệu
+
+Mọi thứ người dùng ghi sau thời điểm sao lưu sẽ mất, và thiết bị đang mở có thể gửi lại bản dữ liệu của nó. Hỏi chủ dự án trước khi làm. Chạy trong thư mục ứng dụng trên máy chủ:
+
+```bash
+b=backups/<thư mục sao lưu>
+old=data/before-restore-$(date +%Y%m%d-%H%M%S)
+docker compose stop web
+mkdir -m 700 "$old" && mv data/innovationworks.db* "$old/"     # giữ bản hiện tại, gồm cả -wal và -shm
+install -m 600 "$b/innovationworks.db" data/innovationworks.db
+docker compose start web
+```
+
+Kiểm tra `/healthz` và đăng nhập thử. Chưa xóa `data/before-restore-*` cho tới khi chắc chắn không cần nữa.
+
+### Đã diễn tập ngày 22/12/2026
+
+- Tự trả bản cũ: đưa một máy chủ cố ý hỏng vào thư mục và container tạm. Script trả lại bản cũ, tài khoản cũ đăng nhập được.
+- Khôi phục cơ sở dữ liệu: cũng ở container tạm. Tài khoản tạo trước lúc sao lưu còn, tài khoản tạo sau đó mất, đăng ký mới được.
+- `--rollback` trên staging: quay về commit trước rồi đưa lại bản mới nhất.
+- Chưa thử: quay lại qua một lần đổi cấu trúc cơ sở dữ liệu.

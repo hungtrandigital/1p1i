@@ -60,7 +60,8 @@ put "$stage"
 if [ $restart = 1 ]; then docker compose up -d --force-recreate </dev/null; fi
 if ! healthy; then
   docker compose logs --tail 30 </dev/null; put "$b"; docker compose up -d --force-recreate </dev/null
-  echo "Bản mới không chạy được, đã trả lại bản cũ."; exit 1
+  if healthy; then echo "Bản mới không chạy được, đã trả lại bản cũ."; else echo "NGUY CẤP: bản cũ trả lại cũng không chạy. Sao lưu ở $b."; fi
+  exit 1
 fi
 echo "$sha $(date -Is)" > DEPLOYED
 echo "Sao lưu: ~/$1/$b"; [ $restart = 1 ] && echo "Đã khởi động lại máy chủ." || echo "Không cần khởi động lại."
