@@ -1,8 +1,8 @@
 import {sql, type RawBuilder, type Selectable} from 'kysely';
-import {PERMISSIONS, type Action, type Scope} from '../contracts/permissions.ts';
+import {PERMISSIONS, widest, type Action, type Scope} from '../contracts/permissions.ts';
 import {ERASED_CASE_ACTIONS} from '../contracts/states.ts';
 import type {Tx} from '../db/client.ts';
-import type {AssignmentsTable, CasesTable, ProblemsTable, ReviewRoundsTable} from '../db/types.ts';
+import type {AssignmentsTable, CasesTable, FilesTable, ProblemsTable, ReviewRoundsTable} from '../db/types.ts';
 import type {Actor} from './actor.ts';
 import {Problem} from './errors.ts';
 import {isOwnCase, isOwnProblem, self} from './own.ts';
@@ -59,6 +59,14 @@ export async function openRound(tx: Tx, who: Who, action: Action, id: string, mo
   const c = await openCase(tx, who, action, at.case_id, mode), q = tx.selectFrom('review_rounds').selectAll().where('id', '=', id), round = await (mode === 'write' ? q.forUpdate() : q).executeTakeFirstOrThrow();
   if (who.scope === 'unit_after_minutes' && !['minuted', 'decided'].includes(round.state)) throw new Problem('not_found');
   return {case: c, round};
+}
+/* Tệp của một hồ sơ. Bản quét phiếu giấy (cán bộ tải lên, không thuộc bản nộp nào) theo quyền xem phiếu: người có thẩm quyền chỉ mở được khi vòng dùng bản quét đó đã có biên bản, tác giả thì không bao giờ. */
+export const isScan = sql<boolean>`(f.uploaded_by_staff IS NOT NULL AND NOT EXISTS (SELECT 1 FROM case_version_files fv WHERE fv.file_id = f.id))`;
+export async function openFile(tx: Tx, who: Who, action: Action, id: string): Promise<Selectable<FilesTable>> {
+  const {rows: [row]} = await sql<Selectable<FilesTable> & {scan: boolean; round: string | null}>`SELECT f.*, ${isScan} AS scan, (SELECT a.round_id FROM reviews v JOIN assignments a ON a.id = v.assignment_id WHERE v.paper_file_id = f.id LIMIT 1) AS round FROM files f WHERE f.id = ${id}::uuid AND f.deleted_at IS NULL AND f.case_id IS NOT NULL`.execute(tx);
+  if (!row) throw new Problem('not_found'); await openCase(tx, who, action, row.case_id!, 'read'); const {scan, round, ...file} = row;
+  if (scan) { const scope = widest(who.actor!, 'review.read'); if (!scope || (scope === 'unit_after_minutes' && !round)) throw new Problem('not_found'); if (round) await openRound(tx, {...who, scope}, 'review.read', round, 'read'); }
+  if (file.scan_state !== 'clean') throw new Problem('state_conflict'); return file;
 }
 /* Phân công của chính chuyên gia. live: vòng còn mở, còn xem được nội dung; hết thì chỉ còn phiếu của mình. Đã khai xung đột hay bị thu hồi thì không còn thấy. */
 export async function openAssignment(tx: Tx, who: Who, action: Action, id: string, mode: Mode): Promise<{case: CaseRow; round: RoundRow; assignment: AssignmentRow; live: boolean}> {

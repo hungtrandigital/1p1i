@@ -1,5 +1,5 @@
 import {PERMISSIONS, widest, type Action, type Who} from '../contracts/permissions.ts';
-import {EXPERT_ACTIONS, type Transition} from '../contracts/states.ts';
+import {EXPERT_ACTIONS, type CaseState, type RoundState, type Transition} from '../contracts/states.ts';
 import {Problem} from './errors.ts';
 type Table = Record<string, Transition<string>>;
 /* Lệnh mà vai trò và trạng thái cho phép, để giao diện biết nút nào hiện. Điều kiện chi tiết vẫn do lệnh kiểm. */
@@ -19,5 +19,13 @@ export function step<S extends string>(table: Record<string, Transition<S>>, act
   const t = table[action]; if (!t) throw new Error('Không có lệnh ' + action);
   if (!t.from.includes(state)) throw new Problem('state_conflict');
   return t.to ?? state;
+}
+/* Hồ sơ có đang chờ chính người này không: bộ lọc `mine`. ready: đủ phiếu; short: số chuyên gia còn lại dưới mức tối thiểu; barred: vòng bật tách người và họ đã lập biên bản. */
+export type Pending = {status: CaseState; handlerId: string | null; round: {state: RoundState; ready: boolean; short: boolean; barred: boolean} | null};
+export function waitsForMe(who: Who & {accountId: string}, c: Pending): boolean {
+  const r = c.status === 'evaluating' ? c.round : null;
+  if (r?.state === 'minuted') return !r.barred && widest(who, 'decision.create') !== null;
+  if (!widest(who, 'case.classify') || (c.handlerId && c.handlerId !== who.accountId)) return false;
+  return ['received', 'review', 'eligible', 'decided'].includes(c.status) || (r?.state === 'open' && (r.ready || r.short));
 }
 export function sameVersion(sent: number, current: number) { if (sent !== current) throw new Problem('version_conflict', {currentVersion: current}); }

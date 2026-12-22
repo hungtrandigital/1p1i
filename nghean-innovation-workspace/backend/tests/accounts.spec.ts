@@ -14,7 +14,7 @@ import {accountsReplays, accountsStaff} from '../modules/accounts/staff.ts';
 import {meStaff} from '../modules/me/staff.ts';
 import * as t from './pg.ts';
 
-const site = 'https://staff.example.test', handlers: Handlers<typeof STAFF, Tx> = {...meStaff({phone: null, email: null}), ...accountsStaff}, lines: string[] = [];
+const site = 'https://staff.example.test', handlers: Handlers<typeof STAFF, Tx> = {...meStaff, ...accountsStaff}, lines: string[] = [];
 const app = createServer({config: readConfig({APP: 'staff', STAFF_URL: site, STAFF_DATABASE_URL: 'x', LOG_LEVEL: 'trace', TRUST_PROXY: '1'}), healthy: async () => true, log: {write: (x: string) => { lines.push(x); return true; }} as unknown as NodeJS.WritableStream, authenticate: authenticator(t.staff, 'staff'), run: createRun(t.staff, 'staff', STAFF, handlers, accountsReplays)}, STAFF, handlers);
 type Who = {id: string; cookie: string} | null; let n = 0;
 const call = async (who: Who, method: 'GET' | 'POST', url: string, body?: object, key = 'khoa-thu-' + ++n, ip = '203.0.113.5') => {
@@ -63,7 +63,7 @@ test('đăng nhập sai: đếm theo tài khoản và theo địa chỉ, cấp l
   const next = await call(boss, 'POST', `/experts/${e}/account/password`, {version: 2, login: null}); assert.equal((await sign('dem.sai', next.body.password, '198.51.100.99')).status, 200);
   const known = await sign('dem.sai', 'sai', '198.51.100.50'), unknown = await sign('khong.co', 'sai', '198.51.100.50'); assert.deepEqual([known.status, known.code], [unknown.status, unknown.code]);
   await sql`UPDATE staff_login_limits SET fails = 59 WHERE fails = 2`.execute(t.staff); await sign('ai.khac', 'sai', '198.51.100.50'); assert.equal((await sign('ai.nua', 'sai', '198.51.100.50')).code, 'too_many', 'theo địa chỉ'); assert.equal((await sign('ai.nua', 'sai', '198.51.100.51')).code, 'unauthenticated');
-  await sql`UPDATE staff_login_limits SET reset_at = now() - interval '1 second'`.execute(t.staff); assert.equal((await sign('ai.nua', 'sai', '198.51.100.50')).code, 'unauthenticated', 'hết hạn thì thử lại được'); await sql`UPDATE staff_login_limits SET reset_at = now() - interval '1 second'`.execute(t.staff); await sweep(t.staff, {put: async () => { throw new Error(); }, open: async () => { throw new Error(); }, remove: async () => { /* không có tệp */ }}); assert.equal((await t.staff.selectFrom('staff_login_limits').selectAll().execute()).length, 0);
+  await sql`UPDATE staff_login_limits SET reset_at = now() - interval '1 second'`.execute(t.staff); assert.equal((await sign('ai.nua', 'sai', '198.51.100.50')).code, 'unauthenticated', 'hết hạn thì thử lại được'); await sql`UPDATE staff_login_limits SET reset_at = now() - interval '1 second'`.execute(t.staff); await sweep(t.staff, {remove: async () => { /* không có tệp */ }}); assert.equal((await t.staff.selectFrom('staff_login_limits').selectAll().execute()).length, 0);
 });
 
 test('phiếu nộp giữ dấu phiên và lần cấp mật khẩu gần nhất; phiên của người khác thì bị từ chối', async () => {
