@@ -48,8 +48,8 @@ export const fits = (page: Page) => expect.poll(() => page.evaluate(() => docume
 export const setHidden = (page: Page, hidden: boolean) => page.evaluate(h => { Object.defineProperty(document, 'hidden', {configurable: true, get: () => h}); document.dispatchEvent(new Event('visibilitychange')); return {away: document.documentElement.classList.contains('away'), title: document.title, seen: getComputedStyle(document.querySelector('#main')!).visibility}; }, hidden);
 
 /* Hồ sơ đã đủ hai phiếu, chờ lập biên bản. */
-export async function readyCase(page: Page, browser: Browser) {
-  const c = await newCase(page, 'eligible'), experts = ['chuyengia1', 'chuyengia2'], ids = [1, 2].map(n => `019b0000-0003-7000-8000-${String(n).padStart(12, '0')}`);
+export async function readyCase(page: Page, browser: Browser, count = 2) {
+  const c = await newCase(page, 'eligible'), numbers = [1, 2, 3].slice(0, count), experts = numbers.map(n => 'chuyengia' + n), ids = numbers.map(n => `019b0000-0003-7000-8000-${String(n).padStart(12, '0')}`);
   await api(page, 'POST', `/cases/${c.id}/assignments`, {version: c.version, roundVersion: null, expertIds: ids});
   for (const who of experts) { const p = await another(browser, who); for (const a of (await api(p, 'GET', '/my/assignments')).items.filter((x: {code: string}) => x.code === c.code)) { const m = await api(p, 'POST', `/my/assignments/${a.id}/accept`, {version: a.version, noConflict: true}); await api(p, 'POST', `/my/assignments/${a.id}/submit`, {version: m.version, scores: m.criteria.map((k: {id: string}) => ({criterion: k.id, score: 4, reason: 'Có cơ sở và cách kiểm chứng.'})), recommend: 'approved', comment: ''}); } await p.context().close(); }
   return c;
