@@ -54,5 +54,5 @@ Tên tệp test là `*.spec.ts` và `*.e2e.ts`, không phải `*.test.ts`, vì `
 - **Mật khẩu cấp cho chuyên gia** chỉ nằm trong hộp thoại đang mở, không vào `Drafts` và không ghi xuống máy. Đóng là hết, chỉ cấp lại được. Mất câu trả lời khi tạo thì cũng phải cấp lại.
 - **Đổi người trên cùng một máy**: chủ động đăng xuất hoặc người khác vào thì về trang đầu. Mọi lệnh và lượt tự lưu của người trước phải dừng, kiểm `session.account` ngay trước khi gửi.
 - **Mã trong liên kết thư** (`../backend/contracts/links.ts`) chỉ giữ trong bộ nhớ, xóa khỏi thanh địa chỉ trước khi trang vẽ, và gửi không kèm phiên đang mở.
-- **Ô một dòng** đổi tab, xuống dòng và ký tự ẩn thành dấu cách (`oneLine`), vì máy chủ không nhận.
+- **Ô một dòng** đổi tab và xuống dòng thành dấu cách khi dán (`oneLine`), bỏ hẳn ký tự vô hình khi gửi (`visible`), vì máy chủ không nhận. Đừng bỏ trong lúc gõ: có bộ gõ tiếng Việt dùng tạm ký tự đó.
 - **CSP** dự định nằm trong `vite.config.ts`: không script hay kiểu dáng chèn trong trang, không gọi ra ngoài. `npm run preview` và Playwright chạy với bộ này. Máy chủ thật cần gửi cùng bộ header.

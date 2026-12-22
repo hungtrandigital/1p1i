@@ -3,7 +3,7 @@ import type {ApiError} from '../api/client.ts';
 import {drafts, session} from '../app.ts';
 import {FIELD_LABELS} from '../rules/cases.ts';
 import {draftText, orphans, rebase, same, type Pending, type Seen, type Values} from '../rules/drafts.ts';
-import {check, explain, oneLine, prepare, signOn, unsure, type Rule} from '../rules/submit.ts';
+import {check, explain, oneLine, prepare, signOn, unsure, visible, type Rule} from '../rules/submit.ts';
 import {Dialog, settle, toast} from './bits.tsx';
 import {asError, useDrafts} from './hooks.ts';
 
@@ -62,7 +62,8 @@ export function CommandForm<T>({command: c, tone = 'primary', dialog = false, pa
   };
   async function submit(e: FormEvent) {
     e.preventDefault(); if (saving || c.blocked) return; const who = session.account;
-    const bad: Record<string, string> = {}; for (const f of fields) { const m = check(f.rule ?? {}, values[f.name] ?? ''); if (m) bad[f.name] = f.kind === 'select' ? 'Hãy chọn một mục.' : f.kind === 'agree' ? 'Cần xác nhận mục này.' : f.kind === 'checks' ? 'Hãy chọn ít nhất một mục.' : m; }
+    const clean = {...values}; for (const f of fields) if (clean[f.name] && ['text', 'email', 'number'].includes(f.kind ?? 'text')) clean[f.name] = visible(clean[f.name]!);
+    const bad: Record<string, string> = {}; for (const f of fields) { const m = check(f.rule ?? {}, clean[f.name] ?? ''); if (m) bad[f.name] = f.kind === 'select' ? 'Hãy chọn một mục.' : f.kind === 'agree' ? 'Cần xác nhận mục này.' : f.kind === 'checks' ? 'Hãy chọn ít nhất một mục.' : m; }
     const file = picker.current?.files?.[0] ?? null; if (c.file && !file) bad.file = 'Hãy chọn tệp.'; else if (file && file.size > 20 * 1024 * 1024) bad.file = 'Tệp vượt quá 20 MB.';
     setErrors(bad); if (draft?.note) drafts.set(c.id, {...draft, note: undefined});
     if (Object.keys(bad).length) { form.current?.querySelector<HTMLElement>(Object.keys(bad).map(n => `[name="${n}"]`).join())?.focus(); return; }
@@ -72,7 +73,7 @@ export function CommandForm<T>({command: c, tone = 'primary', dialog = false, pa
     setSaving(true); busy?.(true);
     const stop = new AbortController(), off = session.subscribe(() => { if (session.account !== who) stop.abort(); });
     try {
-      const result = await c.send(trimmed(values), {version: sent.at.version ?? 0, round: sent.at.round ?? null, basis: sent.at.basis ?? [], key: sent.key, file, signal: stop.signal, stoppable: on => busy?.(true, on ? () => stop.abort() : null)});
+      const result = await c.send(trimmed(clean), {version: sent.at.version ?? 0, round: sent.at.round ?? null, basis: sent.at.basis ?? [], key: sent.key, file, signal: stop.signal, stoppable: on => busy?.(true, on ? () => stop.abort() : null)});
       /* Trong lúc chờ, tab đã sang người khác: chữ của họ không được đụng tới. */
       if (session.account !== who) return;
       loose.current = null; drafts.drop(c.id); if (c.said !== '') toast(c.said ?? 'Đã lưu.'); await c.done(result, here.current); settle();

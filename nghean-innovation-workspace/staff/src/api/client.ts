@@ -1,4 +1,4 @@
-import {oneLine} from '../rules/submit.ts';
+import {fileName} from '../rules/submit.ts';
 import type {components, paths} from './schema.d.ts';
 
 export type Schemas = components['schemas'];
@@ -64,7 +64,7 @@ export function createClient({fetch, account, lost}: Hooks) {
     get: call('get'), post: call('post'), put: call('put'),
     /* Đăng nhập và mở trang: chưa biết tài khoản nào, lỗi trả về cho nơi gọi tự xử lý. */
     open: {get: call('get', true), post: call('post', true)},
-    upload: async (caseId: string, file: File, key: string, signal?: AbortSignal) => await read(await raw('POST', address('/cases/{id}/files', {id: caseId}, {name: oneLine(file.name)}), {body: file, key, signal, type: 'application/octet-stream', timeout: FILE_TIMEOUT})) as Schemas['FileInfo'],
+    upload: async (caseId: string, file: File, key: string, signal?: AbortSignal) => await read(await raw('POST', address('/cases/{id}/files', {id: caseId}, {name: fileName(file.name)}), {body: file, key, signal, type: 'application/octet-stream', timeout: FILE_TIMEOUT})) as Schemas['FileInfo'],
     download: async (path: '/files/{id}/content' | '/reviews/{id}/paper' | '/my/files/{id}/content', id: string) => {
       const r = await raw('GET', address(path, {id}), {timeout: FILE_TIMEOUT}), name = /filename\*=UTF-8''([^;]+)/.exec(r.headers.get('content-disposition') ?? '')?.[1];
       return {blob: await r.blob().catch(() => { throw new ApiError('offline', OFFLINE); }), name: name ? decodeURIComponent(name) : 'tep-dinh-kem'};

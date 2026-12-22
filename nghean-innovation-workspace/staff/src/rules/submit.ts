@@ -12,11 +12,15 @@ export const prepare = (last: Pending | null, values: Values, at: Seen, newKey: 
 
 export type Rule = {required?: boolean; min?: number; max?: number; int?: [number, number]; like?: 'email' | 'phone'};
 const MESSAGE: Record<string, string> = {
-  required: 'Hãy điền mục này.', minLength: 'Cần viết rõ hơn, ít nhất 10 ký tự.', maxLength: 'Nội dung quá dài.', format: 'Chưa đúng định dạng.', enum: 'Hãy chọn một mục.', pattern: 'Hãy điền mục này.', unchanged: 'Nội dung chưa có thay đổi nào.',
+  required: 'Hãy điền mục này.', minLength: 'Cần viết rõ hơn, ít nhất 10 ký tự.', maxLength: 'Nội dung quá dài.', format: 'Chưa đúng định dạng.', enum: 'Hãy chọn một mục.', pattern: 'Hãy điền mục này, có ít nhất một chữ hoặc số.', unchanged: 'Nội dung chưa có thay đổi nào.',
   too_few: 'Chưa đủ số lượng tối thiểu.', not_available: 'Lựa chọn này không còn dùng được. Hãy chọn lại.', closed: 'Bài toán này không còn nhận hồ sơ.', empty: 'Tệp trống.', not_found: 'Không tìm thấy mục đã chọn.', minimum: 'Số quá nhỏ.', maximum: 'Số quá lớn.',
 };
-/* Ô một dòng: chữ dán từ bảng tính hay Word hay kèm tab, xuống dòng hoặc ký tự ẩn mà máy chủ không nhận. */
-export const oneLine = (v: string) => v.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
+/* Ô một dòng: chữ dán từ bảng tính hay Word hay kèm tab, xuống dòng và ký tự vô hình mà máy chủ không nhận. Tab và xuống dòng thành dấu cách ngay khi dán. */
+export const oneLine = (v: string) => v.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ');
+/* Ký tự vô hình thì bỏ hẳn, để không tách đôi một chữ. Chỉ bỏ lúc gửi: có bộ gõ tiếng Việt chèn tạm ký tự này khi đang gõ, bỏ sớm là mất chữ. */
+export const visible = (v: string) => oneLine(v).replace(/\p{Default_Ignorable_Code_Point}/gu, '');
+/* Tên tệp được giữ biểu tượng ghép; chỉ bỏ ký tự đảo chiều, thứ làm .exe trông như .pdf. */
+export const fileName = (v: string) => oneLine(v).replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
 export function check(rule: Rule, value: string): string | null {
   const v = value.trim();
   if (!v) return rule.required ? MESSAGE.required! : null;
