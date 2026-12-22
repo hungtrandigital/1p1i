@@ -117,7 +117,10 @@ function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustP
     let name; try { name = decodeURIComponent(url.pathname); } catch { name = '/\0'; }
     if (name.endsWith('/')) name += 'index.html';
     const full = path.resolve(root, '.' + path.posix.normalize(name.replace(/\\/g, '/'))), rel = path.relative(root, full), type = TYPES[path.extname(full).toLowerCase()];
-    let stat; if (!name.includes('\0') && !rel.startsWith('..') && !path.isAbsolute(rel) && type) try { stat = fs.statSync(full); } catch { }
+    const inside = !name.includes('\0') && rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+    // Thư mục có trang mà thiếu dấu / cuối: chuyển hướng, vì trang dùng đường dẫn tương đối. Dựng từ rel nên không dẫn ra ngoài trang.
+    if (inside && !type && fs.existsSync(path.join(full, 'index.html'))) { res.writeHead(301, {...BASE, Location: '/' + rel.split(path.sep).map(encodeURIComponent).join('/') + '/' + url.search, 'Cache-Control': 'no-cache'}); return res.end(); }
+    let stat; if (inside && type) try { stat = fs.statSync(full); } catch { }
     if (!stat?.isFile()) { res.writeHead(404, {...BASE, 'Content-Type': 'text/plain; charset=utf-8'}); return res.end('Không tìm thấy trang'); }
     // Trang quản trị mở cho tài khoản được cấp quyền (node server/cli.js staff <email>) và chuyên gia đang liên kết. Đây chỉ là mã, dữ liệu qua API.
     const staffOnly = /^admin/i.test(rel) && !adminOpen;
