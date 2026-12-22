@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "noEmit": true, "target": "esnext", "module": "nodenext", "lib": ["esnext"], "types": ["node"],
+    "strict": true, "noUncheckedIndexedAccess": true, "exactOptionalPropertyTypes": false, "noUnusedLocals": true, "noFallthroughCasesInSwitch": true,
+    "erasableSyntaxOnly": true, "verbatimModuleSyntax": true, "allowImportingTsExtensions": true, "skipLibCheck": true
+  },
+  "include": ["**/*.ts"], "exclude": ["node_modules"]
+}

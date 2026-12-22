@@ -1,0 +1,25 @@
+# PostgreSQL để phát triển và chạy test trên máy. Không dùng cho staging hay bản chính thức.
+name: iw-backend-dev
+services:
+  db:
+    image: postgres:18.7-alpine@sha256:5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d
+    env_file: .env # tạo bằng: npm run setup
+    environment:
+      POSTGRES_DB: innovationworks
+      POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=vi --encoding=UTF8
+    ports: ["127.0.0.1:${DB_PORT:-15437}:5432"]
+    volumes:
+      - data:/var/lib/postgresql
+      - ./db/bootstrap.sh:/docker-entrypoint-initdb.d/bootstrap.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d innovationworks"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks: [dev]
+volumes:
+  data:
+networks:
+  dev:
+    ipam:
+      config: [{subnet: 10.250.137.0/28}] # máy này đã hết dải mạng mặc định của Docker
