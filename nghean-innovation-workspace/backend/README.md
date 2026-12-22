@@ -91,7 +91,7 @@ Không có bước build. Môi trường dev: cổng `https://dev-1p1i.prismate.
 | chỉ một địa chỉ thật, ghi đè phần khách gửi (nên dùng) | 1 |
 | nối thêm địa chỉ của cloudflared vào sau (`$proxy_add_x_forwarded_for`) | 2 |
 
-Đặt cao hơn thực tế thì khách giả được địa chỉ và né giới hạn thử sai. Đặt thấp hơn thì mọi người mang chung địa chỉ của proxy và khóa lẫn nhau. Tiến trình chỉ được nhận kết nối từ proxy: ai gọi thẳng vào cổng của nó cũng giả được.
+Đặt cao hơn thực tế thì khách giả được địa chỉ và né giới hạn thử sai. Đặt thấp hơn thì mọi người mang chung địa chỉ của proxy và khóa lẫn nhau. Tiến trình chỉ được nhận kết nối từ proxy: ai gọi thẳng vào cổng của nó cũng giả được. Địa chỉ kèm cổng thì phần cổng bị bỏ; giá trị không phải IP thì đăng nhập trả 500 và log ghi `ADDRESS_INVALID`: xem lại proxy.
 
 `OWNER_DATABASE_URL` chỉ đưa cho lệnh migration và dữ liệu mẫu, không đưa cho hai tiến trình.
 

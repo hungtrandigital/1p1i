@@ -5,9 +5,10 @@ import * as S from './states.ts';
 export const keys = <T extends object>(x: T) => Object.keys(x) as (keyof T & string)[];
 export const oneOf = <T extends object>(x: T) => Type.Enum(keys(x));
 export const orNull = <T extends TSchema>(s: T) => Type.Union([s, Type.Null()]);
-/* Một dòng: không xuống dòng, không ký tự điều khiển, không ký tự đảo chiều chữ. Tên đi vào thư, nhật ký và tiêu đề nên không được tự tạo thêm dòng. */
-const PLAIN = '[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$';
-export const line = (max = 200) => Type.String({minLength: 1, maxLength: max, pattern: '^(?=.*\\S)' + PLAIN});
+/* Một dòng: không xuống dòng, không ký tự điều khiển, và không ký tự vô hình (Default_Ignorable_Code_Point của Unicode: khoảng trắng rộng 0, đảo chiều chữ, gạch nối mềm, chữ Hangul trống, ký tự thẻ, cả ZWJ và ZWNJ vì tên tiếng Việt không dùng).
+   Tên đi vào thư, nhật ký và danh sách nên không được tự tạo thêm dòng, giấu chữ hay trông giống tên khác. Tên phải có ít nhất một chữ hoặc số. Mẫu viết cho RegExp có cờ u. */
+const CONTROL = '\\p{Cc}\\u2028\\u2029', PLAIN = '[^' + CONTROL + '\\p{Default_Ignorable_Code_Point}]*$';
+export const line = (max = 200) => Type.String({minLength: 1, maxLength: max, pattern: '^(?=.*[\\p{L}\\p{N}])' + PLAIN});
 export const lineOrEmpty = (max = 200) => Type.String({maxLength: max, pattern: '^' + PLAIN});
 export const words = Type.String({minLength: 10, maxLength: 5000, description: 'Ít nhất 10 ký tự'});
 export const Email = Type.String({format: 'email', maxLength: 254});
@@ -28,7 +29,8 @@ export const Outcome = oneOf(C.OUTCOMES);
 export const CaseState = oneOf(S.CASE_STATES), ProblemState = oneOf(S.PROBLEM_STATES);
 export const Count = Type.Integer({minimum: 0});
 export const FileInfo = obj({id: Uuid, name: Type.String(), mime: Type.String(), size: Count, scan: Type.Enum(['pending', 'clean', 'infected', 'failed']), createdAt: Time});
-export const FileName = obj({name: line()});
+/* Tên tệp do máy người dùng đặt, có thể có biểu tượng ghép bằng ZWJ: chỉ chặn ký tự điều khiển và ký tự đảo chiều, thứ làm .exe trông như .pdf. */
+export const FileName = obj({name: Type.String({minLength: 1, maxLength: 200, pattern: '^(?=.*\\S)[^' + CONTROL + '\\u202a-\\u202e\\u2066-\\u2069]*$'})});
 export const Notification = obj({id: Uuid, event: Type.String(), caseId: orNull(Uuid), problemId: orNull(Uuid), code: orNull(Type.String()), at: Time, readAt: orNull(Time)});
 export const VersionInfo = obj({n: Type.Integer({minimum: 1}), submittedAt: Time});
 /* erased: tác giả đã xóa tài khoản; mọi chữ là null, mã và kết quả vẫn còn. */

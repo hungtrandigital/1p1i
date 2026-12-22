@@ -51,12 +51,12 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
          },
          "org": {
           "type": "string",
           "maxLength": 200,
-          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
+          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
          },
          "phone": {
           "anyOf": [
@@ -811,12 +811,12 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
          },
          "org": {
           "type": "string",
           "maxLength": 200,
-          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
+          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
          },
          "phone": {
           "anyOf": [
@@ -1943,13 +1943,13 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
          },
          "contact": {
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
          },
          "sector": {
           "enum": [
@@ -2352,13 +2352,13 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
          },
          "contact": {
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
          },
          "sector": {
           "enum": [
@@ -2834,7 +2834,7 @@
          "title": {
           "type": "string",
           "maxLength": 300,
-          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
+          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
          }
         },
         "additionalProperties": false
@@ -3848,7 +3848,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
          },
          "email": {
           "type": "string",
@@ -4612,7 +4612,7 @@
        "type": "string",
        "minLength": 1,
        "maxLength": 200,
-       "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
+       "pattern": "^(?=.*\\S)[^\\p{Cc}\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]*$"
       }
      },
      {
