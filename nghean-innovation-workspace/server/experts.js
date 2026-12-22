@@ -12,7 +12,12 @@ const str = v => typeof v === 'string' ? v : '', text = v => typeof v === 'strin
 const sha = v => createHash('sha256').update(v).digest('hex'), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /* Phiếu đã nộp mà không có via là do cán bộ nhập thay, không phải phiếu của chính chuyên gia. */
 const standIn = a => a.state === 'submitted' && a.via !== 'account';
-const lastOf = (c, id) => list(c.assignments).findLast(a => a.expert === id && !standIn(a)), sheetKey = (c, a) => a.at + '|' + c.evalSetup?.version;
+/* Phân công mới nhất của chuyên gia. Phần đã thu hồi hay đã khai xung đột không che phiếu họ đã nộp. */
+function lastOf(c, id) {
+  const mine = list(c.assignments).filter(a => a.expert === id && !standIn(a)), last = mine.at(-1);
+  return last && ['withdrawn', 'recused'].includes(last.state) && mine.findLast(a => a.state === 'submitted') || last;
+}
+const sheetKey = (c, a) => a.at + '|' + c.evalSetup?.version;
 const setup = e => isObject(e) ? {weights: isObject(e.weights) ? e.weights : {}, version: e.version} : null;
 
 function reason(v, max = TEXT_MAX) { const t = text(v); if (t.length < REASON_MIN || t.length > max) throw new Problem(400, 'reason'); return t; }
