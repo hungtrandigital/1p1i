@@ -2,7 +2,7 @@
 
 Giao diện mới, dùng API của [../backend](../backend/README.md). Trang quản trị trong `../dist/` vẫn là trang đang chạy trên staging và không bị thay đổi.
 
-Bước 1 đã có: đăng nhập hai lớp, phiên, đăng xuất, danh sách hồ sơ, nhập hồ sơ trực tiếp và một hồ sơ đi hết từ tiếp nhận tới theo dõi sau kết quả. Bước 2 đã có: trang riêng cho chuyên gia, danh sách chuyên gia, tạo tài khoản và cấp lại mật khẩu, sửa liên hệ hỗ trợ trong Cài đặt. Chưa có: nhận lời mời và tự đặt lại mật khẩu, bài toán, đơn vị, tài khoản, cài đặt, báo cáo, thông báo, nhật ký hệ thống.
+Bước 1 đã có: đăng nhập hai lớp, phiên, đăng xuất, danh sách hồ sơ, nhập hồ sơ trực tiếp và một hồ sơ đi hết từ tiếp nhận tới theo dõi sau kết quả. Bước 2 đã có: trang riêng cho chuyên gia, danh sách chuyên gia, tạo tài khoản và cấp lại mật khẩu, sửa liên hệ hỗ trợ trong Cài đặt. Bước 3 đã có: mở liên kết từ thư (nhận lời mời, đặt lại mật khẩu), quên mật khẩu, thông báo. Chưa có: bài toán, đơn vị, tài khoản cán bộ, báo cáo, nhật ký hệ thống, chuyên gia tự đổi mật khẩu.
 
 Cần Node 24.12 trở lên.
 
@@ -53,4 +53,6 @@ Tên tệp test là `*.spec.ts` và `*.e2e.ts`, không phải `*.test.ts`, vì `
 - **Trang chuyên gia** (`src/pages/work.tsx`) dành cho người ít dùng web: mỗi màn hình một việc, chữ to, không thanh điều hướng, một việc thì vào thẳng. Phiếu tự lưu lên máy chủ (`src/rules/sheet.ts`), nên đổi máy vẫn vào đúng câu đang dở. Hai máy trả lời khác nhau cùng một câu thì dừng lưu và hỏi giữ câu nào. Ô xác nhận trước khi nộp gắn với đúng nội dung đang hiện; phiếu đổi thì phải xác nhận lại. Thêm gì vào đây thì phải bớt được việc cho họ. Xưng hô trang trọng: câu không có đại từ, cần gọi thì dùng “Quý chuyên gia”, không gọi “bạn”.
 - **Mật khẩu cấp cho chuyên gia** chỉ nằm trong hộp thoại đang mở, không vào `Drafts` và không ghi xuống máy. Đóng là hết, chỉ cấp lại được. Mất câu trả lời khi tạo thì cũng phải cấp lại.
 - **Đổi người trên cùng một máy**: chủ động đăng xuất hoặc người khác vào thì về trang đầu. Mọi lệnh và lượt tự lưu của người trước phải dừng, kiểm `session.account` ngay trước khi gửi.
+- **Mã trong liên kết thư** (`../backend/contracts/links.ts`) chỉ giữ trong bộ nhớ, xóa khỏi thanh địa chỉ trước khi trang vẽ, và gửi không kèm phiên đang mở.
+- **Ô một dòng** đổi tab, xuống dòng và ký tự ẩn thành dấu cách (`oneLine`), vì máy chủ không nhận.
 - **CSP** dự định nằm trong `vite.config.ts`: không script hay kiểu dáng chèn trong trang, không gọi ra ngoài. `npm run preview` và Playwright chạy với bộ này. Máy chủ thật cần gửi cùng bộ header.
