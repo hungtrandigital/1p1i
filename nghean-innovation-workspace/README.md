@@ -61,7 +61,7 @@ Mở http://localhost:8137/admin.html và đổi vai trò ở góc trên bên ph
 
 - Chạy bằng `server/server.js`: dữ liệu quản trị nằm trong một kho dùng chung trên máy chủ (`/api/admin-state`). Hồ sơ gửi từ mọi máy tự vào kho khi cán bộ mở trang và mỗi phút; tác giả xem trạng thái, yêu cầu bổ sung ở tài khoản của mình trên máy bất kỳ. Kho bắt đầu không có hồ sơ và chuyên gia mẫu.
 - Hai cán bộ sửa cùng lúc: thao tác trên mục vừa bị người khác đổi được chặn để xem lại, không ghi đè. Nhật ký ghi tài khoản đã thao tác.
-- Mục gửi từ cổng mà chưa ai xử lý chỉ có tham chiếu trong kho (`isLight`, `slim` trong `admin-core.js`); nội dung nằm ở bảng `submissions` của máy chủ và được chép vào kho khi cán bộ bắt đầu xử lý. Hạn mức từng tài khoản đặt ở `server/submissions.js`.
+- Kho chỉ giữ tham chiếu tới nội dung hồ sơ gửi từ cổng (`slim` trong `admin-core.js`); nội dung từng phiên bản đọc từ bảng `submissions` của máy chủ qua `/api/submissions?after=`. Bài toán được chép vào kho khi cán bộ bắt đầu xử lý. Hạn mức từng tài khoản đặt ở `server/submissions.js`.
 - Tài khoản xem thử (`/api/me` trả `user.demo: true`): trang dùng dữ liệu mẫu trong trình duyệt, ở ngăn lưu riêng, và không gọi API cán bộ nào.
 - Chỉ phục vụ tĩnh, và chỉ trên máy phát triển (`localhost` hoặc mở file; tên miền thật sẽ báo lỗi): dữ liệu nằm trong trình duyệt, kèm hồ sơ minh họa; hồ sơ gửi từ cổng chỉ tới nếu mở **cùng trình duyệt**.
 - Chạy bằng `server/server.js`: chỉ tài khoản được cấp quyền (`cli.js staff`) mở được trang, trừ khi đặt `ADMIN_OPEN=1`. Chỉ phục vụ tĩnh `dist/` (nginx, `python -m http.server`): không có đăng nhập, ai có đường dẫn cũng mở được.
