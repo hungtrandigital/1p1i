@@ -1,6 +1,6 @@
 # API tài khoản chuyên gia
 
-Trạng thái: **bản nháp chờ phiên Admin chốt**. Chưa có mã.
+Trạng thái: Operators đã đồng ý, **chờ phiên Admin chốt**. Chưa có mã.
 
 Mọi đường dẫn nằm sau `/api`. Yêu cầu khác `GET` cần `Origin` đúng, `Content-Type: application/json` và `user` là mã tài khoản đang hiện trên trang; lệch với cookie thì trả 409 `account_changed`. Lỗi có dạng `{"error": "mã"}`, một số lỗi kèm `field`.
 
@@ -22,10 +22,12 @@ Quyền được đọc lại từ cơ sở dữ liệu ở từng yêu cầu, n
 
 ### `GET /expert-accounts`
 ```json
-{"accounts": [{"expert": "ex3", "account": {"name": "…", "email": "…"}, "linkedAt": "ISO", "invite": null},
+{"accounts": [{"expert": "ex3", "account": {"name": "…", "email": "…"}, "emailDiffers": true, "linkedAt": "ISO", "invite": null},
               {"expert": "ex5", "account": null, "linkedAt": null, "invite": {"createdAt": "ISO", "expiresAt": "ISO", "by": "tên cán bộ"}}]}
 ```
 Chỉ gồm chuyên gia đang có tài khoản hoặc có lời mời còn hạn. Không bao giờ trả lại mã mời.
+
+Liên kết mời có thể bị chuyển tiếp, nên trang cán bộ hiện tên và email tài khoản đã nhận ngay cạnh hồ sơ chuyên gia. `emailDiffers: true` khi hồ sơ có email và khác email tài khoản (không phân biệt hoa thường); trang cảnh báo rõ, không chặn. Hồ sơ chưa ghi email thì là `false`.
 
 ### `POST /expert-invites` `{user, expert}`
 Trả `{token, expiresAt}`. Mã chỉ hiện ở lần này. Tạo lại thì lời mời cũ của chuyên gia đó hết hiệu lực.
@@ -48,6 +50,8 @@ Tạo, thu hồi, nhận lời mời và gỡ liên kết đều ghi một dòng
 Vi phạm hai mục đầu: 403 `expert_sheet`. Vi phạm mục cuối: 400 `state`.
 
 ## Nhận lời mời (tôi làm trang này trên cổng)
+
+Trang hiện tên và email tài khoản đang đăng nhập trước nút xác nhận, có nút đổi tài khoản. Mã mời được giữ trong `sessionStorage` của tab qua các bước đăng nhập, đăng ký, đổi tài khoản, và bị gỡ khỏi thanh địa chỉ ngay khi mở.
 
 ### `POST /expert-invites/check` `{token}`
 Không cần đăng nhập và không cần `user`. Chưa đăng nhập: `{expiresAt}`. Đã đăng nhập bằng tài khoản nhận được: thêm `{expert: {name, org}}`.
@@ -115,10 +119,10 @@ Máy chủ đọc bản mới nhất, sửa đúng phần của chuyên gia rồ
 
 ## Trang tĩnh
 
-`/admin*` hiện chỉ mở cho cán bộ. Đề xuất: mở thêm cho tài khoản chuyên gia đang liên kết. Các tệp này chỉ là mã, dữ liệu vẫn qua API. `admin.js` xem `me.user.expert` để vào chế độ chuyên gia. Người khác vẫn bị chuyển về trang đăng nhập.
+`/admin*` mở cho cán bộ và tài khoản chuyên gia đang liên kết. Các tệp này chỉ là mã, dữ liệu vẫn qua API. `admin.js` xem `me.user.expert` để vào chế độ chuyên gia. Người khác vẫn bị chuyển về trang đăng nhập.
 
 ## Cơ sở dữ liệu
 
-Chỉ thêm ba bảng: `expert_accounts`, `expert_invites` (chỉ lưu bản băm SHA-256) và `expert_drafts`. Cả ba xóa theo tài khoản. Bản mã trước đó bỏ qua ba bảng này. Khi lùi về bản đó, chuyên gia không vào được và phần khóa phiếu ở `PUT /admin-state` không còn tác dụng.
+Chỉ thêm ba bảng: `expert_accounts`, `expert_invites` (chỉ lưu bản băm SHA-256) và `expert_drafts`. Cả ba xóa theo tài khoản. Bản mã trước đó bỏ qua ba bảng này. Khi lùi về bản đó, chuyên gia không vào được và phần khóa phiếu ở `PUT /admin-state` không còn tác dụng. Phiếu đã nộp nằm trong kho chung nên còn nguyên khi lên lại bản mới; có test cho việc này.
 
 Xóa tài khoản chuyên gia: mất liên kết và nháp, phiếu đã nộp được giữ, nhật ký thay tên tài khoản bằng "Tài khoản đã xóa". Hồ sơ chuyên gia do cán bộ nhập vẫn còn trong danh sách.
