@@ -15,8 +15,16 @@ put() { sed "s|^$1=.*|$1=$2|" .env > .env.new; grep -qxF "$1=$2" .env.new || die
 dc() { docker compose --profile tool --profile scan "$@" </dev/null; }
 sql() { docker compose exec -T db psql -U postgres -d innovationworks -v ON_ERROR_STOP=1 -Atqc "$1" </dev/null; }
 healthy() { local c; for _ in $(seq 1 90); do c=$(docker compose ps -q "$1"); [ -n "$c" ] && [ "$(docker inspect -f '{{.State.Health.Status}}' "$c")" = healthy ] && return 0; sleep 1; done; echo "$1 không chạy được:"; dc logs --no-log-prefix --tail 20 "$1"; return 1; }
-start_db() { dc up -d db 2>/dev/null || return 1; healthy db; }
-start_apps() { dc up -d portal staff web 2>/dev/null || { echo "Không mở được các container."; return 1; }; healthy portal && healthy staff && healthy web; }
+# Docker báo tiến độ qua stderr: chỉ hiện khi lệnh hỏng.
+quiet() { local e; e=$("$@" 2>&1 >/dev/null) || { tail -n 8 <<<"$e"; return 1; }; }
+# Tải ảnh PostgreSQL trước khi đụng tới bản đang chạy; Docker Hub thỉnh thoảng hỏng thoáng qua.
+pull_db() { # tệp compose sắp dùng
+  local i n; i=$(docker compose --project-directory "$app" -f "$1" config --images db </dev/null | grep ^postgres) || die "không đọc được $1"
+  docker image inspect "$i" >/dev/null 2>&1 && return 0
+  for n in 1 2 3; do if quiet docker pull -q "$i"; then return 0; fi; sleep $((n * 5)); done; die "chưa tải được ảnh $i, chưa đổi gì"
+}
+start_db() { quiet dc up -d db && healthy db; }
+start_apps() { quiet dc up -d portal staff web || { echo "Không mở được các container."; return 1; }; healthy portal && healthy staff && healthy web; }
 stop_apps() { dc stop portal staff 2>/dev/null; } # web vẫn chạy và trả 503 cho API trong lúc này
 app_image() { echo "iw-backend:$(get TAG)"; }
 have_images() { docker image inspect "iw-backend:$1" "iw-web:$1" >/dev/null 2>&1; }
@@ -40,7 +48,7 @@ init() { # project portal_url staff_url portal_port staff_port net
   [ -f config/common.env ] || echo "APP_ENV=dev" > config/common.env
   local v; for v in "$(get DB_VOLUME)" "$(get FILES_VOLUME)" "$(get PROJECT)-outbox" "$(get PROJECT)-clamav"; do docker volume create "$v" >/dev/null; done
   local f; for f in $OPS; do [ -f "$f" ] || cp "next/$f" "$f"; done; chmod 644 bootstrap.sh
-  start_db || die "PostgreSQL chưa chạy"
+  pull_db compose.yaml; start_db || die "PostgreSQL chưa chạy"
   [ "$(sql "SELECT count(*) FROM pg_roles WHERE rolname IN ('iw_owner','iw_portal','iw_staff')")" = 3 ] || die "thiếu tài khoản cơ sở dữ liệu"
   echo "Đã dựng: $app. PostgreSQL chạy, chưa có bảng nào."
 }
@@ -142,7 +150,7 @@ has_page() { docker compose exec -T web test -f "/srv/$1/index.html" </dev/null 
 # --- Deploy một bản đã dựng ảnh. Lùi về bản cũ cũng là lệnh này.
 deploy() { # 10 ký tự đầu của commit
   local new=$1 old f have applied; have_images "$new" || die "chưa có ảnh của $new"
-  old=$(get TAG); start_db || die "PostgreSQL không chạy"
+  [ "$here" = "$app" ] || pull_db next/compose.yaml; old=$(get TAG); start_db || die "PostgreSQL không chạy"
   applied=$([ -z "$(sql "SELECT to_regclass('iw_meta.kysely_migration')")" ] || sql "SELECT name FROM iw_meta.kysely_migration ORDER BY 1")
   have=$(docker run --rm --network none "iw-backend:$new" sh -c 'ls db/migrations' </dev/null | sed 's/\.sql$//')
   for f in $applied; do grep -qx "$f" <<<"$have" || die "cơ sở dữ liệu đã có migration $f mà bản này chưa biết. Muốn về bản này phải khôi phục bản sao lưu trước đó: restore <tên>"; done
@@ -190,7 +198,7 @@ old_follow() ( # thư mục bản cũ
   if [ -z "$gone" ]; then mv $f.goc $f; rm -f SWITCHED; else
     echo "$gone" > SWITCHED; { printf 'services:\n  web:\n    ports: !override\n'; for l in ${keep:-0}; do echo "      - \"127.0.0.1:$l:80\""; done; } > $f
   fi
-  if [ -z "$keep" ]; then docker compose stop </dev/null 2>/dev/null; else docker compose up -d --wait </dev/null 2>/dev/null; fi
+  if [ -z "$keep" ]; then docker compose stop </dev/null 2>/dev/null; else quiet docker compose up -d --wait; fi
 )
 switch() { # portal|staff, thư mục bản cũ
   local a=$1 old=$2; [ -f "$old/compose.override.yaml" ] || die "không thấy bản cũ ở $old"; ! moved "$a" || die "địa chỉ này đã chuyển rồi"
