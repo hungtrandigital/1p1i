@@ -1,0 +1,3773 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "API cổng",
+  "version": "1.0.0",
+  "description": "Mã lỗi: invalid_request 400, cursor_invalid 400, idempotency_required 400, token_invalid 400, unauthenticated 401, account_suspended 401, forbidden 403, mfa_required 403, origin_refused 403, own_case 403, not_found 404, account_changed 409, version_conflict 409, state_conflict 409, duplicate 409, idempotency_in_progress 409, too_large 413, unsupported_type 415, wrong_host 421, rule_failed 422, idempotency_mismatch 422, too_many 429, internal 500, not_implemented 501, unavailable 503."
+ },
+ "servers": [
+  {
+   "url": "/api/v1"
+  }
+ ],
+ "security": [
+  {
+   "session": []
+  }
+ ],
+ "paths": {
+  "/problems": {
+   "get": {
+    "operationId": "listProblems",
+    "summary": "Bài toán đã công bố",
+    "description": "Ai gọi được: Khách, Tác giả.",
+    "x-permission": "problem.browse",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 100
+      }
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "government",
+        "enterprise",
+        "inspiration"
+       ]
+      }
+     },
+     {
+      "name": "sector",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "public_service",
+        "environment",
+        "agriculture",
+        "health",
+        "education",
+        "tourism",
+        "production",
+        "urban",
+        "other"
+       ]
+      }
+     },
+     {
+      "name": "area",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "province",
+        "urban",
+        "coastal",
+        "highland",
+        "unknown"
+       ]
+      }
+     },
+     {
+      "name": "open",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "items",
+          "nextCursor"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "id",
+             "code",
+             "kind",
+             "title",
+             "org",
+             "sector",
+             "area",
+             "status",
+             "publishedAt",
+             "closesAt"
+            ],
+            "properties": {
+             "id": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "code": {
+              "type": "string"
+             },
+             "kind": {
+              "enum": [
+               "government",
+               "enterprise",
+               "inspiration"
+              ]
+             },
+             "title": {
+              "type": "string"
+             },
+             "org": {
+              "anyOf": [
+               {
+                "type": "string"
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "sector": {
+              "enum": [
+               "public_service",
+               "environment",
+               "agriculture",
+               "health",
+               "education",
+               "tourism",
+               "production",
+               "urban",
+               "other"
+              ]
+             },
+             "area": {
+              "enum": [
+               "province",
+               "urban",
+               "coastal",
+               "highland",
+               "unknown"
+              ]
+             },
+             "status": {
+              "enum": [
+               "published",
+               "testing"
+              ]
+             },
+             "publishedAt": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "closesAt": {
+              "anyOf": [
+               {
+                "type": "string",
+                "format": "date-time"
+               },
+               {
+                "type": "null"
+               }
+              ]
+             }
+            },
+            "additionalProperties": false
+           }
+          },
+          "nextCursor": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/problems/{id}": {
+   "get": {
+    "operationId": "getProblem",
+    "summary": "Một bài toán",
+    "description": "Ai gọi được: Khách, Tác giả.",
+    "x-permission": "problem.browse",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "id",
+          "code",
+          "kind",
+          "title",
+          "org",
+          "sector",
+          "area",
+          "status",
+          "publishedAt",
+          "closesAt",
+          "content",
+          "open"
+         ],
+         "properties": {
+          "id": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "code": {
+           "type": "string"
+          },
+          "kind": {
+           "enum": [
+            "government",
+            "enterprise",
+            "inspiration"
+           ]
+          },
+          "title": {
+           "type": "string"
+          },
+          "org": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "sector": {
+           "enum": [
+            "public_service",
+            "environment",
+            "agriculture",
+            "health",
+            "education",
+            "tourism",
+            "production",
+            "urban",
+            "other"
+           ]
+          },
+          "area": {
+           "enum": [
+            "province",
+            "urban",
+            "coastal",
+            "highland",
+            "unknown"
+           ]
+          },
+          "status": {
+           "enum": [
+            "published",
+            "testing"
+           ]
+          },
+          "publishedAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "closesAt": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "date-time"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "content": {
+           "$ref": "#/components/schemas/ProblemContent"
+          },
+          "open": {
+           "type": "boolean",
+           "description": "Còn nhận hồ sơ"
+          }
+         },
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/catalog": {
+   "get": {
+    "operationId": "getCatalog",
+    "summary": "Danh mục",
+    "description": "Ai gọi được: Mọi người.",
+    "x-permission": "public",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CatalogView"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/auth/register": {
+   "post": {
+    "operationId": "register",
+    "summary": "Đăng ký; luôn trả 202",
+    "description": "Ai gọi được: Mọi người.",
+    "x-permission": "public",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "email",
+         "password",
+         "name",
+         "org",
+         "phone"
+        ],
+        "properties": {
+         "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+         },
+         "password": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 200
+         },
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+         },
+         "org": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "phone": {
+          "anyOf": [
+           {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 30,
+            "description": "Số điện thoại, viết kiểu nào cũng được; trả về dạng 0xxxxxxxxx hoặc +xx"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Thành công"
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/auth/verify-email": {
+   "post": {
+    "operationId": "verifyEmail",
+    "summary": "Xác minh email",
+    "description": "Ai gọi được: Mọi người.",
+    "x-permission": "public",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "token"
+        ],
+        "properties": {
+         "token": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 200
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Thành công"
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/auth/login": {
+   "post": {
+    "operationId": "login",
+    "summary": "Đăng nhập",
+    "description": "Ai gọi được: Mọi người.",
+    "x-permission": "public",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "email",
+         "password"
+        ],
+        "properties": {
+         "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+         },
+         "password": {
+          "type": "string",
+          "maxLength": 200
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PortalAccount"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/auth/logout": {
+   "post": {
+    "operationId": "logout",
+    "summary": "Đăng xuất",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "account.read",
+    "parameters": [
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Thành công"
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/auth/password/forgot": {
+   "post": {
+    "operationId": "forgotPassword",
+    "summary": "Xin đặt lại mật khẩu; luôn trả 202",
+    "description": "Ai gọi được: Mọi người.",
+    "x-permission": "public",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "email"
+        ],
+        "properties": {
+         "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Thành công"
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/auth/password/reset": {
+   "post": {
+    "operationId": "resetPassword",
+    "summary": "Đặt lại mật khẩu",
+    "description": "Ai gọi được: Mọi người.",
+    "x-permission": "public",
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "token",
+         "password"
+        ],
+        "properties": {
+         "token": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 200
+         },
+         "password": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 200
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Thành công"
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/me": {
+   "get": {
+    "operationId": "getMe",
+    "summary": "Tài khoản của tôi",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "account.read",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PortalAccount"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateMe",
+    "summary": "Sửa thông tin",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "account.update",
+    "parameters": [
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "version",
+         "name",
+         "org",
+         "phone"
+        ],
+        "properties": {
+         "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+         },
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+         },
+         "org": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "phone": {
+          "anyOf": [
+           {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 30,
+            "description": "Số điện thoại, viết kiểu nào cũng được; trả về dạng 0xxxxxxxxx hoặc +xx"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PortalAccount"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/me/password": {
+   "post": {
+    "operationId": "changePassword",
+    "summary": "Đổi mật khẩu, đăng xuất nơi khác",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "account.update",
+    "parameters": [
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "current",
+         "next"
+        ],
+        "properties": {
+         "current": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "next": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 200
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Thành công"
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/me/erase": {
+   "post": {
+    "operationId": "eraseMe",
+    "summary": "Xóa tài khoản và nội dung",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "account.erase",
+    "parameters": [
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "Mới cho mỗi lần bấm, giữ nguyên khi gửi lại",
+      "schema": {
+       "type": "string",
+       "pattern": "^[\\w-]{8,100}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "password"
+        ],
+        "properties": {
+         "password": {
+          "type": "string",
+          "maxLength": 200
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Thành công"
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/notifications": {
+   "get": {
+    "operationId": "listNotifications",
+    "summary": "Thông báo",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "notification.read",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     {
+      "name": "unread",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "items",
+          "nextCursor"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Notification"
+           }
+          },
+          "nextCursor": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/notifications/read": {
+   "post": {
+    "operationId": "readNotifications",
+    "summary": "Đánh dấu đã đọc",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "notification.read",
+    "parameters": [
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "ids"
+        ],
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "minItems": 1,
+          "maxItems": 100
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Thành công"
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/proposals": {
+   "get": {
+    "operationId": "listProposals",
+    "summary": "Bài toán tôi đề xuất",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "proposal.read",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 500
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "items",
+          "nextCursor"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "id",
+             "code",
+             "status",
+             "statusAt",
+             "title",
+             "content",
+             "request",
+             "version"
+            ],
+            "properties": {
+             "id": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "code": {
+              "type": "string"
+             },
+             "status": {
+              "enum": [
+               "proposed",
+               "needinfo",
+               "standardizing",
+               "pending",
+               "published",
+               "testing",
+               "closed"
+              ]
+             },
+             "statusAt": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "title": {
+              "type": "string"
+             },
+             "content": {
+              "$ref": "#/components/schemas/ProblemContent"
+             },
+             "request": {
+              "anyOf": [
+               {
+                "type": "string",
+                "description": "Nội dung ban tổ chức yêu cầu bổ sung"
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "version": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+             }
+            },
+            "additionalProperties": false
+           }
+          },
+          "nextCursor": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "createProposal",
+    "summary": "Đề xuất bài toán",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "proposal.create",
+    "parameters": [
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "Mới cho mỗi lần bấm, giữ nguyên khi gửi lại",
+      "schema": {
+       "type": "string",
+       "pattern": "^[\\w-]{8,100}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "org",
+         "contact",
+         "sector",
+         "area",
+         "content"
+        ],
+        "properties": {
+         "org": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+         },
+         "contact": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+         },
+         "sector": {
+          "enum": [
+           "public_service",
+           "environment",
+           "agriculture",
+           "health",
+           "education",
+           "tourism",
+           "production",
+           "urban",
+           "other"
+          ]
+         },
+         "area": {
+          "enum": [
+           "province",
+           "urban",
+           "coastal",
+           "highland",
+           "unknown"
+          ]
+         },
+         "content": {
+          "$ref": "#/components/schemas/ProblemContent"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "id",
+          "code",
+          "status",
+          "statusAt",
+          "title",
+          "content",
+          "request",
+          "version"
+         ],
+         "properties": {
+          "id": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "code": {
+           "type": "string"
+          },
+          "status": {
+           "enum": [
+            "proposed",
+            "needinfo",
+            "standardizing",
+            "pending",
+            "published",
+            "testing",
+            "closed"
+           ]
+          },
+          "statusAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "title": {
+           "type": "string"
+          },
+          "content": {
+           "$ref": "#/components/schemas/ProblemContent"
+          },
+          "request": {
+           "anyOf": [
+            {
+             "type": "string",
+             "description": "Nội dung ban tổ chức yêu cầu bổ sung"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "version": {
+           "type": "integer",
+           "minimum": 1,
+           "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+          }
+         },
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/proposals/{id}": {
+   "get": {
+    "operationId": "getProposal",
+    "summary": "Một đề xuất",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "proposal.read",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "id",
+          "code",
+          "status",
+          "statusAt",
+          "title",
+          "content",
+          "request",
+          "version"
+         ],
+         "properties": {
+          "id": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "code": {
+           "type": "string"
+          },
+          "status": {
+           "enum": [
+            "proposed",
+            "needinfo",
+            "standardizing",
+            "pending",
+            "published",
+            "testing",
+            "closed"
+           ]
+          },
+          "statusAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "title": {
+           "type": "string"
+          },
+          "content": {
+           "$ref": "#/components/schemas/ProblemContent"
+          },
+          "request": {
+           "anyOf": [
+            {
+             "type": "string",
+             "description": "Nội dung ban tổ chức yêu cầu bổ sung"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "version": {
+           "type": "integer",
+           "minimum": 1,
+           "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+          }
+         },
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/proposals/{id}/answer": {
+   "post": {
+    "operationId": "answerProposal",
+    "summary": "Gửi bổ sung",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "proposal.answer",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "Mới cho mỗi lần bấm, giữ nguyên khi gửi lại",
+      "schema": {
+       "type": "string",
+       "pattern": "^[\\w-]{8,100}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "version",
+         "org",
+         "contact",
+         "sector",
+         "area",
+         "content"
+        ],
+        "properties": {
+         "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+         },
+         "org": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+         },
+         "contact": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+         },
+         "sector": {
+          "enum": [
+           "public_service",
+           "environment",
+           "agriculture",
+           "health",
+           "education",
+           "tourism",
+           "production",
+           "urban",
+           "other"
+          ]
+         },
+         "area": {
+          "enum": [
+           "province",
+           "urban",
+           "coastal",
+           "highland",
+           "unknown"
+          ]
+         },
+         "content": {
+          "$ref": "#/components/schemas/ProblemContent"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "id",
+          "code",
+          "status",
+          "statusAt",
+          "title",
+          "content",
+          "request",
+          "version"
+         ],
+         "properties": {
+          "id": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "code": {
+           "type": "string"
+          },
+          "status": {
+           "enum": [
+            "proposed",
+            "needinfo",
+            "standardizing",
+            "pending",
+            "published",
+            "testing",
+            "closed"
+           ]
+          },
+          "statusAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "title": {
+           "type": "string"
+          },
+          "content": {
+           "$ref": "#/components/schemas/ProblemContent"
+          },
+          "request": {
+           "anyOf": [
+            {
+             "type": "string",
+             "description": "Nội dung ban tổ chức yêu cầu bổ sung"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "version": {
+           "type": "integer",
+           "minimum": 1,
+           "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+          }
+         },
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/cases": {
+   "get": {
+    "operationId": "listCases",
+    "summary": "Hồ sơ của tôi",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "case.read_own",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "draft",
+        "received",
+        "review",
+        "supplement",
+        "eligible",
+        "evaluating",
+        "decided",
+        "followup",
+        "closed"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "items",
+          "nextCursor"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "id",
+             "code",
+             "title",
+             "status",
+             "statusAt",
+             "dueAt",
+             "problem",
+             "role",
+             "version"
+            ],
+            "properties": {
+             "id": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "code": {
+              "anyOf": [
+               {
+                "type": "string"
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "title": {
+              "type": "string"
+             },
+             "status": {
+              "enum": [
+               "draft",
+               "received",
+               "review",
+               "supplement",
+               "eligible",
+               "evaluating",
+               "decided",
+               "followup",
+               "closed"
+              ]
+             },
+             "statusAt": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "dueAt": {
+              "anyOf": [
+               {
+                "type": "string",
+                "format": "date-time"
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "problem": {
+              "anyOf": [
+               {
+                "type": "object",
+                "required": [
+                 "id",
+                 "code",
+                 "title"
+                ],
+                "properties": {
+                 "id": {
+                  "type": "string",
+                  "format": "uuid"
+                 },
+                 "code": {
+                  "type": "string"
+                 },
+                 "title": {
+                  "type": "string"
+                 }
+                },
+                "additionalProperties": false
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "role": {
+              "enum": [
+               "lead",
+               "member"
+              ]
+             },
+             "version": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+             }
+            },
+            "additionalProperties": false
+           }
+          },
+          "nextCursor": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "createCase",
+    "summary": "Tạo hồ sơ nháp",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "case.create",
+    "parameters": [
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "Mới cho mỗi lần bấm, giữ nguyên khi gửi lại",
+      "schema": {
+       "type": "string",
+       "pattern": "^[\\w-]{8,100}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "problemId",
+         "title"
+        ],
+        "properties": {
+         "problemId": {
+          "anyOf": [
+           {
+            "type": "string",
+            "format": "uuid"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "title": {
+          "type": "string",
+          "maxLength": 300
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OwnCase"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/cases/{id}": {
+   "get": {
+    "operationId": "getCase",
+    "summary": "Một hồ sơ",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "case.read_own",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OwnCase"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "operationId": "discardCase",
+    "summary": "Xóa hồ sơ chưa gửi",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "case.discard_draft",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "version",
+      "in": "query",
+      "required": true,
+      "description": "Số phiên bản đang xem; lệch thì 409 version_conflict",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+      }
+     },
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "Mới cho mỗi lần bấm, giữ nguyên khi gửi lại",
+      "schema": {
+       "type": "string",
+       "pattern": "^[\\w-]{8,100}$"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Thành công"
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/cases/{id}/draft": {
+   "put": {
+    "operationId": "saveDraft",
+    "summary": "Lưu bản đang soạn; version là của bản soạn",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "case.edit_draft",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "version",
+         "content"
+        ],
+        "properties": {
+         "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+         },
+         "content": {
+          "$ref": "#/components/schemas/CaseContent"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OwnCase"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/cases/{id}/submit": {
+   "post": {
+    "operationId": "submitCase",
+    "summary": "Gửi hồ sơ hoặc gửi bổ sung",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "case.submit",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "Mới cho mỗi lần bấm, giữ nguyên khi gửi lại",
+      "schema": {
+       "type": "string",
+       "pattern": "^[\\w-]{8,100}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "version",
+         "draftVersion"
+        ],
+        "properties": {
+         "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+         },
+         "draftVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OwnCase"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/cases/{id}/withdraw": {
+   "post": {
+    "operationId": "withdrawCase",
+    "summary": "Rút hồ sơ",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "case.withdraw",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "Mới cho mỗi lần bấm, giữ nguyên khi gửi lại",
+      "schema": {
+       "type": "string",
+       "pattern": "^[\\w-]{8,100}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "version",
+         "reason"
+        ],
+        "properties": {
+         "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+         },
+         "reason": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 5000,
+          "description": "Ít nhất 10 ký tự"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OwnCase"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/cases/{id}/versions/{n}": {
+   "get": {
+    "operationId": "getCaseVersion",
+    "summary": "Một bản đã gửi",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "case.read_own",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "n",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "n",
+          "submittedAt",
+          "content",
+          "files"
+         ],
+         "properties": {
+          "n": {
+           "type": "integer",
+           "minimum": 1
+          },
+          "submittedAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "content": {
+           "$ref": "#/components/schemas/CaseContent"
+          },
+          "files": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/FileInfo"
+           }
+          }
+         },
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/cases/{id}/members": {
+   "post": {
+    "operationId": "inviteMember",
+    "summary": "Mời thành viên qua email",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "member.manage",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "Mới cho mỗi lần bấm, giữ nguyên khi gửi lại",
+      "schema": {
+       "type": "string",
+       "pattern": "^[\\w-]{8,100}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "version",
+         "name",
+         "email"
+        ],
+        "properties": {
+         "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+         },
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+         },
+         "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OwnCase"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/cases/{id}/members/{memberId}": {
+   "delete": {
+    "operationId": "removeMember",
+    "summary": "Gỡ thành viên",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "member.manage",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "memberId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "version",
+      "in": "query",
+      "required": true,
+      "description": "Số phiên bản đang xem; lệch thì 409 version_conflict",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+      }
+     },
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OwnCase"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/cases/{id}/offer-lead": {
+   "post": {
+    "operationId": "offerLead",
+    "summary": "Mời nhận đứng tên",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "member.offer_lead",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "Mới cho mỗi lần bấm, giữ nguyên khi gửi lại",
+      "schema": {
+       "type": "string",
+       "pattern": "^[\\w-]{8,100}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "version",
+         "memberId"
+        ],
+        "properties": {
+         "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+         },
+         "memberId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OwnCase"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/cases/{id}/accept-lead": {
+   "post": {
+    "operationId": "acceptLead",
+    "summary": "Nhận đứng tên",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "member.accept_lead",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "Mới cho mỗi lần bấm, giữ nguyên khi gửi lại",
+      "schema": {
+       "type": "string",
+       "pattern": "^[\\w-]{8,100}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "version"
+        ],
+        "properties": {
+         "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OwnCase"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/member-invites/accept": {
+   "post": {
+    "operationId": "acceptMemberInvite",
+    "summary": "Nhận lời mời vào nhóm",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "member.accept_invite",
+    "parameters": [
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "Mới cho mỗi lần bấm, giữ nguyên khi gửi lại",
+      "schema": {
+       "type": "string",
+       "pattern": "^[\\w-]{8,100}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "token"
+        ],
+        "properties": {
+         "token": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 200
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OwnCase"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/cases/{id}/files": {
+   "post": {
+    "operationId": "uploadFile",
+    "summary": "Thêm tệp vào bản đang soạn; tối đa 20 MB",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "case.edit_draft",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "name",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "Mới cho mỗi lần bấm, giữ nguyên khi gửi lại",
+      "schema": {
+       "type": "string",
+       "pattern": "^[\\w-]{8,100}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/octet-stream": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FileInfo"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/cases/{id}/files/{fileId}": {
+   "delete": {
+    "operationId": "removeFile",
+    "summary": "Bỏ tệp khỏi bản đang soạn",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "case.edit_draft",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "fileId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Thành công"
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/files/{id}/content": {
+   "get": {
+    "operationId": "downloadFile",
+    "summary": "Tải tệp đã quét sạch",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "case.read_own",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/octet-stream": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "session": {
+    "type": "apiKey",
+    "in": "cookie",
+    "name": "__Host-iw_portal"
+   }
+  },
+  "schemas": {
+   "CaseContent": {
+    "type": "object",
+    "required": [
+     "title",
+     "problem",
+     "solution",
+     "users",
+     "assumptions",
+     "evidence",
+     "risks",
+     "outcome",
+     "milestones",
+     "resources",
+     "deliverables",
+     "tests",
+     "links"
+    ],
+    "properties": {
+     "title": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "problem": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "solution": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "users": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "assumptions": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "evidence": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "risks": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "outcome": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "milestones": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "resources": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "deliverables": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "tests": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "links": {
+      "type": "string",
+      "maxLength": 20000
+     }
+    },
+    "additionalProperties": false
+   },
+   "CatalogView": {
+    "type": "object",
+    "required": [
+     "dimensions",
+     "caseFields",
+     "problemFields"
+    ],
+    "properties": {
+     "dimensions": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "id",
+        "label",
+        "items"
+       ],
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "label": {
+         "type": "string"
+        },
+        "items": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "required": [
+           "id",
+           "label"
+          ],
+          "properties": {
+           "id": {
+            "type": "string"
+           },
+           "label": {
+            "type": "string"
+           }
+          },
+          "additionalProperties": false
+         }
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "caseFields": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "id",
+        "label",
+        "required"
+       ],
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "label": {
+         "type": "string"
+        },
+        "required": {
+         "type": "boolean"
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "problemFields": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "id",
+        "label",
+        "required"
+       ],
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "label": {
+         "type": "string"
+        },
+        "required": {
+         "type": "boolean"
+        }
+       },
+       "additionalProperties": false
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "Error": {
+    "type": "object",
+    "required": [
+     "code",
+     "message",
+     "requestId"
+    ],
+    "properties": {
+     "code": {
+      "enum": [
+       "invalid_request",
+       "cursor_invalid",
+       "idempotency_required",
+       "token_invalid",
+       "unauthenticated",
+       "account_suspended",
+       "forbidden",
+       "mfa_required",
+       "origin_refused",
+       "own_case",
+       "not_found",
+       "account_changed",
+       "version_conflict",
+       "state_conflict",
+       "duplicate",
+       "idempotency_in_progress",
+       "too_large",
+       "unsupported_type",
+       "wrong_host",
+       "rule_failed",
+       "idempotency_mismatch",
+       "too_many",
+       "internal",
+       "not_implemented",
+       "unavailable"
+      ]
+     },
+     "message": {
+      "type": "string"
+     },
+     "requestId": {
+      "type": "string"
+     },
+     "fields": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "path",
+        "code"
+       ],
+       "properties": {
+        "path": {
+         "type": "string"
+        },
+        "code": {
+         "type": "string"
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "currentVersion": {
+      "type": "integer"
+     }
+    },
+    "additionalProperties": false
+   },
+   "FileInfo": {
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "mime",
+     "size",
+     "scan",
+     "createdAt"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "name": {
+      "type": "string"
+     },
+     "mime": {
+      "type": "string"
+     },
+     "size": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "scan": {
+      "enum": [
+       "pending",
+       "clean",
+       "infected",
+       "failed"
+      ]
+     },
+     "createdAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "additionalProperties": false
+   },
+   "Notification": {
+    "type": "object",
+    "required": [
+     "id",
+     "event",
+     "caseId",
+     "problemId",
+     "code",
+     "at",
+     "readAt"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "event": {
+      "type": "string"
+     },
+     "caseId": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "problemId": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "readAt": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "additionalProperties": false
+   },
+   "OwnCase": {
+    "type": "object",
+    "required": [
+     "id",
+     "code",
+     "title",
+     "status",
+     "statusAt",
+     "dueAt",
+     "problem",
+     "role",
+     "version",
+     "members",
+     "versions",
+     "draft",
+     "supplement",
+     "result",
+     "records",
+     "followups",
+     "actions"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "draft",
+       "received",
+       "review",
+       "supplement",
+       "eligible",
+       "evaluating",
+       "decided",
+       "followup",
+       "closed"
+      ]
+     },
+     "statusAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "dueAt": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "object",
+        "required": [
+         "id",
+         "code",
+         "title"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "code": {
+          "type": "string"
+         },
+         "title": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "role": {
+      "enum": [
+       "lead",
+       "member"
+      ]
+     },
+     "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+     },
+     "members": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "id",
+        "name",
+        "email",
+        "role",
+        "state",
+        "leadOffered"
+       ],
+       "properties": {
+        "id": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "name": {
+         "type": "string"
+        },
+        "email": {
+         "type": "string",
+         "format": "email",
+         "maxLength": 254
+        },
+        "role": {
+         "enum": [
+          "lead",
+          "member"
+         ]
+        },
+        "state": {
+         "enum": [
+          "invited",
+          "active"
+         ],
+         "description": "Người đã gỡ không còn trong danh sách"
+        },
+        "leadOffered": {
+         "type": "boolean"
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "versions": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/VersionInfo"
+      }
+     },
+     "draft": {
+      "anyOf": [
+       {
+        "type": "object",
+        "required": [
+         "content",
+         "files",
+         "version",
+         "savedAt"
+        ],
+        "properties": {
+         "content": {
+          "$ref": "#/components/schemas/CaseContent"
+         },
+         "files": {
+          "type": "array",
+          "items": {
+           "$ref": "#/components/schemas/FileInfo"
+          }
+         },
+         "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+         },
+         "savedAt": {
+          "type": "string",
+          "format": "date-time"
+         }
+        },
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "supplement": {
+      "anyOf": [
+       {
+        "type": "object",
+        "required": [
+         "message",
+         "at"
+        ],
+        "properties": {
+         "message": {
+          "type": "string"
+         },
+         "at": {
+          "type": "string",
+          "format": "date-time"
+         }
+        },
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "result": {
+      "anyOf": [
+       {
+        "type": "object",
+        "required": [
+         "outcome",
+         "note",
+         "ref",
+         "at"
+        ],
+        "properties": {
+         "outcome": {
+          "enum": [
+           "approved",
+           "improve",
+           "rejected"
+          ]
+         },
+         "note": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "ref": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "at": {
+          "type": "string",
+          "format": "date-time"
+         }
+        },
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "records": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "type",
+        "at"
+       ],
+       "properties": {
+        "type": {
+         "enum": [
+          "recognition",
+          "onep",
+          "ip",
+          "support"
+         ]
+        },
+        "at": {
+         "type": "string",
+         "format": "date-time"
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "followups": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "type",
+        "at"
+       ],
+       "properties": {
+        "type": {
+         "enum": [
+          "note",
+          "prototype",
+          "verified",
+          "adopted",
+          "transferred"
+         ]
+        },
+        "at": {
+         "type": "string",
+         "format": "date-time"
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "actions": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Mã lệnh người gọi làm được lúc này"
+     }
+    },
+    "additionalProperties": false
+   },
+   "PortalAccount": {
+    "type": "object",
+    "required": [
+     "id",
+     "email",
+     "name",
+     "org",
+     "phone",
+     "emailVerified",
+     "version"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "email": {
+      "type": "string",
+      "format": "email",
+      "maxLength": 254
+     },
+     "name": {
+      "type": "string"
+     },
+     "org": {
+      "type": "string"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "emailVerified": {
+      "type": "boolean"
+     },
+     "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+     }
+    },
+    "additionalProperties": false
+   },
+   "ProblemContent": {
+    "type": "object",
+    "required": [
+     "title",
+     "summary",
+     "beneficiary",
+     "kpi",
+     "data",
+     "need",
+     "criteria"
+    ],
+    "properties": {
+     "title": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "summary": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "beneficiary": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "kpi": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "data": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "need": {
+      "type": "string",
+      "maxLength": 20000
+     },
+     "criteria": {
+      "type": "string",
+      "maxLength": 20000
+     }
+    },
+    "additionalProperties": false
+   },
+   "VersionInfo": {
+    "type": "object",
+    "required": [
+     "n",
+     "submittedAt"
+    ],
+    "properties": {
+     "n": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "submittedAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ }
+}
