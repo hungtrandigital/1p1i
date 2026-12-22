@@ -1,0 +1,117 @@
+/* Bảng quyền. Máy chủ và test cùng đọc file này; không ghi quyền ở nơi khác.
+   Vai trò quyết định được gọi lệnh nào (sai thì 403). Phạm vi quyết định trên bản ghi nào (ngoài phạm vi thì 404).
+   Cách hiểu từng phạm vi nằm ở một chỗ: core/scope.ts. Trạng thái cho phép nằm ở states.ts. */
+export const ROLES = {
+  visitor: 'Khách', author: 'Tác giả', coordinator: 'Điều phối viên', authority: 'Người có thẩm quyền', expert: 'Chuyên gia', tech_admin: 'Quản trị kỹ thuật',
+} as const;
+export type Role = keyof typeof ROLES;
+
+export const SCOPES = {
+  any: 'mọi bản ghi',
+  self: 'chính tài khoản của mình',
+  team: 'hồ sơ mà mình là thành viên',
+  lead: 'hồ sơ mà mình là người đứng tên',
+  proposer: 'bài toán mình đề xuất',
+  unit: 'theo đơn vị: cán bộ trung tâm thấy tất cả, đơn vị khác chỉ thấy phần của mình',
+  unit_after_minutes: 'như "unit", nhưng chỉ khi vòng đang có biên bản hoặc đã quyết định',
+  assigned: 'phân công của mình còn hiệu lực hoặc đã nộp, và đúng phiên bản được giao',
+} as const;
+export type Scope = keyof typeof SCOPES;
+
+type Row = {app: 'portal' | 'staff'; label: string; allow: Partial<Record<Role, Scope>>};
+const rows = <K extends string>(x: Record<K, Row>) => x;
+const portal = (label: string, allow: Row['allow']): Row => ({app: 'portal', label, allow});
+const staff = (label: string, allow: Row['allow']): Row => ({app: 'staff', label, allow});
+const COORD = {coordinator: 'unit'} as const, AUTH = {authority: 'unit'} as const, BOTH = {...COORD, ...AUTH} as const;
+
+export const PERMISSIONS = rows({
+  /* Cổng */
+  'problem.browse': portal('Xem bài toán đã công bố', {visitor: 'any', author: 'any'}),
+  'account.read': portal('Xem tài khoản của mình', {author: 'self'}),
+  'account.update': portal('Sửa thông tin, đổi mật khẩu', {author: 'self'}),
+  'account.erase': portal('Xóa tài khoản', {author: 'self'}),
+  'notification.read': portal('Xem thông báo', {author: 'self'}),
+  'proposal.create': portal('Đề xuất bài toán', {author: 'self'}),
+  'proposal.read': portal('Xem bài toán mình đề xuất', {author: 'proposer'}),
+  'proposal.answer': portal('Bổ sung bài toán theo yêu cầu', {author: 'proposer'}),
+  'case.create': portal('Tạo hồ sơ', {author: 'self'}),
+  'case.read_own': portal('Xem hồ sơ, tiến độ và kết quả', {author: 'team'}),
+  'case.edit_draft': portal('Sửa bản đang soạn, thêm và bỏ tệp', {author: 'team'}),
+  'case.discard_draft': portal('Xóa hồ sơ chưa gửi', {author: 'lead'}),
+  'case.submit': portal('Gửi hồ sơ, gửi bổ sung', {author: 'lead'}),
+  'case.withdraw': portal('Rút hồ sơ', {author: 'lead'}),
+  'member.manage': portal('Mời và gỡ thành viên', {author: 'lead'}),
+
+  /* Bài toán */
+  'problem.read': staff('Xem bài toán', BOTH),
+  'problem.create': staff('Nhập bài toán', COORD),
+  'problem.edit': staff('Chuẩn hóa đề bài', COORD),
+  'problem.ask_proposer': staff('Yêu cầu đơn vị bổ sung', COORD),
+  'problem.submit_publication': staff('Trình duyệt công bố', COORD),
+  'problem.publish': staff('Duyệt công bố', AUTH),
+  'problem.return_publication': staff('Trả lại đề bài', AUTH),
+  'problem.record_response': staff('Ghi phản hồi của chủ bài toán', COORD),
+  'problem.start_test': staff('Chuyển sang thử nghiệm', COORD),
+  'problem.close': staff('Kết thúc bài toán', COORD),
+  'problem.reopen': staff('Mở lại bài toán', COORD),
+
+  /* Hồ sơ */
+  'case.read': staff('Xem hồ sơ và tệp đính kèm', BOTH),
+  'case.create_direct': staff('Nhập hồ sơ nộp trực tiếp', COORD),
+  'case.add_direct_version': staff('Nhập bản bổ sung của hồ sơ trực tiếp', COORD),
+  'case.start_review': staff('Bắt đầu rà soát', COORD),
+  'case.classify': staff('Phân loại', COORD),
+  'case.mark_similar': staff('Đánh giá tương đồng', COORD),
+  'case.set_handler': staff('Giao cán bộ phụ trách', COORD),
+  'case.extend_due': staff('Gia hạn bước hiện tại', COORD),
+  'case.transfer_unit': staff('Chuyển đơn vị quản lý', COORD),
+  'case.request_supplement': staff('Yêu cầu bổ sung', COORD),
+  'case.mark_eligible': staff('Xác nhận đủ điều kiện', COORD),
+  'case.close': staff('Kết thúc hồ sơ', COORD),
+  'case.reopen': staff('Mở lại hồ sơ', COORD),
+  'note.read': staff('Xem ghi chú nội bộ', BOTH),
+  'note.add': staff('Thêm ghi chú nội bộ', BOTH),
+  'record.add': staff('Lưu ghi danh, văn bằng, hỗ trợ', BOTH),
+  'record.add_recognition': staff('Ghi quyết định công nhận', AUTH),
+  'follow.start': staff('Chuyển theo dõi', COORD),
+  'follow.add': staff('Cập nhật theo dõi', COORD),
+
+  /* Thẩm định */
+  'assignment.read': staff('Xem danh sách phân công', BOTH),
+  'assignment.create': staff('Phân công chuyên gia', COORD),
+  'assignment.withdraw': staff('Thu hồi phân công', COORD),
+  'assignment.attach_paper': staff('Đính kèm phiếu giấy', COORD),
+  'review.read': staff('Xem phiếu, điểm và bản giấy', {coordinator: 'unit', authority: 'unit_after_minutes'}),
+  'minutes.read': staff('Xem biên bản', BOTH),
+  'minutes.create': staff('Lập biên bản', COORD),
+  'minutes.return': staff('Trả lại biên bản', AUTH),
+  'decision.create': staff('Quyết định kết quả', AUTH),
+
+  /* Chuyên gia */
+  'assignment.read_own': staff('Xem hồ sơ được giao', {expert: 'assigned'}),
+  'assignment.accept': staff('Xác nhận không xung đột', {expert: 'assigned'}),
+  'assignment.recuse': staff('Khai báo xung đột', {expert: 'assigned'}),
+  'review.draft': staff('Lưu nháp phiếu', {expert: 'assigned'}),
+  'review.submit': staff('Nộp phiếu', {expert: 'assigned'}),
+  'review.read_own': staff('Xem phiếu mình đã nộp', {expert: 'assigned'}),
+  'expert.availability': staff('Tự tạm ngừng, tham gia lại', {expert: 'self'}),
+
+  /* Danh sách chuyên gia và quy tắc */
+  'expert.read': staff('Xem danh sách chuyên gia', {coordinator: 'any', authority: 'any'}),
+  'expert.manage': staff('Thêm, sửa, tạm ngừng chuyên gia', {coordinator: 'any'}),
+  'expert.invite': staff('Mời, thu hồi lời mời, gỡ tài khoản chuyên gia', {coordinator: 'any'}),
+  'rules.read': staff('Xem trọng số, thời hạn, danh mục', {coordinator: 'any', authority: 'any', expert: 'any', tech_admin: 'any'}),
+  'rules.publish': staff('Ban hành bộ quy tắc mới', {coordinator: 'any'}),
+  'report.read': staff('Xem số liệu, xuất báo cáo', BOTH),
+
+  /* Hệ thống */
+  'me.read': staff('Xem tài khoản của mình', {coordinator: 'self', authority: 'self', expert: 'self', tech_admin: 'self'}),
+  'me.update': staff('Đổi mật khẩu, đăng nhập hai lớp', {coordinator: 'self', authority: 'self', expert: 'self', tech_admin: 'self'}),
+  'staff.read': staff('Xem tài khoản cán bộ', {tech_admin: 'any'}),
+  'staff.manage': staff('Mời, khóa, đổi vai trò, đặt lại hai lớp', {tech_admin: 'any'}),
+  'unit.manage': staff('Quản lý đơn vị', {tech_admin: 'any'}),
+  'audit.read_case': staff('Xem nhật ký của hồ sơ, bài toán', BOTH),
+  'audit.read_system': staff('Xem nhật ký hệ thống', {tech_admin: 'any'}),
+});
+export type Action = keyof typeof PERMISSIONS;
+export const scopeOf = (role: Role, action: Action): Scope | null => (PERMISSIONS[action].allow as Row['allow'])[role] ?? null;
