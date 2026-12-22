@@ -25,9 +25,12 @@ export function check(rule: Rule, value: string): string | null {
 /* Lỗi có nghĩa riêng, nói theo việc người dùng làm được tiếp theo. */
 const GENERAL: Record<string, string> = {
   'actor:same_person': 'Quy tắc đang áp dụng không cho người lập biên bản quyết định cùng hồ sơ. Hãy nhờ cán bộ khác có quyền làm bước này.',
+  'account:duplicate': 'Chuyên gia này đã có tài khoản.', 'email:duplicate': 'Email này đang thuộc một tài khoản khác.', 'email:required': 'Cần có email của chuyên gia trước.',
   'reviews:too_few': 'Chưa đủ phiếu đánh giá, hoặc còn chuyên gia chưa nộp phiếu.', 'classes:required': 'Hồ sơ chưa được phân loại.', 'content:unchanged': 'Nội dung chưa có thay đổi nào so với phiên bản trước.',
   'decision:not_approved': 'Chỉ ghi được khi kết quả là chấp thuận.', 'decision:rejected': 'Hồ sơ không được chấp thuận nên không chuyển theo dõi.', 'records:recognized': 'Hồ sơ đã có quyết định công nhận nên không mở lại được.',
 };
+/* Lỗi của một ô cần lời riêng. */
+const FIELD: Record<string, string> = {'login:duplicate': 'Tên này đã có người dùng. Hãy chọn tên khác.', 'login:format': 'Dùng số điện thoại, email, hoặc tên ngắn không dấu, bắt đầu bằng chữ, từ 3 đến 30 ký tự.', 'login:minLength': 'Tên đăng nhập cần ít nhất 3 ký tự.', 'name:duplicate': 'Đã có chuyên gia trùng tên và đơn vị. Nếu là người khác, đánh dấu ô xác nhận ở cuối.'};
 /* Tách lỗi máy chủ thành lỗi của từng ô và một câu chung. `names` là các ô đang hiện, `labels` để gọi tên mục hồ sơ. */
 export function explain(e: ApiError, names: readonly string[] = [], labels: Record<string, string> = {}) {
   const fields: Record<string, string> = {}, rest: string[] = [];
@@ -35,8 +38,8 @@ export function explain(e: ApiError, names: readonly string[] = [], labels: Reco
     const parts = f.path.split('/').filter(p => p && p !== 'body'), last = parts.at(-1) ?? '';
     /* Tìm từ cuối đường dẫn: body/author/email là ô email, không phải ô tác giả. Lỗi của cả thân yêu cầu tải lên là lỗi của tệp. */
     const name = parts.length ? parts.findLast(p => names.includes(p)) : names.includes('file') ? 'file' : undefined, special = GENERAL[parts[0] + ':' + f.code];
-    if (special) rest.push(special);
-    else if (name) fields[name] ??= MESSAGE[f.code] ?? 'Mục này chưa hợp lệ.';
+    if (special && !name) rest.push(special);
+    else if (name) fields[name] ??= FIELD[name + ':' + f.code] ?? special ?? MESSAGE[f.code] ?? 'Mục này chưa hợp lệ.';
     else if (labels[last]) rest.push(`${labels[last]}: ${f.code === 'required' ? 'còn thiếu' : 'chưa hợp lệ'}.`);
   }
   const general = e.code === 'idempotency_mismatch' ? 'Lần gửi trước có thể đã được ghi nhận.' : rest.length ? [...new Set(rest)].join(' ') : Object.keys(fields).length ? 'Hãy xem lại các mục được đánh dấu.' : e.message;

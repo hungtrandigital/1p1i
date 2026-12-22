@@ -2,10 +2,11 @@ import {useCallback, useEffect, useMemo, useState, type ReactNode} from 'react';
 import {api, drafts} from '../app.ts';
 import {actionLabel, FIELDS, firstTab, goal, message, STATUS, steps, TONE, type CaseDetail, type Status, type Tab} from '../rules/cases.ts';
 import {day, moment, size} from '../rules/format.ts';
-import {Due, Empty, Facts, Failed, Lines, More, PageHead, Tabs, Tag, toast} from '../ui/bits.tsx';
+import {Due, Empty, Facts, Failed, Lines, More, PageHead, Tabs, Tag} from '../ui/bits.tsx';
 import {CommandDialog, CommandForm, Rescue, type Command} from '../ui/form.tsx';
 import {asError, useCan, useLoad, useMe, usePages} from '../ui/hooks.ts';
 import {caseCommands, roundCommands, type Lookup} from './case-commands.ts';
+import {save} from './save.ts';
 import {Evaluate, Result} from './case-review.tsx';
 
 export function CasePage({id}: {id: string}) {
@@ -81,10 +82,6 @@ function Dossier({c, evaluated}: {c: CaseDetail; evaluated: number | null}) {
         {c.versions.length > 1 && <label className="field gap"><span>Xem phiên bản</span><select value={n ?? c.current} onChange={e => setN(Number(e.target.value))}>{[...c.versions].reverse().map(v => <option key={v.n} value={v.n}>Phiên bản {v.n}, gửi {moment(v.submittedAt)}{v.n === evaluated ? ', đang thẩm định' : ''}</option>)}</select></label>}</aside></div></div>;
 }
 const SCAN = {pending: 'Đang quét an toàn, chưa tải được', infected: 'Tệp bị chặn vì không an toàn', failed: 'Chưa quét được tệp', clean: ''};
-export async function save(path: '/files/{id}/content' | '/reviews/{id}/paper', id: string) {
-  try { const {blob, name} = await api.download(path, id), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10_000); }
-  catch (e) { toast('Chưa tải được tệp. ' + asError(e).message, true); }
-}
 const FileLink = ({file}: {file: CaseDetail['files'][number]}) => file.scan === 'clean' ? <><button type="button" className="link" onClick={() => void save('/files/{id}/content', file.id)}>{file.name}</button><small>{size(file.size)}</small></> : <>{file.name}<small>{SCAN[file.scan]}</small></>;
 
 function Notes({id}: {id: string}) {

@@ -51,7 +51,7 @@ export function CommandForm<T>({command: c, tone = 'primary', dialog = false, pa
   };
   async function submit(e: FormEvent) {
     e.preventDefault(); if (saving || c.blocked) return; const who = session.account;
-    const bad: Record<string, string> = {}; for (const f of fields) { const m = check(f.rule ?? {}, values[f.name] ?? ''); if (m) bad[f.name] = f.kind === 'select' ? 'Hãy chọn một mục.' : f.kind === 'agree' ? 'Cần xác nhận mục này.' : f.kind === 'checks' ? 'Hãy chọn ít nhất một người.' : m; }
+    const bad: Record<string, string> = {}; for (const f of fields) { const m = check(f.rule ?? {}, values[f.name] ?? ''); if (m) bad[f.name] = f.kind === 'select' ? 'Hãy chọn một mục.' : f.kind === 'agree' ? 'Cần xác nhận mục này.' : f.kind === 'checks' ? 'Hãy chọn ít nhất một mục.' : m; }
     const file = picker.current?.files?.[0] ?? null; if (c.file && !file) bad.file = 'Hãy chọn tệp.'; else if (file && file.size > 20 * 1024 * 1024) bad.file = 'Tệp vượt quá 20 MB.';
     setErrors(bad); if (draft?.note) drafts.set(c.id, {...draft, note: undefined});
     if (Object.keys(bad).length) { form.current?.querySelector<HTMLElement>(Object.keys(bad).map(n => `[name="${n}"]`).join())?.focus(); return; }

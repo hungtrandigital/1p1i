@@ -25,7 +25,7 @@ export function Login() {
       <label className="field"><span>Tên đăng nhập</span><input name="login" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="Email, số điện thoại hoặc tên ngắn" maxLength={254} aria-invalid={!!error || undefined} aria-describedby={error ? 'login-error' : undefined} /></label>
       <div className="field"><label htmlFor="password">Mật khẩu</label><span className="password"><input id="password" name="password" type={show ? 'text' : 'password'} autoComplete="current-password" maxLength={200} aria-invalid={!!error || undefined} aria-describedby={error ? 'login-error' : undefined} /><button type="button" aria-pressed={show} aria-controls="password" aria-label={show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} onClick={() => setShow(!show)}>{show ? 'Ẩn' : 'Hiện'}</button></span></div>
       {error && <p className="error" role="alert" id="login-error">{error}</p>}
-      <button className="btn primary">{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
+      <button className="btn primary">{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button><p className="hint gap">Chuyên gia quên mật khẩu: nhắn cán bộ đã gửi tài khoản để được cấp lại.</p>
     </form></Frame>;
 }
 

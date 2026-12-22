@@ -8,7 +8,7 @@ import {Empty, Facts, Failed, Lines, More, Tag} from '../ui/bits.tsx';
 import {CommandDialog, CommandForm, type Command} from '../ui/form.tsx';
 import {useAgain, useCan, useLoad, useMe, usePages, type Loaded} from '../ui/hooks.ts';
 import {assignCommand, roundCommands, type caseCommands} from './case-commands.ts';
-import {save} from './case.tsx';
+import {save} from './save.ts';
 
 type Minutes = Schemas['Minutes']; type Me = {id: string; name: string}; type Ask = (c: Command<never>) => void;
 const Outcome = ({value}: {value: keyof typeof OUTCOME}) => <Tag tone={OUTCOME_TONE[value]}>{OUTCOME[value]}</Tag>;
