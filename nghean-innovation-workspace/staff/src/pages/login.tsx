@@ -2,7 +2,7 @@ import qrcode from 'qrcode-generator';
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import {api, drafts, session, ticket} from '../app.ts';
 import type {Ticket} from '../rules/route.ts';
-import {check, explain, unsure} from '../rules/submit.ts';
+import {check, explain, unsure, visible} from '../rules/submit.ts';
 import {Brand, SignOut, toast, Toast, useTitle} from '../ui/bits.tsx';
 import {Help} from '../ui/help.tsx';
 import {asError, useSession} from '../ui/hooks.ts';
@@ -21,7 +21,7 @@ function Password({label, fresh, error, hint}: {label: string; fresh?: boolean; 
 function Forgot({back}: {back(): void}) {
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), [sent, setSent] = useState(''), input = useRef<HTMLInputElement>(null);
   async function submit(e: FormEvent) {
-    e.preventDefault(); if (busy) return; const email = input.current!.value.trim(), bad = check({required: true, like: 'email'}, email); if (bad) { setError(bad); input.current!.focus(); return; }
+    e.preventDefault(); if (busy) return; const email = visible(input.current!.value).trim(), bad = check({required: true, like: 'email'}, email); if (bad) { setError(bad); input.current!.focus(); return; }
     setBusy(true); setError(''); try { await api.open.post('/auth/password/forgot', {body: {email}}); setSent(email); } catch (x) { setError(explain(asError(x)).general); setBusy(false); requestAnimationFrame(() => input.current?.focus()); }
   }
   if (sent) return <Frame key="sent" title="Hãy kiểm tra hộp thư"><p className="lead" role="status">Nếu <b>{sent}</b> có tài khoản ở đây, thư đặt lại mật khẩu sẽ tới trong vài phút. Liên kết trong thư dùng được trong 1 giờ. Chưa thấy thì xem cả mục thư rác.</p><button type="button" className="btn primary" onClick={back}>Về trang đăng nhập</button><div className="hint gap"><Help /></div></Frame>;
@@ -33,7 +33,7 @@ function Forgot({back}: {back(): void}) {
 export function TicketPage({t}: {t: Ticket}) {
   const invite = t.kind === 'invite', me = useSession().me, [error, setError] = useState(''), [busy, setBusy] = useState(false), [state, setState] = useState<'ask' | 'done' | 'dead'>(t.token.length < 20 || t.token.length > 200 ? 'dead' : 'ask'), form = useRef<HTMLFormElement>(null), doubt = useRef(false);
   async function submit(e: FormEvent) {
-    e.preventDefault(); if (busy) return; const f = form.current!.elements as unknown as {password: HTMLInputElement; portal?: HTMLInputElement}, password = f.password.value, portalEmail = f.portal?.value.trim() || null;
+    e.preventDefault(); if (busy) return; const f = form.current!.elements as unknown as {password: HTMLInputElement; portal?: HTMLInputElement}, password = f.password.value, portalEmail = visible(f.portal?.value ?? '').trim() || null;
     if (password.length < 10) { setError('Mật khẩu cần ít nhất 10 ký tự.'); f.password.focus(); return; }
     const bad = portalEmail && check({like: 'email'}, portalEmail); if (bad) { setError(bad); f.portal!.focus(); return; }
     setBusy(true); setError('');
@@ -55,7 +55,7 @@ export function TicketPage({t}: {t: Ticket}) {
 export function Login() {
   const {ended, problem} = useSession(), [forgot, setForgot] = useState(false), [kept] = useState(() => ended && drafts.size > 0), [error, setError] = useState(''), [busy, setBusy] = useState(false), form = useRef<HTMLFormElement>(null);
   async function submit(e: FormEvent) {
-    e.preventDefault(); if (busy) return; const f = form.current!.elements as unknown as {login: HTMLInputElement; password: HTMLInputElement}, login = f.login.value.trim(), password = f.password.value;
+    e.preventDefault(); if (busy) return; const f = form.current!.elements as unknown as {login: HTMLInputElement; password: HTMLInputElement}, login = visible(f.login.value).trim(), password = f.password.value;
     if (!login || !password) { setError('Hãy nhập tên đăng nhập và mật khẩu.'); (login ? f.password : f.login).focus(); return; }
     setBusy(true); setError('');
     try { await session.signIn(login, password); }

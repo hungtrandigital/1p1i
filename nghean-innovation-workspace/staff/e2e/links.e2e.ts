@@ -29,3 +29,8 @@ test('địa chỉ trong thư bị lệch: vẫn nhận, mã không nằm lại 
 test('lý do dán từ nơi khác có ký tự ép chiều và dấu tách rời: máy chủ nhận ngay', async ({page}) => {
   await login(page, 'dieuphoi'); const c = await newCase(page, 'review'); await openCase(page, c.id); const codes: number[] = []; page.on('response', r => { if (r.url().endsWith('/extend-due')) codes.push(r.status()); }); await page.getByRole('button', {name: 'Gia hạn', exact: true}).click(); const box = page.getByRole('dialog'); await box.getByLabel('Lý do').fill('Cần thêm \u202ethời gian\nrà soát.'.normalize('NFD')); await box.getByRole('button', {name: 'Gia hạn'}).click(); await expect(page.locator('#toast')).toContainText('Đã gia hạn'); expect(codes).toEqual([200]);
 });
+test('email và chữ tìm dán kèm ký tự ẩn: đăng nhập và tìm được ngay', async ({page}) => {
+  await page.goto('/'); const codes: number[] = []; page.on('response', r => { if (/\/auth\/login$|\/cases\?/.test(r.url())) codes.push(r.status()); });
+  await page.getByLabel('Tên đăng nhập').fill('\u200bdieuphoi\u200b@example.test\u202c '); await page.locator('#password').fill('x'); await page.getByRole('button', {name: 'Đăng nhập'}).click(); await page.getByLabel('Mã sáu số').fill('123456'); await page.getByRole('button', {name: 'Xác nhận'}).click(); await expect(page.locator('table.list tbody tr').first()).toBeVisible();
+  const asked = page.waitForResponse(r => /\/cases\?.*q=/.test(r.url())); await page.getByLabel('Tìm hồ sơ').fill('\u202eSK-2026-0001'); expect((await asked).status()).toBe(200); await expect(page.locator('table.list tbody tr')).toHaveCount(1); expect(codes.every(c => c === 200)).toBe(true);
+});
