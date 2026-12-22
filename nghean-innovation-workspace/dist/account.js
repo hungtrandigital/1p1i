@@ -7,7 +7,7 @@ let account = null, accountsReady = false, accountsDown = false, syncRev = 0, sy
 let wallet = null, walletAt = 0, walletError = ''; // Ví điểm AI của tài khoản đang mở, do máy chủ giữ.
 
 const readStore = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
-const setSync = dirty => localStorage.setItem(SYNC_KEY, JSON.stringify({user: account.id, dirty}));
+const setSync = dirty => localStorage.setItem(SYNC_KEY, JSON.stringify({user: account.id, dirty, ...(account.demo && {demo: true})}));
 let waitMinutes = 15; // Máy chủ cho biết phải chờ bao lâu khi chặn vì gọi quá nhiều.
 async function api(method, path, body, timeout) {
   let r;
@@ -74,15 +74,17 @@ async function loadResults() {
   const who = account?.id; if (!who) return;
   try { const r = await api('GET', '/my-results'); if (account?.id !== who) return; if (r.user !== who) return location.reload(); if (!same(r, results)) { results = r; if (accountsReady && !(location.hash.slice(1).split('/')[0] in accountPages)) showState(); } } catch (e) { }
 }
+/* Tài khoản xem thử dùng chung nên không sở hữu bản nháp: nháp trên máy vẫn là của khách (demo trong SYNC_KEY),
+   không trộn với dữ liệu cũ của tài khoản đó, và tài khoản riêng đăng nhập sau sẽ nhận như nháp của khách. */
 async function useAccount(user) {
-  const remote = await api('GET', '/state');
+  let remote = await api('GET', '/state'); if (user.demo) remote = {rev: remote.rev, state: null};
   // Đọc dữ liệu trên máy sau khi có trả lời, vì người dùng có thể vẫn đang gõ trong lúc chờ.
-  const owner = readStore(SYNC_KEY), local = readStore(STATE_KEY), stash = readStore(stashKey(user.id)), guest = !owner && local ? local : null;
-  if (owner?.dirty && owner.user !== user.id) localStorage.setItem(stashKey(owner.user), JSON.stringify({state: local, base: readStore(BASE_KEY)}));
+  const owner = readStore(SYNC_KEY), local = readStore(STATE_KEY), stash = readStore(stashKey(user.id)), guest = (!owner || owner.demo) && local ? local : null;
+  if (owner?.dirty && !owner.demo && owner.user !== user.id) localStorage.setItem(stashKey(owner.user), JSON.stringify({state: local, base: readStore(BASE_KEY)}));
   if (account?.id !== user.id) results = {}; account = user; tabOwner = user.id; loadResults(); syncRev = remote.rev; wallet = null; walletAt = 0; walletError = '';
   let next = {...freshState(), ...(remote.state || guest || {})};
   if (stash) next = mergeState(stash.state, next, stash.base);
-  if (owner?.dirty && owner.user === user.id) next = mergeState(local, next, readStore(BASE_KEY));
+  if (owner?.dirty && !owner.demo && owner.user === user.id) next = mergeState(local, next, readStore(BASE_KEY));
   const drafts = guest && remote.state ? guest.ideas.filter(i => !next.ideas.some(x => x.id === i.id)).length : 0;
   if (guest && remote.state) next = {...next, selected: guest.selected || next.selected, ideas: mergeById(next.ideas, guest.ideas), customChallenges: mergeById(next.customChallenges, guest.customChallenges)};
   state = {...next, profile: {name: user.name, role: user.role, org: user.org, email: user.email}};
@@ -91,9 +93,11 @@ async function useAccount(user) {
 }
 function dropAccount() {
   const owner = readStore(SYNC_KEY);
-  if (owner?.dirty) localStorage.setItem(stashKey(owner.user), JSON.stringify({state: readStore(STATE_KEY), base: readStore(BASE_KEY)}));
+  if (owner?.dirty && !owner.demo) localStorage.setItem(stashKey(owner.user), JSON.stringify({state: readStore(STATE_KEY), base: readStore(BASE_KEY)}));
+  const mine = owner?.demo && readStore(STATE_KEY); // nháp của khách, bỏ tên tài khoản xem thử
   if (owner) for (const k of [STATE_KEY, SYNC_KEY, BASE_KEY]) localStorage.removeItem(k);
-  account = null; results = {}; tabOwner = null; wallet = null; base = null; syncRev = 0; state = {...freshState(), ...(owner ? {} : readStore(STATE_KEY))}; wrote = localStorage.getItem(STATE_KEY);
+  if (mine) localStorage.setItem(STATE_KEY, JSON.stringify({...mine, profile: freshState().profile}));
+  account = null; results = {}; tabOwner = null; wallet = null; base = null; syncRev = 0; state = {...freshState(), ...readStore(STATE_KEY)}; wrote = localStorage.getItem(STATE_KEY);
 }
 function scheduleSync() {
   edits++;
@@ -248,7 +252,7 @@ async function signedIn(user, message) {
 }
 async function logout() {
   await pushState();
-  if (account?.demo) return endSession(T('Đã đăng xuất. Bản nháp vẫn nằm trên máy này, đăng nhập lại tài khoản xem thử để thấy.'));
+  if (account?.demo) return endSession(T('Đã đăng xuất. Bản nháp vẫn nằm trên máy này.'));
   if (isDirty()) { showModal('<h2>' + T('Có nội dung chưa lưu') + '</h2><p>' + errorText(syncError || 'server') + '</p><p>' + T('Nếu vẫn đăng xuất, phần chưa lưu sẽ nằm lại trên máy này và được đưa vào tài khoản khi bạn đăng nhập lại tại đây. Trên máy dùng chung, người khác có thể xem được phần này.') + '</p><div class="sticky-action">' + btn(T('Ở lại'), 'close', 'secondary') + btn(T('Vẫn đăng xuất'), 'forceLogout') + '</div>'); return; }
   await endSession(T('Đã đăng xuất. Dữ liệu của bạn không còn trên máy này.'));
 }

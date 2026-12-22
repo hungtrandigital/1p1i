@@ -83,9 +83,20 @@ test('kết quả của ban tổ chức chỉ hiện cho đúng tài khoản và
   await one.run(`api('POST','/logout',{})`); one.run('dropAccount()'); assert.equal(one.run('JSON.stringify(results)'), '{}');
   await enter(one, 'b@example.com'); await sleep(150); assert.equal(one.run('results.cases.length'), 0);
 });
-test('tài khoản xem thử: không gửi dữ liệu lên máy chủ, đăng xuất không báo chưa lưu, bản nháp còn khi đăng nhập lại', async t => {
-  const w = await boot(t, {demoEmail: 'a@example.com', demoPassword: 'song-lam-xanh'}), B = w.browser(), one = await B.open(); let sent = 0; B.fail = x => { sent += x === 'PUT /api/state'; return false; };
-  await enter(one, 'a@example.com'); one.run(`edit('x',{title:'Nháp'})`); await one.run('pushState()'); one.fire('pagehide'); assert.equal(sent, 0);
-  one.run('var asked=0,closeModal=()=>{},go=()=>{},showModal=()=>{asked++}'); await one.run('logout()'); assert.deepEqual([one.run('asked'), one.run('account'), one.field('title')], [0, null, undefined]);
-  await enter(one, 'a@example.com', 'login'); assert.equal(one.field('title'), 'Nháp');
+const demo = {demoEmail: 'a@example.com', demoPassword: 'song-lam-xanh'}, titles = tab => JSON.parse(tab.run('JSON.stringify(state.ideas.map(i=>i.title).sort())')), quiet = tab => tab.run('var asked=0,closeModal=()=>{},go=()=>{},showModal=()=>{asked++}');
+test('tài khoản xem thử: không gửi dữ liệu lên máy chủ, đăng xuất không báo chưa lưu, nháp trở lại là của khách', async t => {
+  const w = await boot(t, demo), B = w.browser(), one = await B.open(); let sent = 0; B.fail = x => { sent += x === 'PUT /api/state'; return false; };
+  one.run(`edit('k',{title:'Nháp của khách'})`); await enter(one, 'a@example.com'); assert.deepEqual(titles(one), ['Nháp của khách']); assert.equal(one.run('state.profile.name'), 'Người a');
+  one.run(`edit('x',{title:'Nháp lúc xem thử'})`); await one.run('pushState()'); one.fire('pagehide'); assert.equal(sent, 0);
+  quiet(one); await one.run('logout()'); assert.deepEqual([one.run('asked'), one.run('account'), one.run('state.profile.name')], [0, null, undefined]); assert.deepEqual(titles(one), ['Nháp của khách', 'Nháp lúc xem thử']);
+  await enter(one, 'b@example.com'); assert.deepEqual(w.saved('b@example.com').map(i => i.title).sort(), ['Nháp của khách', 'Nháp lúc xem thử']);
+});
+test('tài khoản xem thử: chuyển thẳng sang tài khoản riêng hoặc hết phiên vẫn không mất nháp; không lấy dữ liệu cũ hay nháp của tài khoản khác', async t => {
+  const w = await boot(t, demo), B = w.browser(), one = await B.open(); await enter(one, 'c@example.com'); one.run(`edit('c',{title:'Của C'})`); B.fail = x => x === 'PUT /api/state'; await one.run('pushState()');
+  await enter(one, 'a@example.com'); assert.deepEqual(titles(one), [], 'nháp chưa lưu của C không hiện ở tài khoản xem thử'); B.fail = () => false;
+  const {id} = w.server.accounts.db.prepare("SELECT id FROM users WHERE email='a@example.com'").get(); w.server.accounts.saveState({id}, {user: id, rev: 0, state: {ideas: [{id: 'cu', title: 'Dữ liệu cũ của tài khoản xem thử'}]}});
+  one.run(`edit('k',{title:'Nháp'})`); const two = await B.open(); assert.deepEqual(titles(two), ['Nháp']);
+  w.server.accounts.db.exec('DELETE FROM sessions'); const three = await B.open(); assert.deepEqual([three.run('account'), titles(three)], [null, ['Nháp']]);
+  await enter(three, 'a@example.com', 'login'); await enter(three, 'b@example.com'); assert.deepEqual(w.saved('b@example.com').map(i => i.title), ['Nháp']);
+  await enter(three, 'c@example.com', 'login'); assert.deepEqual(w.saved('c@example.com').map(i => i.title), ['Của C']);
 });
