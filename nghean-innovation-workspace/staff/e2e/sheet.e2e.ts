@@ -1,0 +1,46 @@
+import {account, answer, api, begin, expect, fits, login, openCase, newCase, saved, setHidden, setup, test} from './help.ts';
+
+/* Mỗi test là một cách làm mất chữ, lộ chữ hoặc nộp nhầm đã từng xảy ra. */
+const WHY = 'Lý do chọn mức này';
+test('mở trang báo không chấm rồi quay lại: chữ đã lưu còn nguyên, báo không chấm được ngay lần đầu', async ({page, browser}) => {
+  const {p, id, read} = await begin(page, browser); await p.getByLabel(WHY).fill('Lý do dài đã được lưu'); await saved(p); await p.getByRole('button', {name: 'Quay lại'}).click(); await p.getByRole('link', {name: /không chấm được/}).click(); await p.getByRole('link', {name: 'Quay lại'}).click();
+  await p.getByRole('button', {name: 'Chấm tiếp'}).click(); await expect(p.getByLabel(WHY)).toHaveValue('Lý do dài đã được lưu'); expect((await read()).draft.scores[0].reason).toBe('Lý do dài đã được lưu');
+  await p.goto(`/#review/${id}/conflict`); await p.getByLabel('Lý do').fill('Tác giả là đồng nghiệp cùng phòng.'); await p.getByRole('button', {name: 'Gửi'}).click(); await expect(p.getByText('Hiện không có hồ sơ nào cần chấm.')).toBeVisible(); await p.context().close();
+});
+test('hai máy viết khác nhau cùng một câu: không đè, hỏi người dùng giữ câu nào', async ({page, browser}) => {
+  const {p, read, elsewhere} = await begin(page, browser); await elsewhere(d => { d.scores[0].reason = 'Câu viết ở máy kia'; return d; }); await p.getByLabel(WHY).fill('Câu viết ở máy này'); await expect(p.getByText('Cần giữ câu nào?')).toBeVisible(); await expect(p.getByText('Máy kia: Câu viết ở máy kia')).toBeVisible(); await fits(p);
+  await p.waitForTimeout(1500); expect((await read()).draft.scores[0].reason).toBe('Câu viết ở máy kia'); await p.getByRole('button', {name: 'Giữ của máy này'}).click(); await saved(p); expect((await read()).draft.scores[0].reason).toBe('Câu viết ở máy này'); await p.context().close();
+});
+test('đang lưu chậm thì đăng xuất, người khác vào: chữ của người trước không bao giờ gửi đi', async ({page, browser}) => {
+  const one = await begin(page, browser), {p} = one, two = await setup(page); await account(page, two.e, two.phone); const bodies: string[] = []; let release = () => {};
+  await p.route('**/draft', async r => { bodies.push(r.request().postData()!); const x = await r.fetch(); await new Promise<void>(f => { release = f; }); await r.fulfill({response: x}).catch(() => {}); }); await p.getByLabel(WHY).fill('Phần một của A'); await expect.poll(() => bodies.length).toBe(1); await p.getByLabel(WHY).fill('Phần một của A và phần riêng'); p.on('dialog', d => void d.accept()); await p.locator('#signout').click(); await expect(p.getByLabel('Tên đăng nhập')).toBeVisible();
+  await p.getByLabel('Tên đăng nhập').fill(two.phone); await p.locator('#password').fill('x'); await p.getByRole('button', {name: 'Đăng nhập'}).click(); await expect(p.getByRole('heading', {name: /quen biết hoặc liên quan/})).toBeVisible(); release(); await p.waitForTimeout(1500); expect(bodies.filter(b => b.includes('phần riêng'))).toEqual([]); await p.context().close();
+});
+test('máy khác đã nộp trong lúc đang gõ: không xóa trắng, báo đã nộp và cho chép phần đang gõ', async ({page, browser}) => {
+  const {p, id, read} = await begin(page, browser), t = await read(); await api(p, 'POST', `/my/assignments/${id}/submit`, {version: t.version, scores: t.criteria.map((k: {id: string}) => ({criterion: k.id, score: 3, reason: 'Nộp từ máy khác rồi.'})), recommend: 'approved', comment: ''}); await p.getByLabel(WHY).fill('Chữ gõ sau khi đã nộp');
+  await expect(p.getByRole('heading', {name: 'Đã nộp phiếu'})).toBeVisible(); await expect(p.locator('.rescue')).toHaveValue(/Chữ gõ sau khi đã nộp/); await p.context().close();
+});
+test('phân công bị thu hồi trong lúc đang gõ: nói đúng, không đổ cho mạng', async ({page, browser}) => {
+  const {p, id, ids} = await begin(page, browser), r = (await api(page, 'GET', `/cases/${ids[0]}/rounds`)).items[0]; await api(page, 'POST', `/assignments/${id}/withdraw`, {version: r.version, reason: 'Đổi người chấm cho phù hợp.'}); await p.getByLabel(WHY).fill('Chữ gõ sau khi bị thu hồi');
+  await expect(p.getByRole('heading', {name: 'Hồ sơ này không còn được giao để chấm.'})).toBeVisible(); await expect(p.locator('.rescue')).toHaveValue(/bị thu hồi/); await expect(p.getByText('mất kết nối')).toHaveCount(0); await p.context().close();
+});
+test('đang nộp thì không sửa thêm được; rời tab thì lưu ngay', async ({page, browser}) => {
+  const {p, read} = await begin(page, browser); for (let n = 1; n <= 5; n++) await answer(p, n); await p.getByRole('radio').first().check(); await p.getByLabel(/Góp ý thêm/).fill('Vừa gõ xong'); await setHidden(p, true); await expect.poll(async () => (await read()).draft.comment).toBe('Vừa gõ xong'); await setHidden(p, false);
+  await p.getByRole('button', {name: 'Xem lại phiếu'}).click(); await p.getByRole('checkbox').check(); let release = () => {}; await p.route('**/submit', async r => { await new Promise<void>(f => { release = f; }); await r.fallback(); }); await p.getByRole('button', {name: 'Nộp phiếu'}).click(); await expect(p.getByText('Đang nộp…')).toBeVisible(); expect(await p.locator('main button').first().evaluate(b => !!b.closest('[inert]'))).toBe(true); release(); await expect(p.getByRole('heading', {name: 'Đã nộp phiếu'})).toBeVisible(); await p.context().close();
+});
+test('hộp thoại đang mở, kể cả có mật khẩu, cũng bị che khi rời tab', async ({page}) => {
+  await login(page, 'dieuphoi'); const {e} = await setup(page); await page.goto('/#expert/' + e.id); const box = page.locator('dialog:not(#cover)'), seen = () => page.evaluate(() => [...document.querySelectorAll('dialog:not(#cover), dialog:not(#cover) *')].filter(x => getComputedStyle(x).visibility === 'visible').length);
+  await page.getByRole('button', {name: 'Tạo tài khoản'}).click(); await box.getByRole('button', {name: 'Tạo tài khoản'}).click(); await expect(box.getByText('Mật khẩu chỉ hiện một lần.')).toBeVisible(); expect(await seen()).toBeGreaterThan(0); await page.route('**/api/v1/me', r => r.abort()); await setHidden(page, true); expect(await seen()).toBe(0);
+  await setHidden(page, false); await expect(page.locator('#cover')).toContainText('Chưa kiểm tra được phiên'); expect(await seen()).toBe(0); await page.unroute('**/api/v1/me'); await page.locator('#cover').getByRole('button', {name: 'Thử lại'}).click(); await expect(box.getByText('Mật khẩu chỉ hiện một lần.')).toBeVisible();
+});
+test('rời trang khi đang tạo tài khoản: nói rõ phải cấp lại mật khẩu', async ({page}) => {
+  await login(page, 'dieuphoi'); const {e} = await setup(page); await page.goto('/#experts'); await page.goto('/#expert/' + e.id); let release = () => {}, got = false; await page.route('**/account', async r => { const x = await r.fetch(); got = true; await new Promise<void>(f => { release = f; }); await r.fulfill({response: x}); }); await page.getByRole('button', {name: 'Tạo tài khoản'}).click(); await page.getByRole('dialog').getByRole('button', {name: 'Tạo tài khoản'}).click(); await expect.poll(() => got).toBe(true); await page.goBack(); await expect(page.getByLabel('Tìm chuyên gia')).toBeVisible(); release(); await expect(page.locator('#toast')).toContainText('cấp lại mật khẩu');
+});
+test('máy dùng chung: chuyên gia vào sau cán bộ vẫn tới thẳng việc của mình', async ({page}) => {
+  await login(page, 'dieuphoi'); const {e, phone} = await setup(page); await account(page, e, phone); const c = await newCase(page); await openCase(page, c.id); await page.locator('#signout').click(); await expect(page.getByLabel('Tên đăng nhập')).toBeVisible(); expect(new URL(page.url()).hash).toBe('');
+  await page.getByLabel('Tên đăng nhập').fill(phone); await page.locator('#password').fill('x'); await page.getByRole('button', {name: 'Đăng nhập'}).click(); await expect(page.getByRole('heading', {name: /quen biết hoặc liên quan/})).toBeVisible();
+});
+test('tải lại hồ sơ bị lỗi: báo đang hiện bản cũ, thử lại được, phiếu đang gõ còn nguyên', async ({page, browser}) => {
+  const {p} = await begin(page, browser); await p.getByLabel(WHY).fill('Đang gõ dở'); await saved(p); await p.route(/my\/assignments\/[^/]+$/, r => r.abort()); await setHidden(p, true); await setHidden(p, false); await expect(p.getByText('Chưa cập nhật được hồ sơ này.')).toBeVisible(); await expect(p.getByLabel(WHY)).toHaveValue('Đang gõ dở'); await fits(p);
+  await p.unroute(/my\/assignments\/[^/]+$/); await p.getByRole('button', {name: 'Thử lại'}).click(); await expect(p.getByText('Chưa cập nhật được hồ sơ này.')).toHaveCount(0); await expect(p.getByLabel(WHY)).toHaveValue('Đang gõ dở'); await p.context().close();
+});

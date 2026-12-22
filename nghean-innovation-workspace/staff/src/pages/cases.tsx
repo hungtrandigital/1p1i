@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {api} from '../app.ts';
 import type {Schemas} from '../api/client.ts';
-import {DIMS, LISTED, mine, OPEN, STATUS, todo, TONE, type CaseCard, type Status, type Tone} from '../rules/cases.ts';
+import {DIMS, LISTED, OPEN, STATUS, todo, TONE, type CaseCard, type Status, type Tone} from '../rules/cases.ts';
 import {day, num} from '../rules/format.ts';
 import {Due, Empty, Failed, More, PageHead, Tag} from '../ui/bits.tsx';
 import {useCan, useLater, useLoad, useMe, usePages} from '../ui/hooks.ts';
@@ -18,16 +18,18 @@ const ICONS = {doc: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', clock: 'M12 21a9 
 const Kpi = ({icon, tone, label, value, note}: {icon: keyof typeof ICONS; tone: Tone; label: string; value: number | null; note: string}) => <div className={'kpi t-' + tone}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[icon]} /></svg><span>{label}</span><strong>{value === null ? '–' : num(value)}</strong><small>{note}</small></div>;
 
 export function CasesPage() {
-  const me = useMe(), can = useCan(), my = mine(can), [open, setOpen] = useState(false), [f, setF] = useState<Filters>(() => last?.who === me.id ? last.filters : NONE), q = useLater(f.q.trim());
+  const me = useMe(), can = useCan(), [open, setOpen] = useState(false), [f, setF] = useState<Filters>(() => last?.who === me.id ? last.filters : NONE), q = useLater(f.q.trim());
   useEffect(() => { last = {who: me.id, filters: f}; }, [f, me.id]);
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setF(x => ({...x, [k]: v}));
-  const base = {q: q || undefined, sector: (f.sector || undefined) as Schemas['Classes']['sector'] | undefined, unitId: f.unitId || undefined, handlerId: f.handlerId || undefined, overdue: f.overdue || undefined, urgent: f.urgent || undefined}, key = JSON.stringify(base);
+  const base = {q: q || undefined, sector: (f.sector || undefined) as Schemas['Classes']['sector'] | undefined, unitId: f.unitId || undefined, ...(f.handlerId === 'none' ? {unassigned: true} : {handlerId: f.handlerId || undefined}), overdue: f.overdue || undefined, urgent: f.urgent || undefined}, key = JSON.stringify(base);
   const all = useLoad<Counts>('counts', signal => api.get('/cases/counts', {signal})), counts = useLoad<Counts>('counts:' + key, signal => api.get('/cases/counts', {query: base, signal}));
-  const list = usePages<CaseCard>(`cases:${key}:${f.status}:${f.sort}`, (page, signal) => api.get('/cases', {query: {...base, ...page, sort: f.sort, status: f.status === 'mine' ? my : f.status ? [f.status] : undefined}, signal}));
+  /* Máy chủ biết việc nào đang chờ đúng người này; trang không tự đoán từ trạng thái. */
+  const my = useLoad<Counts>('counts-mine:' + key, signal => api.get('/cases/counts', {query: {...base, mine: true}, signal}));
+  const list = usePages<CaseCard>(`cases:${key}:${f.status}:${f.sort}`, (page, signal) => api.get('/cases', {query: {...base, ...page, sort: f.sort, ...(f.status === 'mine' ? {mine: true} : {status: f.status ? [f.status] : undefined})}, signal}));
   const units = useLoad(me.unit?.seesAll ? 'units' : null, signal => api.get('/units', {signal})), handlers = useLoad(can('case.set_handler') ? 'handlers' : null, signal => api.get('/handlers', {signal}));
-  const count = (s: Filters['status']) => s === '' ? counts.data?.total : s === 'mine' ? counts.data?.byStatus.filter(x => my.includes(x.status)).reduce((n, x) => n + x.count, 0) : counts.data?.byStatus.find(x => x.status === s)?.count, sum = (of: Status[]) => all.data && all.data.byStatus.filter(x => of.includes(x.status)).reduce((n, x) => n + x.count, 0);
+  const count = (s: Filters['status']) => s === '' ? counts.data?.total : s === 'mine' ? my.data?.total : counts.data?.byStatus.find(x => x.status === s)?.count, sum = (of: Status[]) => all.data && all.data.byStatus.filter(x => of.includes(x.status)).reduce((n, x) => n + x.count, 0);
   const narrowed = key !== '{}' || f.status !== '', total = count(f.status), chosen = Object.keys(JSON.parse(key) as object).filter(k => k !== 'q').length + Number(f.status !== '');
-  const states: [Filters['status'], string][] = [['', 'Tất cả'], ...(my.length ? [['mine', 'Bước tôi xử lý'] as ['mine', string]] : []), ...LISTED.map((s): [Status, string] => [s, STATUS[s]])];
+  const states: [Filters['status'], string][] = [['', 'Tất cả'], ['mine', 'Việc của tôi'], ...LISTED.map((s): [Status, string] => [s, STATUS[s]])];
   /* Bấm "Xem thêm" thì đưa con trỏ tới dòng mới đầu tiên. */
   const body = useRef<HTMLTableSectionElement>(null), next = async () => { const from = list.data?.items.length ?? 0; await list.next(); requestAnimationFrame(() => body.current?.rows[from]?.querySelector('a')?.focus()); };
   return <>
@@ -45,7 +47,7 @@ export function CasesPage() {
       <select className="narrow" value={f.status} onChange={e => set('status', e.target.value as Filters['status'])} aria-label="Trạng thái">{states.map(([s, l]) => <option key={s} value={s}>{s ? l : 'Mọi trạng thái'}{count(s) !== undefined && ` (${count(s)})`}</option>)}</select>
       <select value={f.sector} onChange={e => set('sector', e.target.value)} aria-label="Lĩnh vực"><option value="">Mọi lĩnh vực</option>{Object.entries(DIMS.sector.items).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
       {units.data && <select value={f.unitId} onChange={e => set('unitId', e.target.value)} aria-label="Đơn vị quản lý"><option value="">Mọi đơn vị</option>{units.data.items.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select>}
-      {handlers.data && <select value={f.handlerId} onChange={e => set('handlerId', e.target.value)} aria-label="Cán bộ phụ trách"><option value="">Mọi cán bộ phụ trách</option>{handlers.data.items.map(u => <option key={u.id} value={u.id}>{u.id === me.id ? 'Tôi phụ trách' : u.name}</option>)}</select>}
+      {handlers.data && <select value={f.handlerId} onChange={e => set('handlerId', e.target.value)} aria-label="Cán bộ phụ trách"><option value="">Mọi cán bộ phụ trách</option><option value="none">Chưa giao</option>{handlers.data.items.map(u => <option key={u.id} value={u.id}>{u.id === me.id ? 'Tôi phụ trách' : u.name}</option>)}</select>}
       <select value={f.sort} onChange={e => set('sort', e.target.value as Sort)} aria-label="Sắp xếp">{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
       <label className="check"><input type="checkbox" checked={f.overdue} onChange={e => set('overdue', e.target.checked)} /> Quá hạn</label><label className="check"><input type="checkbox" checked={f.urgent} onChange={e => set('urgent', e.target.checked)} /> Ưu tiên</label>
       {narrowed && <button type="button" className="btn quiet" onClick={() => setF({...NONE, sort: f.sort})}>Bỏ lọc</button>}
@@ -57,6 +59,6 @@ export function CasesPage() {
         <tbody ref={body}>{list.data.items.map(c => <tr key={c.id}><td><a href={'#case/' + c.id}>{c.title ?? 'Nội dung đã xóa'}</a><small>{c.code}{c.author.name && ' · ' + c.author.name}</small></td>
           <td className="wide">{c.problem ? <span className="code" title={c.problem.title ?? undefined}>{c.problem.code}</span> : <span className="muted">Tự đề xuất</span>}</td><td className="wide">{c.sector ? DIMS.sector.items[c.sector] : <span className="muted">Chưa phân loại</span>}</td>
           <td className="wide"><span>{c.handler?.name ?? <span className="muted">Chưa giao</span>}{c.urgent && <> <Tag tone="red">Ưu tiên</Tag></>}</span></td><td className="wide">{day(c.receivedAt)}</td><td><span><Tag tone={TONE[c.status]}>{STATUS[c.status]}</Tag>{c.urgent && <span className="narrow"> <Tag tone="red">Ưu tiên</Tag></span>}</span></td>
-          <td className={c.dueAt ? undefined : 'wide'}>{c.dueAt ? <span><Due at={c.dueAt} overdue={c.overdue} /></span> : <span className="muted">Không đặt hạn</span>}</td><td className={todo(c.status, can, c.source) ? 'todo' : 'wide'}>{todo(c.status, can, c.source) || <span className="muted">Không có</span>}</td></tr>)}</tbody></table></div><More list={{...list, next: () => void next()}} /></div>)}
+          <td className={c.dueAt ? undefined : 'wide'}>{c.dueAt ? <span><Due at={c.dueAt} overdue={c.overdue} /></span> : <span className="muted">Không đặt hạn</span>}</td><td className={todo(c, can, me.id) ? 'todo' : 'wide'}>{todo(c, can, me.id) || <span className="muted">Không có</span>}</td></tr>)}</tbody></table></div><More list={{...list, next: () => void next()}} /></div>)}
   </>;
 }

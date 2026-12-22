@@ -5,7 +5,7 @@ import {sql} from 'kysely';
 import type {Scope} from '../contracts/permissions.ts';
 import type {Actor} from '../core/actor.ts';
 import {audit} from '../core/audit.ts';
-import {isOwnCase, ownsCase, self} from '../core/own.ts';
+import {deciders, isOwnCase, ownsCase, self} from '../core/own.ts';
 import {casesIn, notOwnCase, openAssignment, openCase, openProblem, openRound, problemsIn} from '../core/scope.ts';
 import {eraseAccount, sweep} from '../core/worker.ts';
 import {Problem} from '../core/errors.ts';
@@ -113,6 +113,9 @@ test('một người lập biên bản rồi quyết định được, nhật k�
   /* Vòng đang chạy giữ bộ quy tắc của nó; bộ mới chỉ áp dụng cho hồ sơ gửi sau. */
   const old = await ready(), base = await t.staff.selectFrom('rule_sets').selectAll().where('n', '=', 1).executeTakeFirstOrThrow(); await t.staff.insertInto('rule_sets').values({n: 2, criteria: JSON.stringify(base.criteria), sla: JSON.stringify(base.sla), min_reviews: 1, separate_minutes_decision: true}).execute();
   await t.decide(old.c, old.r, old.m, both); const y = await ready(); assert.equal(await t.code(t.decide(y.c, y.r, y.m, both)), 'IW001'); await t.decide(y.c, y.r, y.m, auth);
+  /* Còn ai quyết định được nếu người này lập biên bản: không tính người khác đơn vị, người bị khóa, người trong hồ sơ, người đã lập biên bản của chính vòng này. */
+  const v = await t.unit(), [near, far, off] = [await t.person('officer', ['authority'], v), await t.person('officer', ['authority'], await t.unit()), await t.person('officer', ['authority'], v)], d = await t.draft(a, v); await t.staff.updateTable('staff_accounts').set({status: 'suspended'}).where('id', '=', off).execute(); await t.submit(d, a); const q = await t.round(d, both, [e]), left = async (by: string) => new Set((await read(tx => deciders(tx, q.id, by))).filter(x => [near, far, off, both, auth].includes(x)));
+  assert.deepEqual(await left(both), new Set([auth, near])); assert.deepEqual(await left(near), new Set([auth, both])); assert.ok(!(await left(both)).has(far)); const mine = (await t.staff.selectFrom('staff_accounts').select('email').where('id', '=', near).executeTakeFirstOrThrow()).email!; await t.join(d, null, mine); assert.deepEqual(await left(both), new Set([auth])); await t.review(d, q.assignments[0]!, ex); await t.minutes(d, q.id, auth); assert.deepEqual(await left(both), new Set());
   await t.staff.insertInto('rule_sets').values({n: 3, criteria: JSON.stringify(base.criteria), sla: JSON.stringify(base.sla), min_reviews: 1}).execute();
 });
 

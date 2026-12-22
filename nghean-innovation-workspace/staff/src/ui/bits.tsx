@@ -77,7 +77,7 @@ export function Cover({signOut}: {signOut(): Promise<string | null>}) {
   useLayoutEffect(() => { const d = ref.current!; if (covered && !d.open) d.showModal(); else if (!covered && d.open) d.close(); }, [covered]);
   useEffect(() => { if (problem) again.current?.focus(); }, [problem]);
   return <dialog id="cover" ref={ref} aria-labelledby="cover-title" onCancel={e => e.preventDefault()} onClose={e => { if (session.snapshot().covered) e.currentTarget.showModal(); }}>
-    {!covered ? null : problem ? <><h2 id="cover-title">Chưa kiểm tra được phiên đăng nhập</h2><p role="alert">{problem} Nội dung được ẩn cho tới khi kết nối lại. Phần bạn đang gõ vẫn còn.</p>
+    {!covered ? null : problem ? <><h2 id="cover-title">Chưa kiểm tra được phiên đăng nhập</h2><p role="alert">{problem} Nội dung được ẩn cho tới khi kết nối lại. Phần đang gõ vẫn còn.</p>
       <div className="row end"><SignOut signOut={signOut} className="btn secondary" /><button type="button" className="btn primary" ref={again} onClick={() => void session.check()}>Thử lại</button></div></>
       : <h2 id="cover-title" className="soon">Đang kiểm tra phiên đăng nhập</h2>}
   </dialog>;

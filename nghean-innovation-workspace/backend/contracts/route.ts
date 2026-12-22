@@ -17,7 +17,9 @@ export type Route = {
 export type Routes = Record<string, Route>;
 export const routes = <const R extends Routes>(r: R) => r;
 type In<S> = S extends TSchema ? Static<S> : undefined;
-export type Input<R extends Route> = {params: In<R['params']>; query: In<R['query']>; body: R['upload'] extends true ? Readable : In<R['body']>};
+/* Tệp gửi lên đã nằm trong kho khi hàm xử lý chạy. */
+export type Stored = {key: string; size: number; sha256: string};
+export type Input<R extends Route> = {params: In<R['params']>; query: In<R['query']>; body: R['upload'] extends true ? Stored : In<R['body']>};
 /* Tệp tải về: máy chủ tự đặt header, trình duyệt luôn lưu xuống chứ không mở. */
 export type Download = {body: Readable | Buffer; name: string; mime: string};
 export type Output<R extends Route> = R['download'] extends true ? Download : Static<R['response']>;

@@ -13,6 +13,8 @@ export type Draft = {
   base: Values; at: Seen; pending: Pending | null;
   /* Lời giải thích cho người đang gõ, nằm ở đây để không mất khi biểu mẫu vẽ lại. */
   note?: string;
+  /* Giá trị của Command.seen lúc bắt đầu gõ. */
+  seen?: string | null;
 };
 export class Drafts {
   #all = new Map<string, Draft>(); #owner: string | null = null; #listeners = new Set<() => void>(); #count = 0;

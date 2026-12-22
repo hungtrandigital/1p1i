@@ -8,7 +8,7 @@ export const unsure = (code: ErrorCode) => UNSURE.includes(code);
 export const prepare = (last: Pending | null, values: Values, at: Seen, newKey: () => string): Pending =>
   last && same(last.values, values) ? last : {key: newKey(), values: {...values}, at: {...at}};
 
-export type Rule = {required?: boolean; min?: number; int?: [number, number]; like?: 'email' | 'phone'};
+export type Rule = {required?: boolean; min?: number; max?: number; int?: [number, number]; like?: 'email' | 'phone'};
 const MESSAGE: Record<string, string> = {
   required: 'Hãy điền mục này.', minLength: 'Cần viết rõ hơn, ít nhất 10 ký tự.', maxLength: 'Nội dung quá dài.', format: 'Chưa đúng định dạng.', enum: 'Hãy chọn một mục.', pattern: 'Hãy điền mục này.', unchanged: 'Nội dung chưa có thay đổi nào.',
   too_few: 'Chưa đủ số lượng tối thiểu.', not_available: 'Lựa chọn này không còn dùng được. Hãy chọn lại.', closed: 'Bài toán này không còn nhận hồ sơ.', empty: 'Tệp trống.', not_found: 'Không tìm thấy mục đã chọn.', minimum: 'Số quá nhỏ.', maximum: 'Số quá lớn.',
@@ -17,6 +17,7 @@ export function check(rule: Rule, value: string): string | null {
   const v = value.trim();
   if (!v) return rule.required ? MESSAGE.required! : null;
   if (rule.min && v.length < rule.min) return `Cần viết rõ hơn, ít nhất ${rule.min} ký tự.`;
+  if (rule.max && v.length > rule.max) return `Viết ngắn hơn, tối đa ${rule.max} ký tự.`;
   if (rule.int) { const [a, b] = rule.int, n = Number(v); if (!Number.isInteger(n) || n < a || n > b) return `Hãy nhập số từ ${a} đến ${b}.`; }
   if (rule.like === 'email' && !/^\S+@\S+\.\S+$/.test(v)) return 'Email chưa đúng, ví dụ ten@coquan.vn.';
   if (rule.like === 'phone' && (!/^[+\d][\d\s.()-]*$/.test(v) || v.replace(/\D/g, '').length < 8)) return 'Số điện thoại chưa đúng, ví dụ 0912 345 678.';
@@ -25,7 +26,7 @@ export function check(rule: Rule, value: string): string | null {
 /* Lỗi có nghĩa riêng, nói theo việc người dùng làm được tiếp theo. */
 const GENERAL: Record<string, string> = {
   'actor:same_person': 'Quy tắc đang áp dụng không cho người lập biên bản quyết định cùng hồ sơ. Hãy nhờ cán bộ khác có quyền làm bước này.',
-  'account:duplicate': 'Chuyên gia này đã có tài khoản.', 'email:duplicate': 'Email này đang thuộc một tài khoản khác.', 'email:required': 'Cần có email của chuyên gia trước.',
+  'account:duplicate': 'Chuyên gia này đã có tài khoản. Chưa có mật khẩu để gửi thì hãy cấp lại mật khẩu.', 'email:duplicate': 'Email này đang thuộc một tài khoản khác.', 'email:required': 'Cần có email của chuyên gia trước.',
   'reviews:too_few': 'Chưa đủ phiếu đánh giá, hoặc còn chuyên gia chưa nộp phiếu.', 'classes:required': 'Hồ sơ chưa được phân loại.', 'content:unchanged': 'Nội dung chưa có thay đổi nào so với phiên bản trước.',
   'decision:not_approved': 'Chỉ ghi được khi kết quả là chấp thuận.', 'decision:rejected': 'Hồ sơ không được chấp thuận nên không chuyển theo dõi.', 'records:recognized': 'Hồ sơ đã có quyết định công nhận nên không mở lại được.',
 };

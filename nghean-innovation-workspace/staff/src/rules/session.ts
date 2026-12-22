@@ -29,7 +29,7 @@ export class Session {
 
   #enter(me: Me) { this.#drafts.own(me.id); /* Câu trả lời có thể tới khi tab đã ra nền. */ this.#set({phase: me.mfa === 'ok' ? 'in' : 'mfa', me, ended: false, problem: null, covered: this.#hidden && me.mfa === 'ok'}); }
   /* Bỏ mọi dữ liệu đang hiện. Chữ đang gõ vẫn nằm trong Drafts, chỉ trả lại khi đúng người này đăng nhập lại. */
-  #leave(phase: 'out' | 'switched', ended: boolean) { this.#turn++; this.#set({phase, me: null, ended, covered: false, problem: null}); }
+  #leave(phase: 'out' | 'switched', ended: boolean, problem: string | null = null) { this.#turn++; this.#set({phase, me: null, ended, covered: false, problem}); }
 
   /* Hỏi lại máy chủ xem phiên còn không. Gọi khi mở trang, khi quay lại tab, khi có mạng lại. */
   check(): Promise<void> { if (this.#checking) return this.#checking; const mine: Promise<void> = this.#checking = this.#check().finally(() => { if (this.#checking === mine) this.#checking = null; }); return mine; }
@@ -42,6 +42,7 @@ export class Session {
     } catch (e) {
       if (turn !== this.#turn) return;
       if (isError(e) && e.code === 'unauthenticated') return this.#leave('out', this.#state.ended || !!known);
+      if (isError(e) && e.code === 'account_suspended') return this.#leave('out', false, e.message);
       const problem = isError(e) ? e.message : 'Có lỗi ngoài dự kiến.';
       if (known) this.#set({problem}); else if (this.#state.phase !== 'out') this.#set({phase: 'failed', problem});
     }
@@ -49,14 +50,14 @@ export class Session {
   /* Một yêu cầu bất kỳ cho biết phiên không còn đúng. */
   lost(code: ErrorCode, who: string | null) {
     if (!who || who !== this.account) return;
-    if (code === 'unauthenticated') this.#leave('out', true); else if (code === 'account_changed') this.#leave('switched', false); else void this.check();
+    if (code === 'unauthenticated') this.#leave('out', true); else if (code === 'account_suspended') this.#leave('out', false, 'Tài khoản này đang bị khóa. Hãy liên hệ ban tổ chức.'); else if (code === 'account_changed') this.#leave('switched', false); else void this.check();
   }
   async signIn(login: string, password: string) { const me = await this.#api().open.post('/auth/login', {body: {login, password}}); this.#turn++; this.#enter(me); this.#tabs.post('in'); }
   async confirm(code: string) { const me = await this.#api().post('/auth/mfa', {body: {code}}); if (me.id === this.account) { this.#turn++; this.#enter(me); this.#tabs.post('in'); } }
   /* Chỉ rời trang khi máy chủ đã kết thúc phiên; lỗi thì ném ra để nơi gọi báo. */
   async signOut() {
     const who = this.account;
-    try { await this.#api().post('/auth/logout'); } catch (e) { if (!isError(e) || e.code !== 'unauthenticated') throw e; }
+    try { await this.#api().post('/auth/logout'); } catch (e) { if (!isError(e) || !['unauthenticated', 'account_suspended'].includes(e.code)) throw e; }
     if (who !== this.account && this.account) return;
     this.#drafts.clear(); this.#leave('out', false); this.#tabs.post('out');
   }

@@ -12,6 +12,9 @@ export function start() {
   const root = document.documentElement;
   /* Che đồng bộ trong chính sự kiện rời tab, không đợi React vẽ lại. */
   session.subscribe(() => { root.classList.toggle('away', session.snapshot().covered); });
+  /* Chủ động đăng xuất, hoặc người khác vào: không mở tiếp trang của người trước. Hết phiên rồi đúng người đó vào lại thì giữ chỗ cũ. */
+  let last: string | null = null;
+  session.subscribe(() => { const s = session.snapshot(), who = s.phase === 'in' ? session.account : null; if (location.hash && ((s.phase === 'out' && last && !s.ended) || (who && last && who !== last))) { history.replaceState(null, '', location.pathname); dispatchEvent(new HashChangeEvent('hashchange')); } if (who) last = who; else if (s.phase === 'out' && !s.ended) last = null; });
   channel.onmessage = e => session.heard(e.data);
   document.addEventListener('visibilitychange', () => { if (document.hidden) session.hide(); else void session.show(); });
   /* Trang được giữ trong bộ nhớ khi rời đi: che trước lúc cất, quay lại bằng Back thì hỏi máy chủ rồi mới hiện. */

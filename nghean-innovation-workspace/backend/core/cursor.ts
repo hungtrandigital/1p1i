@@ -2,7 +2,9 @@ import {createHash} from 'node:crypto';
 import {Problem} from './errors.ts';
 /* Con trỏ phân trang: khóa sắp xếp của dòng cuối, gắn với bộ lọc đang dùng. Không chứa gì ngoài phần người gọi đã thấy. */
 type Key = [sort: string, id: string];
-const mark = (filter: unknown) => createHash('sha256').update(JSON.stringify(filter)).digest('base64url').slice(0, 10);
+/* Cùng bộ lọc thì cùng dấu, dù tham số đến theo thứ tự nào. */
+const plain = (x: unknown): unknown => Array.isArray(x) ? x.map(plain).sort((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined).sort(([a], [b]) => a < b ? -1 : 1).map(([k, v]) => [k, plain(v)])) : x;
+const mark = (filter: unknown) => createHash('sha256').update(JSON.stringify(plain(filter))).digest('base64url').slice(0, 10);
 export const encodeCursor = (key: Key, filter: unknown) => Buffer.from(JSON.stringify([...key, mark(filter)])).toString('base64url');
 export function decodeCursor(cursor: string | undefined, filter: unknown): Key | null {
   if (cursor === undefined) return null;

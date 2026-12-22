@@ -7,7 +7,7 @@ type Log = {info(o: object, m: string): void; error(o: object, m: string): void}
 export const eraseAccount = async (db: Db, requestId: string) => (await sql<{done: boolean}>`SELECT erase_account(${requestId}::uuid) AS done`.execute(db)).rows[0]!.done;
 
 /* Dọn mỗi 10 phút. Khóa tư vấn để hai bản chạy song song không làm trùng. Trả số dòng đã dọn. */
-export async function sweep(db: Db, store: FileStore) {
+export async function sweep(db: Db, store: Pick<FileStore, 'remove'>) {
   const n = await db.transaction().execute(async tx => {
     const {rows: [lock]} = await sql<{ok: boolean}>`SELECT pg_try_advisory_xact_lock(hashtext('iw_sweep')) AS ok`.execute(tx); if (!lock!.ok) return null;
     const now = sql<Date>`now()`, ago = (days: number) => sql<Date>`now() - make_interval(days => ${days})`, out: Record<string, number> = {};
@@ -24,10 +24,16 @@ export async function sweep(db: Db, store: FileStore) {
   for (const r of await db.selectFrom('erasure_requests as q').leftJoin('erasure_log as l', 'l.request_id', 'q.id').where('l.request_id', 'is', null).select('q.id').execute()) await eraseAccount(db, r.id);
   return {...n, blobs: await removeBlobs(db, store)};
 }
-export async function removeBlobs(db: Db, store: FileStore): Promise<number> {
+export async function removeBlobs(db: Db, store: Pick<FileStore, 'remove'>): Promise<number> {
   const rows = await db.selectFrom('files').select(['id', 'storage_key']).where('deleted_at', 'is not', null).where('removed_at', 'is', null).limit(500).execute();
   for (const f of rows) { await store.remove(f.storage_key); await db.updateTable('files').set({removed_at: sql`now()`}).where('id', '=', f.id).execute(); }
   return rows.length;
+}
+/* Tệp trong kho mà cơ sở dữ liệu không biết: tiến trình dừng giữa lúc nhận tệp và lúc ghi dòng. Chờ hai ngày để không đụng lượt gửi đang chạy. */
+export async function removeStrays(db: Db, store: Pick<FileStore, 'remove' | 'before'>): Promise<number> {
+  let n = 0, batch: string[] = [];
+  const flush = async () => { if (!batch.length) return; const known = new Set((await db.selectFrom('files').select('storage_key').where('storage_key', 'in', batch).execute()).map(f => f.storage_key)); for (const k of batch) if (!known.has(k)) { await store.remove(k); n++; } batch = []; };
+  for await (const key of store.before(new Date(Date.now() - 2 * 864e5))) { batch.push(key); if (batch.length === 500) await flush(); } await flush(); return n;
 }
 export async function startWorker(db: Db, store: FileStore, queue: Queue, log: Log): Promise<() => Promise<void>> {
   const safe = (e: unknown) => ({name: (e as Error).name, code: (e as {code?: string}).code});
@@ -35,7 +41,8 @@ export async function startWorker(db: Db, store: FileStore, queue: Queue, log: L
     for (const j of jobs) { const {requestId} = j.data as {requestId: string}; try { log.info({job: j.id, done: await eraseAccount(db, requestId)}, 'account.erase'); await removeBlobs(db, store); } catch (e) { log.error({job: j.id, err: safe(e)}, 'account.erase'); throw e; } }
   });
   let busy: Promise<unknown> = Promise.resolve();
-  const tick = () => { busy = sweep(db, store).then(n => log.info({n}, 'sweep'), e => log.error({err: safe(e)}, 'sweep')); };
+  let round = 0;
+  const tick = () => { busy = (async () => ({...await sweep(db, store), ...(round++ % 144 === 0 && {strays: await removeStrays(db, store)})}))().then(n => log.info({n}, 'sweep'), e => log.error({err: safe(e)}, 'sweep')); };
   tick(); const timer = setInterval(tick, 600_000);
   return async () => { clearInterval(timer); await busy; };
 }

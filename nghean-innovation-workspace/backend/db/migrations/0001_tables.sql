@@ -43,16 +43,27 @@ CREATE INDEX ON staff_sessions (account_id); CREATE INDEX ON staff_sessions (exp
 CREATE TABLE staff_login_limits (key bytea PRIMARY KEY, fails int NOT NULL, reset_at timestamptz NOT NULL);
 CREATE INDEX ON staff_login_limits (reset_at);
 
--- Cùng một người ở hai bên. Giữ lại cả sau khi tác giả xóa tài khoản.
+-- Mọi email, số điện thoại, tên đăng nhập mà một người bên làm việc từng dùng. Trigger tự ghi, không ai sửa hay xóa: đổi email không gỡ được dấu trùng với tác giả.
+CREATE TABLE staff_identities (
+  id uuid PRIMARY KEY DEFAULT uuidv7(), staff_account_id uuid REFERENCES staff_accounts, expert_id uuid REFERENCES experts, value text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (num_nonnulls(staff_account_id, expert_id) = 1), UNIQUE (staff_account_id, value), UNIQUE (expert_id, value));
+CREATE INDEX ON staff_identities (value);
+
+-- Nơi chuyên gia liên hệ khi cần giúp: một dòng duy nhất, sửa là có hiệu lực ngay. Giá trị đầu là mẫu, người có thẩm quyền ở trung tâm sửa lại.
+CREATE TABLE support_contact (one boolean PRIMARY KEY DEFAULT true CHECK (one), name text CHECK (length(name) BETWEEN 1 AND 160), phone text CHECK (phone ~ '^0[0-9]{8,10}$'), email text CHECK (email = lower(email)), version int NOT NULL DEFAULT 1);
+INSERT INTO support_contact (name, phone, email) VALUES ('Tổ hỗ trợ chuyên gia (mẫu)', '02380000000', 'hotro@example.test');
+
+-- Cùng một người ở hai bên. Giữ lại cả sau khi tác giả xóa tài khoản. Phía tác giả là tài khoản cổng, hoặc một dòng thành viên khi người đó không có tài khoản.
 CREATE TABLE staff_portal_links (
-  id uuid PRIMARY KEY DEFAULT uuidv7(), staff_account_id uuid REFERENCES staff_accounts, expert_id uuid REFERENCES experts, portal_account_id uuid NOT NULL REFERENCES portal_accounts,
+  id uuid PRIMARY KEY DEFAULT uuidv7(), staff_account_id uuid REFERENCES staff_accounts, expert_id uuid REFERENCES experts, portal_account_id uuid REFERENCES portal_accounts, member_id uuid,
   source text NOT NULL CHECK (source IN ('email', 'phone', 'declared', 'staff')), created_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (num_nonnulls(staff_account_id, expert_id) = 1), UNIQUE (staff_account_id, portal_account_id), UNIQUE (expert_id, portal_account_id));
-CREATE INDEX ON staff_portal_links (portal_account_id);
+  CHECK (num_nonnulls(staff_account_id, expert_id) = 1), CHECK (num_nonnulls(portal_account_id, member_id) = 1),
+  UNIQUE (staff_account_id, portal_account_id), UNIQUE (expert_id, portal_account_id), UNIQUE (staff_account_id, member_id), UNIQUE (expert_id, member_id));
+CREATE INDEX ON staff_portal_links (portal_account_id); CREATE INDEX ON staff_portal_links (member_id);
 
 -- Nhật ký. Không có chữ tự do; không có khóa ngoại tới bản ghi vì nhật ký sống lâu hơn bản nháp.
 CREATE TABLE audit_log (
-  id uuid PRIMARY KEY DEFAULT uuidv7(), at timestamptz NOT NULL DEFAULT now(), created_tx xid8 NOT NULL DEFAULT pg_current_xact_id(),
+  id uuid PRIMARY KEY DEFAULT uuidv7(), at timestamptz NOT NULL DEFAULT now(), created_tx xid8 NOT NULL DEFAULT pg_current_xact_id(), created_tx_at timestamptz NOT NULL DEFAULT now(),
   actor_kind text NOT NULL CHECK (actor_kind IN ('portal', 'staff', 'system')), portal_account_id uuid REFERENCES portal_accounts, staff_account_id uuid REFERENCES staff_accounts,
   action text NOT NULL CHECK (action ~ '^[a-z_]+(\.[a-z_]+)+$'), case_id uuid, problem_id uuid, subject_kind text NOT NULL CHECK (subject_kind ~ '^[a-z_]+$'), subject_id uuid,
   from_state text, to_state text, fields text[] NOT NULL DEFAULT '{}', request_id uuid,
@@ -75,7 +86,7 @@ CREATE TABLE problems (
 CREATE INDEX ON problems (org_unit_id); CREATE INDEX ON problems (proposer_id); CREATE INDEX ON problems (status_at, id);
 CREATE TABLE problem_revisions (
   id uuid PRIMARY KEY DEFAULT uuidv7(), problem_id uuid NOT NULL REFERENCES problems, n int NOT NULL CHECK (n > 0), sector text NOT NULL, area text NOT NULL, audience text NOT NULL CHECK (audience IN ('public', 'signed_in')), closes_at timestamptz,
-  created_by_staff uuid REFERENCES staff_accounts, created_at timestamptz NOT NULL DEFAULT now(), created_tx xid8 NOT NULL DEFAULT pg_current_xact_id(), UNIQUE (problem_id, n), UNIQUE (id, problem_id));
+  created_by_staff uuid REFERENCES staff_accounts, created_at timestamptz NOT NULL DEFAULT now(), created_tx xid8 NOT NULL DEFAULT pg_current_xact_id(), created_tx_at timestamptz NOT NULL DEFAULT now(), UNIQUE (problem_id, n), UNIQUE (id, problem_id));
 ALTER TABLE problems ADD FOREIGN KEY (published_revision_id, id) REFERENCES problem_revisions (id, problem_id);
 CREATE TABLE problem_content (revision_id uuid PRIMARY KEY REFERENCES problem_revisions, content jsonb NOT NULL CHECK (jsonb_typeof(content) = 'object'));
 CREATE TABLE problem_contacts (revision_id uuid PRIMARY KEY REFERENCES problem_revisions, org text NOT NULL, contact text NOT NULL, email text);
@@ -92,7 +103,7 @@ CREATE TABLE rule_sets (
 
 -- Hồ sơ. Khóa ngoại tới bản hiện tại được hoãn tới cuối giao dịch vì hồ sơ và phiên bản đầu tạo cùng lúc.
 CREATE TABLE cases (
-  id uuid PRIMARY KEY DEFAULT uuidv7(), code text UNIQUE, source text NOT NULL CHECK (source IN ('portal', 'direct')), problem_id uuid REFERENCES problems, org_unit_id uuid NOT NULL REFERENCES org_units,
+  id uuid PRIMARY KEY DEFAULT uuidv7(), code text UNIQUE CHECK (code ~ '^SK-[0-9]{4}-[0-9]{4,}$'), source text NOT NULL CHECK (source IN ('portal', 'direct')), problem_id uuid REFERENCES problems, org_unit_id uuid NOT NULL REFERENCES org_units,
   status text NOT NULL CHECK (status IN ('draft', 'received', 'review', 'supplement', 'eligible', 'evaluating', 'decided', 'followup', 'closed')), status_at timestamptz NOT NULL DEFAULT now(), due_at timestamptz, received_at timestamptz, first_response_at timestamptz,
   handler_id uuid REFERENCES staff_accounts, urgent boolean NOT NULL DEFAULT false, current_version_id uuid, current_round_id uuid,
   closing_kind text CHECK (closing_kind IN ('done', 'withdrawn', 'author_left')), erasing boolean NOT NULL DEFAULT false, content_erased_at timestamptz, version int NOT NULL DEFAULT 1, created_at timestamptz NOT NULL DEFAULT now(),
@@ -116,6 +127,7 @@ CREATE TABLE case_members (
   role text NOT NULL CHECK (role IN ('lead', 'member')), state text NOT NULL CHECK (state IN ('invited', 'active', 'removed')), lead_offered_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (id, case_id), CHECK (role = 'member' OR state = 'active'));
 CREATE UNIQUE INDEX case_members_one_lead ON case_members (case_id) WHERE role = 'lead';
 CREATE UNIQUE INDEX case_members_one_seat ON case_members (case_id, portal_account_id) WHERE state <> 'removed';
+ALTER TABLE staff_portal_links ADD FOREIGN KEY (member_id) REFERENCES case_members;
 CREATE INDEX ON case_members (portal_account_id); CREATE INDEX ON case_members (email);
 
 CREATE TABLE portal_tokens (
@@ -129,7 +141,7 @@ CREATE INDEX ON staff_tokens (account_id); CREATE INDEX ON staff_tokens (expert_
 
 CREATE TABLE case_versions (
   id uuid PRIMARY KEY DEFAULT uuidv7(), case_id uuid NOT NULL REFERENCES cases, n int NOT NULL CHECK (n > 0), submitted_at timestamptz NOT NULL DEFAULT now(), submitted_by_portal uuid REFERENCES portal_accounts, submitted_by_staff uuid REFERENCES staff_accounts,
-  rule_set_id uuid NOT NULL REFERENCES rule_sets, created_tx xid8 NOT NULL DEFAULT pg_current_xact_id(), UNIQUE (case_id, n), UNIQUE (id, case_id), CHECK (num_nonnulls(submitted_by_portal, submitted_by_staff) = 1));
+  rule_set_id uuid NOT NULL REFERENCES rule_sets, created_tx xid8 NOT NULL DEFAULT pg_current_xact_id(), created_tx_at timestamptz NOT NULL DEFAULT now(), UNIQUE (case_id, n), UNIQUE (id, case_id), CHECK (num_nonnulls(submitted_by_portal, submitted_by_staff) = 1));
 ALTER TABLE cases ADD FOREIGN KEY (current_version_id, id) REFERENCES case_versions (id, case_id) DEFERRABLE INITIALLY DEFERRED;
 CREATE TABLE case_version_content (version_id uuid PRIMARY KEY REFERENCES case_versions, content jsonb NOT NULL CHECK (jsonb_typeof(content) = 'object'));
 CREATE TABLE case_version_members (version_id uuid NOT NULL REFERENCES case_versions, member_id uuid NOT NULL REFERENCES case_members, role text NOT NULL CHECK (role IN ('lead', 'member')), name text, org text, email text, PRIMARY KEY (version_id, member_id));
@@ -168,7 +180,7 @@ CREATE TABLE reviews (
   id uuid PRIMARY KEY DEFAULT uuidv7(), assignment_id uuid NOT NULL UNIQUE REFERENCES assignments, channel text NOT NULL CHECK (channel IN ('account', 'paper')), recommend text CHECK (recommend IN ('approved', 'improve', 'rejected')), total numeric(5, 2) CHECK (total BETWEEN 0 AND 100),
   paper_file_id uuid, paper_sha256 text, paper_size bigint, submitted_by uuid NOT NULL REFERENCES staff_accounts, submitted_at timestamptz NOT NULL DEFAULT now(),
   session_id uuid, session_started_at timestamptz, password_issue_id uuid REFERENCES password_issues, -- phiên đã nộp và lần đặt mật khẩu gần nhất; trigger review_origin ghi
-  audit_id uuid NOT NULL UNIQUE REFERENCES audit_log, created_tx xid8 NOT NULL DEFAULT pg_current_xact_id(),
+  audit_id uuid NOT NULL UNIQUE REFERENCES audit_log, created_tx xid8 NOT NULL DEFAULT pg_current_xact_id(), created_tx_at timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (paper_file_id, paper_sha256, paper_size) REFERENCES files (id, sha256, size_bytes),
   CHECK (CASE channel WHEN 'paper' THEN num_nulls(paper_file_id, paper_sha256, paper_size) = 0 AND total IS NULL ELSE num_nonnulls(paper_file_id, paper_sha256, paper_size) = 0 AND total IS NOT NULL AND recommend IS NOT NULL END),
   CHECK (num_nonnulls(session_id, session_started_at) = CASE channel WHEN 'account' THEN 2 ELSE 0 END));

@@ -1,15 +1,15 @@
 import {sql} from 'kysely';
 import type {STAFF} from '../../contracts/staff.ts';
 import type {Actor} from '../../core/actor.ts';
-import {sameVersion} from '../../core/allowed.ts';
+import {expertActions, sameVersion} from '../../core/allowed.ts';
 import {audit} from '../../core/audit.ts';
 import {setToken} from '../../core/cookies.ts';
 import {fails, Problem} from '../../core/errors.ts';
 import {loginName} from '../../core/identity.ts';
 import {checkPassword, hashPassword, newPassword} from '../../core/password.ts';
 import type {Replays} from '../../core/run.ts';
-import {casesIn, notOwnCase, requireCentre} from '../../core/scope.ts';
-import type {Context, Handlers} from '../../core/server.ts';
+import {casesIn, notOwnCase} from '../../core/scope.ts';
+import type {Handlers} from '../../core/server.ts';
 import {openSession} from '../../core/session.ts';
 import type {Tx} from '../../db/client.ts';
 import {staffMe} from '../me/view.ts';
@@ -37,29 +37,30 @@ export async function expertView(tx: Tx, actor: Actor, id: string) {
   const issue = e.account_id ? await tx.selectFrom('password_issues as p').innerJoin('staff_accounts as b', 'b.id', 'p.issued_by').select(['p.how', 'p.issued_at', 'b.id', 'b.name']).where('p.account_id', '=', e.account_id).orderBy('p.issued_at', 'desc').orderBy('p.id', 'desc').limit(1).executeTakeFirst() : null;
   const invite = e.account_id ? null : await tx.selectFrom('staff_tokens').select(sql<boolean>`expires_at > now()`.as('live')).where('expert_id', '=', id).where('used_at', 'is', null).where('revoked_at', 'is', null).orderBy('id', 'desc').limit(1).executeTakeFirst();
   const {rows: [n]} = await sql<{n: number}>`SELECT count(*)::int n FROM assignments s JOIN review_rounds r ON r.id = s.round_id JOIN cases c ON c.id = r.case_id WHERE s.expert_id = ${id}::uuid AND s.state IN ('pending', 'accepted') AND ${casesIn({actor, scope: 'unit'})} AND ${notOwnCase(actor)}`.execute(tx);
+  const account = e.account_id ? e.accountStatus === 'suspended' ? 'suspended' as const : 'linked' as const : invite ? invite.live ? 'invited' as const : 'expired' as const : 'none' as const;
   return {id: e.id, name: e.name, title: e.title, org: e.org, field: e.field, sectors: e.sectors as 'urban'[], email: e.email, phone: e.phone, status: e.status as 'active', pausedBy: e.paused_by as 'self' | null, pauseReason: e.pause_reason, openAssignments: n!.n,
-    account: e.account_id ? e.accountStatus === 'suspended' ? 'suspended' as const : 'linked' as const : invite ? invite.live ? 'invited' as const : 'expired' as const : 'none' as const, login: e.login, password: issue ? {how: issue.how as How, by: {id: issue.id, name: issue.name}, at: issue.issued_at.toISOString()} : null, version: e.version};
+    account, actions: expertActions(actor, {status: e.status, account, email: e.email}), login: e.login, password: issue ? {how: issue.how as How, by: {id: issue.id, name: issue.name}, at: issue.issued_at.toISOString()} : null, version: e.version};
 }
-type OnExpert = {tx: Tx; actor: Actor | null; scope: Context<typeof STAFF['suspendExpertAccount'], Tx>['scope']; params: {id: string}; body: {version: number}};
+type OnExpert = {tx: Tx; actor: Actor | null; params: {id: string}; body: {version: number}};
 /* Khóa dòng chuyên gia trước, tài khoản sau. */
-async function openExpert({tx, actor, scope, params, body}: OnExpert) {
-  requireCentre({actor, scope}); const e = await tx.selectFrom('experts').selectAll().where('id', '=', params.id).forUpdate().executeTakeFirst(); if (!e) throw new Problem('not_found'); sameVersion(body.version, e.version);
+async function openExpert({tx, params, body}: OnExpert) {
+  const e = await tx.selectFrom('experts').selectAll().where('id', '=', params.id).forUpdate().executeTakeFirst(); if (!e) throw new Problem('not_found'); sameVersion(body.version, e.version);
   const account = e.account_id ? await tx.selectFrom('staff_accounts').select(['id', 'login', 'email', 'status']).where('id', '=', e.account_id).forUpdate().executeTakeFirstOrThrow() : null; return {expert: e, account};
 }
 const touch = (tx: Tx, id: string, set: {account_id?: string} = {}) => tx.updateTable('experts').set({...set, version: sql`version + 1`}).where('id', '=', id).execute();
 const status = (from: string, to: string, action: string) => async (c: OnExpert & {requestId: string}) => {
   const {expert, account} = await openExpert(c); if (account?.status !== from) throw new Problem('state_conflict');
-  await c.tx.updateTable('staff_accounts').set({status: to, version: sql`version + 1`}).where('id', '=', account.id).execute(); if (to === 'suspended') await c.tx.deleteFrom('staff_sessions').where('account_id', '=', account.id).execute();
+  await c.tx.updateTable('staff_accounts').set({status: to, version: sql`version + 1`}).where('id', '=', account.id).execute(); /* Khóa thì phiên còn đó nhưng vô dụng, chỉ để báo lý do; mở lại thì không phiên cũ nào được sống lại. */ if (to === 'active') await c.tx.deleteFrom('staff_sessions').where('account_id', '=', account.id).execute();
   await touch(c.tx, expert.id); await audit(c.tx, c, {action, subject: ['expert', expert.id], from, to}); return expertView(c.tx, c.actor!, expert.id);
 };
 
 export const accountsStaff: Handlers<typeof STAFF, Tx> = {
   login: async ({tx, body, ip, setCookie}) => {
     const name = loginName(body.login)?.value ?? null, limits = [limit('login', name ?? body.login.trim().toLowerCase()), limit('ip', ip)]; await checkLimits(tx, limits);
-    const find = () => tx.selectFrom('staff_accounts').select(['id', 'password_hash']).where(x => x.or([x('login', '=', name), x('email', '=', name)])).where('status', '=', 'active'), a = name ? await find().executeTakeFirst() : undefined;
+    const find = () => tx.selectFrom('staff_accounts').select(['id', 'password_hash', 'status']).where(x => x.or([x('login', '=', name), x('email', '=', name)])).where('status', 'in', ['active', 'suspended']), a = name ? await find().executeTakeFirst() : undefined;
     if (!await checkPassword(body.password, a?.password_hash ?? null)) return failed(tx, limits, new Problem('unauthenticated'));
     /* Trong lúc băm, cán bộ có thể vừa cấp lại hoặc khóa: đọc lại, có khóa dòng, rồi mới mở phiên. */
-    const now = await find().forShare().executeTakeFirst(); if (now?.password_hash !== a!.password_hash) throw new Problem('unauthenticated');
+    const now = await find().forShare().executeTakeFirst(); if (now?.password_hash !== a!.password_hash) throw new Problem('unauthenticated'); if (now?.status !== 'active') throw new Problem('account_suspended');
     await clearLimits(tx, limits.slice(0, 1)); const {token, maxAge} = await openSession(tx, 'staff', a!.id); setCookie(setToken('staff', token, maxAge)); return staffMe(tx, a!.id, false);
   },
   changePassword: async ({tx, actor, requestId, body}) => {
@@ -85,6 +86,6 @@ export const accountsStaff: Handlers<typeof STAFF, Tx> = {
   suspendExpertAccount: status('active', 'suspended', 'expert.account_suspend'), restoreExpertAccount: status('suspended', 'active', 'expert.account_restore'),
 };
 /* Gửi lại lệnh cấp: không có mật khẩu để trả, chỉ báo đã tạo. */
-const issued = async ({tx, actor, scope}: {tx: Tx; actor: Actor | null; scope: OnExpert['scope']}, id: string) => { requireCentre({actor, scope}); const expert = await expertView(tx, actor!, id); if (!expert.login) throw new Problem('not_found'); return {id, login: expert.login, password: null, expert}; };
-const again = async ({tx, actor, scope}: {tx: Tx; actor: Actor | null; scope: OnExpert['scope']}, id: string) => { requireCentre({actor, scope}); return expertView(tx, actor!, id); };
+const issued = async ({tx, actor}: {tx: Tx; actor: Actor | null}, id: string) => { const expert = await expertView(tx, actor!, id); if (!expert.login) throw new Problem('not_found'); return {id, login: expert.login, password: null, expert}; };
+const again = ({tx, actor}: {tx: Tx; actor: Actor | null}, id: string) => expertView(tx, actor!, id);
 export const accountsReplays: Replays<typeof STAFF, Tx> = {createExpertAccount: issued, reissueExpertPassword: issued, suspendExpertAccount: again, restoreExpertAccount: again};

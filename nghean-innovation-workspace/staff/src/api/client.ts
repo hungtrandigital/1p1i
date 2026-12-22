@@ -35,7 +35,7 @@ type Hooks = {
   /* Phiên không còn dùng được. `who` là tài khoản lúc gửi, để câu trả lời đến muộn không đóng nhầm phiên mới. */
   lost(code: ErrorCode, who: string | null): void;
 };
-const LOST: ErrorCode[] = ['unauthenticated', 'account_changed', 'mfa_required'];
+const LOST: ErrorCode[] = ['unauthenticated', 'account_suspended', 'account_changed', 'mfa_required'];
 
 export function createClient({fetch, account, lost}: Hooks) {
   async function raw(method: string, url: string, {body, key, signal, type = 'application/json', anonymous, timeout = TIMEOUT}: {timeout?: number; body?: BodyInit; key?: string; signal?: AbortSignal; type?: string; anonymous?: boolean} = {}) {

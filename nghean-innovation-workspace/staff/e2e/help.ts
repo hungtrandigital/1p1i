@@ -46,3 +46,25 @@ export async function readyCase(page: Page, browser: Browser) {
   for (const who of experts) { const p = await another(browser, who); for (const a of (await api(p, 'GET', '/my/assignments')).items.filter((x: {code: string}) => x.code === c.code)) { const m = await api(p, 'POST', `/my/assignments/${a.id}/accept`, {version: a.version, noConflict: true}); await api(p, 'POST', `/my/assignments/${a.id}/submit`, {version: m.version, scores: m.criteria.map((k: {id: string}) => ({criterion: k.id, score: 4, reason: 'Có cơ sở và cách kiểm chứng.'})), recommend: 'approved', comment: ''}); } await p.context().close(); }
   return c;
 }
+
+/* ---------- Chuyên gia ---------- */
+let serial = 0; export const SHOTS = process.env.SHOTS;
+export const shot = async (page: Page, name: string) => { if (SHOTS) { await page.waitForTimeout(250); await page.screenshot({path: `${SHOTS}/${page.viewportSize()!.width}-${name}.png`}); } };
+/* Mỗi test có chuyên gia riêng để danh sách việc không lẫn nhau. */
+export async function setup(page: Page, cases = 1) {
+  const tag = `${Date.now() % 1e7}${++serial}`, phone = '09' + tag.padStart(8, '0').slice(-8), e = await api(page, 'POST', '/experts', {name: 'TS. Lương Bá Khôi' + (SHOTS ? '' : ' ' + tag), title: 'Giảng viên', org: 'Trường Kỹ thuật Lam Thành', field: 'Cơ khí', sectors: ['agriculture'], email: null, phone, allowDuplicate: true}), ids: string[] = [];
+  const work = async () => { const c = await newCase(page, 'eligible'); await api(page, 'POST', `/cases/${c.id}/assignments`, {version: c.version, roundVersion: null, expertIds: [e.id, '019b0000-0003-7000-8000-000000000005']}); ids.push(c.id); };
+  for (let i = 0; i < cases; i++) await work(); return {e, phone, ids};
+}
+export async function enter(browser: Browser, page: Page, who: string) { const c = await browser.newContext({viewport: page.viewportSize()!}), p = await c.newPage(); await p.goto('/'); await p.getByLabel('Tên đăng nhập').fill(who); await p.locator('#password').fill('x'); await p.getByRole('button', {name: 'Đăng nhập'}).click(); await expect(p.locator('.easy')).toBeVisible(); return p; }
+export const account = async (page: Page, e: {id: string; version: number}, phone: string) => api(page, 'POST', `/experts/${e.id}/account`, {version: e.version, login: phone});
+export const answer = async (p: Page, n: number) => { await expect(p.getByText(`Câu ${n} trên 6`)).toBeVisible(); await p.getByRole('radio', {name: /4 điểm/}).check(); await p.getByLabel('Lý do chọn mức này').fill('Có cơ sở và cách kiểm chứng ' + n); await p.getByRole('button', {name: 'Tiếp tục'}).click(); };
+/* Một chuyên gia mới có một hồ sơ, đã nhận chấm và đang ở câu 1. */
+export async function begin(page: Page, browser: Browser) {
+  await login(page, 'dieuphoi'); const s = await setup(page); await account(page, s.e, s.phone); const p = await enter(browser, page, s.phone); await p.getByRole('button', {name: 'Không, tôi chấm được'}).click(); await p.getByRole('button', {name: 'Đọc xong, bắt đầu chấm'}).click(); await expect(p.getByText('Câu 1 trên 6')).toBeVisible();
+  const id = (await api(p, 'GET', '/my/assignments')).items[0].id as string, read = () => api(p, 'GET', '/my/assignments/' + id);
+  /* Cùng tài khoản, ở máy khác. */
+  const elsewhere = async (change: (d: Any) => Any) => { const t = await read(), blank = {scores: t.criteria.map((k: {id: string}) => ({criterion: k.id, score: null, reason: ''})), recommend: null, comment: ''}, {scores, recommend, comment} = t.draft ?? blank; return api(p, 'PUT', `/my/assignments/${id}/draft`, {version: t.version, ...change({scores, recommend, comment})}); };
+  return {...s, p, id, read, elsewhere};
+}
+export const saved = (p: Page) => expect(p.getByRole('status').filter({hasText: 'Đã lưu.'})).toBeVisible();
