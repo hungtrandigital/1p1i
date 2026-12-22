@@ -4,6 +4,7 @@ For each change, record the date, reason, affected paths, and verification.
 
 | Date | Change | Verification |
 |---|---|---|
+| 2026-12-22 | Admin page: experts get their own workspace (My tasks by deadline, side-by-side scoring with running total, draft state and a review step, sent reviews, own profile) and can pause and resume their own availability. Experts no longer see the shared case list. Wording about expert availability is more respectful ("Đang sẵn sàng"). | Full test suite; browser at 1440 and 375 px; independent review, findings fixed |
 | 2026-12-22 | Replaced the 2011 Vinh University photo on the portal home with a Cửa Lò photo (CC BY-SA 4.0), shortened photo captions, and moved full credits to a "Nguồn ảnh" dialog opened from the footer. Challenge detail pages split long context text into paragraphs at ` // `. | `node --test`; browser check at 1440 and 375px in Vietnamese and English |
 | 2026-12-22 | Replaced the home page introduction with the owner's wording on collective intelligence and updated its English translation in `nghean-innovation-workspace/dist/app.js` and `i18n-en.js`. | `node --test`; browser check in Vietnamese and English at 1440 and 375 px |
 | 2026-12-22 | Expanded the current-situation text of the 28 sample local-government challenges (na1–na28) in `nghean-innovation-workspace/dist/data-province.js`. Business and open challenges not yet rewritten. | 55/55 tests; field comparison shows only `context` changed; browser check of two challenges, one at 1440 px and one at 375 px |
