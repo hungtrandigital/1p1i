@@ -74,7 +74,7 @@ Lỗi chung: 400 `invite_link` cho mọi mã sai, hết hạn, đã dùng, đã 
 
 - `experts`: đúng một người, là chính mình. gồm `id, role, status, name, title, org, field, sectors, email, pause: {by, at, reason}`. `pause.reason` chỉ có khi tự mình tạm ngừng.
 - `config`: `{weights, sla: {evaluating}, ai: false}`.
-- `cases`: hồ sơ mà phân công mới nhất của mình là `pending`, `accepted` hoặc `submitted`; và hồ sơ mình đã nộp phiếu ở vòng trước. Chỉ tính phiếu do chính tài khoản chuyên gia nộp, không tính phiếu cán bộ nhập thay. Mỗi hồ sơ có `id, code, source, problemId, status, statusAt, extraDays, author: {name, org}, cls: {sector}, evalSetup: {weights, version}, versions, assignments, rounds`, và `own: true` nếu mình là tác giả.
+- `cases` (phân công bị thu hồi, hoặc do cán bộ khai xung đột thay, không che phiếu mình đã nộp trong cùng vòng; tự mình khai xung đột thì hồ sơ không còn hiện): hồ sơ mà phân công mới nhất của mình là `pending`, `accepted` hoặc `submitted`; và hồ sơ mình đã nộp phiếu ở vòng trước. Chỉ tính phiếu do chính tài khoản chuyên gia nộp, không tính phiếu cán bộ nhập thay. Mỗi hồ sơ có `id, code, source, problemId, status, statusAt, extraDays, author: {name, org}, cls: {sector}, evalSetup: {weights, version}, versions, assignments, rounds`, và `own: true` nếu mình là tác giả.
   - `versions`: đúng phiên bản được chấm, dạng `{n, at, data}`, có đủ nội dung. Phiên bản chỉ được chấm ở vòng trước thì `data` chỉ có `title`. Xếp theo `n` tăng dần.
   - `assignments`: chỉ phân công mới nhất của mình, kèm `draft` và `draftAt` nếu có nháp.
   - `rounds`: giữ đúng thứ tự vòng; mỗi vòng chỉ có `{at, version, evalSetup, assignments}` và chỉ phiếu của mình.
