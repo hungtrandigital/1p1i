@@ -39,6 +39,7 @@ Cloudflare → cloudflared → nginx (`web/`) → tiến trình. nginx là conta
 
 - `.env`: địa chỉ, cổng, bản đang chạy, tên volume. `secrets/`: mỗi tiến trình một tệp, chỉ chứa mật khẩu của nó.
 - `config/common.env` có sẵn `APP_ENV=dev`. Biến riêng của tiến trình cán bộ đặt trong `config/staff.env`: `MAIL_MODE=outbox` để ghi thư ra hộp thư thử, `STAFF_MFA=off` để bỏ đăng nhập hai lớp. `STAFF_MFA=off` làm trang quản trị trên Internet chỉ còn một lớp mật khẩu, nên `init` không tự đặt. Sửa xong chạy `docker compose up -d` trong thư mục.
+- **Thứ tự lần đầu**: `deploy`, rồi `run scripts/staff-account.ts …` cho người thật, rồi mới `run scripts/sample.ts load`. Lệnh tạo cán bộ từ chối khi đã có cán bộ đang hoạt động, kể cả tài khoản mẫu. `deploy` không tự chạy hai lệnh này. Không đặt người thật vào đơn vị mẫu, vì sẽ không xóa được dữ liệu mẫu.
 - `private/`: tệp mật khẩu do lệnh `run` ghi ra. Giao cho người dùng rồi xóa.
 - Thư mục hộp thư thử: volume gắn ở `/data/outbox`, chỉ tiến trình cán bộ có.
 - `backups/`: mỗi bản có cơ sở dữ liệu, tệp, số dòng từng bảng và mã băm. Bản quá 14 ngày bị xóa ở lần sao lưu hoặc deploy kế tiếp, luôn giữ 5 bản mới nhất. Bản sao lưu chứa dữ liệu cá nhân và nằm cùng ổ đĩa với dữ liệu thật.

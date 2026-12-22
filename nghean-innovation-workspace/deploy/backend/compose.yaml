@@ -88,7 +88,7 @@ services:
   staff:
     <<: *app
     env_file: [secrets/staff.env, config/common.env, {path: config/staff.env, required: false}]
-    environment: {APP: staff, HOST: 0.0.0.0, PORT: "8080", TRUST_PROXY: "1", FILES_DIR: /data/files, OUTBOX_DIR: /data/outbox, STAFF_URL: "${STAFF_URL:?}"}
+    environment: {APP: staff, HOST: 0.0.0.0, PORT: "8080", TRUST_PROXY: "1", FILES_DIR: /data/files, OUTBOX_DIR: /data/outbox, STAFF_URL: "${STAFF_URL:?}", PORTAL_URL: "${PORTAL_URL:?}"} # thư gửi tác giả cần địa chỉ cổng
     # Hộp thư thử của gói email; chỉ tiến trình cán bộ chạy việc nền nên cổng không thấy thư mục này.
     volumes: [files:/data/files, outbox:/data/outbox]
     networks: [staff-db, staff-web, out]
