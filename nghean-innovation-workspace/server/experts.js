@@ -12,10 +12,10 @@ const str = v => typeof v === 'string' ? v : '', text = v => typeof v === 'strin
 const sha = v => createHash('sha256').update(v).digest('hex'), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /* Phiếu đã nộp mà không có via là do cán bộ nhập thay, không phải phiếu của chính chuyên gia. */
 const standIn = a => a.state === 'submitted' && a.via !== 'account';
-/* Phân công mới nhất của chuyên gia. Phần đã thu hồi hay đã khai xung đột không che phiếu họ đã nộp. */
+/* Phân công mới nhất của chuyên gia. Phần cán bộ thu hồi hay khai xung đột thay không che phiếu họ đã nộp; họ tự khai xung đột thì có. */
 function lastOf(c, id) {
   const mine = list(c.assignments).filter(a => a.expert === id && !standIn(a)), last = mine.at(-1);
-  return last && ['withdrawn', 'recused'].includes(last.state) && mine.findLast(a => a.state === 'submitted') || last;
+  return last && (last.state === 'withdrawn' || last.state === 'recused' && last.via !== 'account') && mine.findLast(a => a.state === 'submitted') || last;
 }
 const sheetKey = (c, a) => a.at + '|' + c.evalSetup?.version;
 const setup = e => isObject(e) ? {weights: isObject(e.weights) ? e.weights : {}, version: e.version} : null;
