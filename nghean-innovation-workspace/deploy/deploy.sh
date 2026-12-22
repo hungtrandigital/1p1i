@@ -102,18 +102,18 @@ echo "== Kiểm tra trang thật: $where"
 bad=0; bash "$(dirname "$self")/check.sh" dist "$v" "$SITE" "$STAFF" || bad=1
 [ "$(demo "${STAFF:-$SITE}")" = "$demo_before" ] || { echo "Sai: khung tài khoản xem thử trước đó $demo_before, giờ không còn như vậy. Xem ~/$APP/.env."; bad=1; }
 # Bản máy chủ chưa có phần nào thì bỏ qua phần đó.
-head() { curl -s -m 30 -o /dev/null -D - "$@" | tr -d '\r'; }
+headers() { curl -s -m 30 -o /dev/null -D - "$@" | tr -d '\r'; }
 fail() { echo "Sai: $1"; bad=1; }
 for u in "$SITE" ${STAFF:+"$STAFF"}; do
   if [ -n "$HIDE" ] && grep -q NOINDEX server/server.js; then
-    head "$u/" | grep -qi '^x-robots-tag:.*noindex' || fail "$u chưa chặn công cụ tìm kiếm. Đặt NOINDEX=1 trong ~/$APP/.env rồi docker compose up -d."
+    headers "$u/" | grep -qi '^x-robots-tag:.*noindex' || fail "$u chưa chặn công cụ tìm kiếm. Đặt NOINDEX=1 trong ~/$APP/.env rồi docker compose up -d."
   fi
   if grep -q Strict-Transport-Security server/server.js; then
     h=http://${u#https://}
     [ "$(curl -s -m 30 -o /dev/null -w '%{http_code} %{redirect_url}' "$h/version2/?v=$v&thu=1")" = "302 $u/version2/?v=$v&thu=1" ] || fail "$h không chuyển sang https cùng đường dẫn"
-    [ "$(curl -s -m 30 -o /dev/null -w '%{http_code}' -H "Origin: $h" -H 'Content-Type: application/json' -d '{}' "$h/api/logout")" = 403 ] || fail "$h còn nhận dữ liệu không mã hóa"
+    curl -s -m 30 -H "Origin: $h" -H 'Content-Type: application/json' -d '{}' "$h/api/logout" | grep -q '"https"' || fail "$h còn nhận dữ liệu không mã hóa"
     [ "$(curl -s -m 30 -o /dev/null -w '%{http_code}' "$h/healthz")" = 200 ] || fail "$h/healthz bị chuyển hướng"
-    head "$u/" | grep -qi '^strict-transport-security:' || fail "$u thiếu Strict-Transport-Security"
+    headers "$u/" | grep -qi '^strict-transport-security:' || fail "$u thiếu Strict-Transport-Security"
   fi
 done
 [ $bad = 0 ] && echo "Xong: $v đang chạy trên $where" || { echo "Trang thật chưa khớp với $v."; exit 1; }
