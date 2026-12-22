@@ -40,7 +40,7 @@ function browser(srv, hostname = 'localhost') {
     return out(404, {error: 'not_found'});
   };
   const localStorage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k)};
-  const api = vm.runInNewContext(source + ';({get db(){return db},get remote(){return remote},connect,pull,change,execute,findCase,findProblem,findActor,outdated,aiFindings,MOVED,manage,accountState,hasAccount,sheetKey,standIn,expertTasks,CRITERIA,DIMS,loadStore,bulk:globalThis.bulk})', {console, TextEncoder, setTimeout, localStorage, fetch, location: {protocol: 'https:', hostname}});
+  const api = vm.runInNewContext(source + ';({get db(){return db},get remote(){return remote},connect,pull,change,execute,findCase,findProblem,findActor,outdated,aiFindings,MOVED,manage,accountState,hasAccount,sheetKey,standIn,verify,serial,expertTasks,CRITERIA,DIMS,loadStore,bulk:globalThis.bulk})', {console, TextEncoder, setTimeout, localStorage, fetch, location: {protocol: 'https:', hostname}});
   /* Như trang thật: base là kho lúc người dùng nhìn thấy trang. */
   const run = (who, cmd, id, p, base = api.db, op) => api.change(() => api.outdated(base, cmd, id) ? api.MOVED : api.execute(cmd, id, p, api.findActor(who)), op, JSON.stringify(p));
   return {api, store, run};
@@ -405,9 +405,9 @@ test('chuyên gia: mất phản hồi thì tự gửi lại một lần, vẫn c
 });
 test('chuyên gia: máy chủ từ chối thì báo đúng lý do và tải lại; bị gỡ quyền giữa phiên thì đánh dấu để khóa trang', async () => {
   const srv = expertServer(), t = browser(srv), id = 'p-u1-x1'; srv.own.a.state = 'accepted'; await t.api.connect(); const p = {...SHEET(t.api)}, real = srv.expert, say = async (status, error, more) => { srv.expert = (k, b) => k.startsWith('POST') ? [status, {error, ...more}] : real(k, b); return t.run('ex3', 'submitReview', id, p); };
-  assert.equal((await say(409, 'draft_newer')).newer, true); assert.equal((await say(400, 'sheet', {field: 'r_impact'})).at, 'r_impact'); assert.match((await say(403, 'own_case')).error, /tác giả/); assert.equal(t.api.remote.gone, undefined);
+  assert.equal((await say(409, 'draft_newer')).newer, true); assert.equal((await say(400, 'sheet', {field: 'r_impact'})).at, 'r_impact'); assert.match((await say(403, 'own_case')).error, /tác giả/); assert.equal(t.api.remote.out, undefined);
   srv.own.gone = true; assert.match((await say(404, 'case')).error, /không còn được giao/); assert.equal(t.api.findCase(id), undefined);
-  srv.expert = () => [403, {error: 'expert_only'}]; await assert.rejects(t.api.pull()); assert.equal(t.api.remote.gone, true);
+  srv.expert = () => [403, {error: 'expert_only'}]; await assert.rejects(t.api.serial(t.api.pull)); assert.equal(t.api.remote.out, 'gone');
 });
 test('chuyên gia là tác giả hồ sơ: không xác nhận được, vẫn khai báo xung đột được', async () => {
   const srv = expertServer({own: true}), t = browser(srv); await t.api.connect(); assert.match((await t.run('ex3', 'acceptReview', 'p-u1-x1', {})).error, /tác giả/); assert.equal((await t.run('ex3', 'recuse', 'p-u1-x1', {reason: 'Tôi là tác giả của hồ sơ'})).error, undefined); assert.equal(srv.sent.name, 'recuse');
@@ -434,4 +434,26 @@ test('chuyên gia: lý do tạm ngừng tối đa 500 ký tự, đổi quá nhi�
 test('người khác lưu chen năm lần liên tiếp: thao tác vẫn được lưu, không phải bấm lại', async () => {
   const srv = fakeServer(samples), t = browser(srv); await t.api.connect(); let left = 5; srv.fail = k => { if (k === 'PUT /api/admin-state' && left) { left--; srv.rev++; } return null; };
   assert.equal((await t.run('coord', 'addNote', 'm1', {note: 'Ghi chú lúc đông người'})).error, undefined); assert.equal(left, 0);
+});
+/* Trang phải bỏ dữ liệu khi trình duyệt không còn đúng người đã mở nó. */
+const watch = async (srv, change) => { const t = browser(srv); await t.api.connect(); change(srv); return t.api; };
+const refuseAll = (srv, status, error) => { srv.expert = k => k.includes('/expert/') ? [status, {error}] : null; };
+test('chuyên gia: đăng xuất, đổi người và mất quyền được phân biệt đúng', async () => {
+  let a = await watch(expertServer(), s => { s.me = null; }); await a.verify(); assert.equal(a.remote.out, 'ended');
+  a = await watch(expertServer(), s => { s.me = null; refuseAll(s, 401, 'auth'); }); await a.serial(a.pull).catch(() => {}); assert.equal(a.remote.out, 'ended');
+  // Người dùng thường đăng nhập sau: máy chủ cũng trả expert_only, nhưng không phải chuyên gia cũ mất quyền.
+  a = await watch(expertServer(), s => { s.me = {id: 'u9', name: 'Khác', staff: false}; refuseAll(s, 403, 'expert_only'); }); await a.serial(a.pull).catch(() => {}); assert.equal(a.remote.out, 'switched');
+  a = await watch(expertServer(), s => { const real = s.expert; s.me = {id: 'e2', staff: false, expert: 'ex4'}; s.expert = async (k, p) => { const r = await real(k, p); return r?.[1].user ? [200, {...r[1], user: 'e2'}] : r; }; });
+  await assert.rejects(a.serial(a.pull)); assert.equal(a.remote.out, 'switched');
+  a = await watch(expertServer(), s => { s.me = {...s.me, expert: undefined}; refuseAll(s, 403, 'expert_only'); }); await a.verify(); assert.equal(a.remote.out, 'gone');
+});
+test('cán bộ: đăng xuất và đổi người cũng được nhận ra; bị từ chối một thao tác thì trang vẫn mở', async () => {
+  let a = await watch(fakeServer(samples), s => { s.me = null; }); await a.verify(); assert.equal(a.remote.out, 'ended');
+  a = await watch(fakeServer(samples), s => { s.me = {id: 's9', name: 'Cán bộ khác', staff: true}; }); await a.verify(); assert.equal(a.remote.out, 'switched');
+  a = await watch(fakeServer(samples), s => { s.me = {...s.me, staff: false}; }); await a.verify(); assert.equal(a.remote.out, 'gone');
+  a = await watch(fakeServer(samples), s => { s.fail = k => k.startsWith('PUT') && {status: 403}; });
+  assert.ok((await a.change(() => a.execute('addNote', 'm1', {note: 'Bị từ chối một lần'}, a.findActor('coord')), 'op', '')).error); assert.equal(a.remote.out, undefined);
+});
+test('mất mạng không làm khóa trang, trừ khi trang được mở lại bằng nút Back', async () => {
+  const srv = expertServer(), a = await watch(srv, s => { s.fail = () => ({}); }); await a.verify(); assert.equal(a.remote.out, undefined); await a.verify(true); assert.equal(a.remote.out, 'ended');
 });

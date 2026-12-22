@@ -250,7 +250,7 @@ async function request(method, path, body) {
   try {
     res = await fetch('/api' + path, {method, cache: 'no-store', signal: globalThis.AbortSignal?.timeout?.(30000), ...(body && {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})});
   } catch (e) { throw fail(0); }
-  if (!res.ok) { const p = await res.json().catch(() => null); throw Object.assign(fail(res.status, p?.error), {field: p?.field}); }
+  if (!res.ok) { const p = await res.json().catch(() => null), e = Object.assign(fail(res.status, p?.error), {field: p?.field}); if (remote && ([401, 403].includes(e.status) || switched(e))) remote.denied = e; throw e; }
   // Máy chủ tĩnh có thể trả trang HTML cho mọi đường dẫn.
   if (path === '/me' && !/json/.test(res.headers.get('content-type') || '')) throw fail(404);
   try { return await res.json(); } catch (e) { throw fail(0); }
@@ -267,7 +267,23 @@ const REFUSED = {
   expert: 'Không tìm thấy hồ sơ chuyên gia này trong kho chung.', expert_linked: 'Chuyên gia này đã có tài khoản.'
 };
 const explain = e => REFUSED[e.code] ? REFUSED[e.code] : switched(e) ? 'Trình duyệt đã chuyển sang tài khoản khác. Tải lại trang rồi làm tiếp.' : ({0: 'Mất kết nối với máy chủ.', 401: 'Phiên đăng nhập đã hết. Đăng nhập lại ở cổng rồi mở lại trang này.', 404: 'Máy chủ chưa sẵn sàng cho trang quản trị. Báo người vận hành.', 403: 'Tài khoản này không có quyền vào trang quản trị.', 409: 'Nhiều người đang lưu cùng lúc. Thử lại sau ít giây.', 429: 'Thao tác quá nhanh. Thử lại sau ít phút.', 413: 'Kho dữ liệu đã đầy. Báo người vận hành.'})[e.status] || 'Máy chủ chưa xử lý được yêu cầu.';
-const serial = job => (queue = queue.then(job, job));
+const serial = job => { const run = async () => { try { return await job(); } finally { await settle(); } }; return queue = queue.then(run, run); };
+/* Trình duyệt còn đúng tài khoản đã mở trang này không. ok, ended: đã đăng xuất, switched: người khác, gone: mất quyền, unknown: chưa hỏi được. */
+async function session() {
+  let me; try { me = await request('GET', '/me'); } catch (e) { return e.status === 401 ? 'ended' : 'unknown'; }
+  if (!me.user) return 'ended';
+  if (me.user.id !== remote.user) return 'switched';
+  return (remote.expert ? me.user.expert === remote.expert : me.user.staff) ? 'ok' : 'gone';
+}
+/* Máy chủ vừa từ chối: hỏi lại đang là ai rồi mới kết luận, vì "không phải chuyên gia" cũng là câu trả lời khi người khác đăng nhập.
+   remote.out có giá trị thì màn hình phải bỏ hết dữ liệu (xem lock trong admin.js). */
+async function settle() {
+  const e = remote?.denied; if (!e) return;
+  const now = await session(); remote.denied = null;
+  remote.out ||= !['ok', 'unknown'].includes(now) ? now : e.code === 'expert_only' ? 'gone' : now === 'ok' ? undefined : e.status === 401 ? 'ended' : switched(e) ? 'switched' : undefined;
+}
+/* strict: không hỏi được máy chủ thì coi như đã đăng xuất, dùng khi trang được mở lại bằng nút Back. */
+const verify = strict => serial(async () => { const now = await session(); if (now !== 'ok' && (strict || now !== 'unknown')) remote.out ||= now === 'unknown' ? 'ended' : now; });
 /* Kho trong trình duyệt chỉ dùng trên máy phát triển. Trên trang thật, thiếu máy chủ là lỗi. */
 const isLocal = () => location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname || '');
 async function connect() {
@@ -318,7 +334,7 @@ function ownStore(r) {
     cases: (s.cases || []).map(c => ({...blankCase(), ...c, author: {...c.author}, versions: c.versions.map(v => ({...v, data: pickData(v.data)})), rounds: (c.rounds || []).map(x => ({assignments: [], ...x}))}))};
 }
 async function pullOwn() {
-  let r; try { r = await request('GET', '/expert/state'); } catch (e) { if (e.code === 'expert_only') remote.gone = true; throw e; }
+  const r = await request('GET', '/expert/state'); if (r.user !== remote.user) throw remote.denied = fail(409, 'account_changed');
   const next = ownStore(r), changed = !db || face(next) !== face(db); // bản nháp không làm rev tăng, nên so nội dung
   const added = db ? next.cases.filter(c => !db.cases.some(x => x.id === c.id)).length : 0;
   if (changed) db = next;
@@ -333,8 +349,7 @@ async function act(run) {
     try { const res = await request('POST', '/expert/action', {user: remote.user, ...remote.action}); db = ownStore({...res, user: remote.user, expert: remote.expert}); remote.rev = res.rev; /* phản hồi thao tác không kèm user, expert; máy chủ đã đối chiếu user */ return {...r, ...(res.at && {at: res.at})}; }
     catch (e) {
       if (!e.status || e.status >= 500) { if (!i) continue; return {error: explain(e) + ' Chưa rõ thao tác đã được lưu chưa. Khi có kết nối, bấm lại: thao tác không bị ghi hai lần.', unsure: true}; }
-      if (e.code === 'expert_only') remote.gone = true;
-      else if (!switched(e) && [404, 409].includes(e.status)) await pullOwn().catch(() => {});
+      if (!switched(e) && [404, 409].includes(e.status)) await pullOwn().catch(() => {});
       if (e.status === 429 && /^(pause|resume)Expert$/.test(remote.action.name)) return {error: 'Bạn đã đổi trạng thái tham gia quá nhiều lần. Thử lại sau tối đa một giờ.'};
       return e.code === 'draft_newer' ? NEWER : {error: explain(e), ...(e.field && {at: e.field})};
     }
