@@ -47,13 +47,17 @@ for d in $(find . -mindepth 2 -name index.html -printf '%P\n'); do
   curl -s -m 30 "$SITE/${d%index.html}?v=$v" | cmp -s - "$d" || { echo "Sai: $SITE/${d%index.html}"; bad=1; }
 done
 
-if [ -n "$STAFF" ]; then
+# STAFF_MOVED: địa chỉ quản trị đã do backend mới phục vụ, chỉ còn kiểm phần của cổng.
+if [ -n "$STAFF" ] && [ -z "${STAFF_MOVED:-}" ]; then
   each staff || bad=1
   healthz "$STAFF" || bad=1
   sent "$STAFF" "" "$STAFF/admin.html" || bad=1
+  code "$STAFF" api/admin-state 401 || bad=1
+fi
+if [ -n "$STAFF" ]; then
   sent "$SITE" admin "$STAFF/" || bad=1
   # API của cán bộ chỉ có ở địa chỉ quản trị, khung tài khoản xem thử cũng vậy.
-  code "$SITE" api/admin-state 404 || bad=1; code "$STAFF" api/admin-state 401 || bad=1
+  code "$SITE" api/admin-state 404 || bad=1
   case $(curl -s -m 30 "$SITE/api/demo-login") in *'"email"'*) false;; esac || { echo "Sai: khung tài khoản xem thử còn hiện ở $SITE"; bad=1; }
 fi
 exit $bad

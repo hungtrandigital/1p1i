@@ -7,7 +7,7 @@
 #   backend.sh dev backup | restore <tên> | check | status
 #   backend.sh dev run scripts/sample.ts load   lệnh một lần bằng tài khoản chủ bảng
 #   backend.sh dev scan on | off           quét virus
-#   backend.sh dev switch | switch-back    đưa hai tên miền dev- sang bản này, hoặc trả lại bản cũ
+#   backend.sh dev switch portal|staff     đưa một địa chỉ dev- sang bản này; switch-back để trả lại
 # Máy chạy lệnh cần Docker, Node 24 và: git config staging.ssh <user@host>
 set -euo pipefail
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.autocrlf GIT_CONFIG_VALUE_0=false
@@ -22,14 +22,14 @@ esac
 cmd=${2:-}; shift; [ $# = 0 ] || shift
 on() { ssh "${opts[@]}" "$host" "$@"; }
 server() { on "bash $APP/$(printf '%q ' "$@")" </dev/null; }
-commit() { sha=$(git rev-parse --verify "$1^{commit}"); git merge-base --is-ancestor "$sha" "$ref" || { echo "Commit ${sha:0:10} chưa nằm trên $ref."; exit 1; }; image=iw-backend:${sha:0:10}; }
+commit() { sha=$(git rev-parse --verify "$1^{commit}"); git merge-base --is-ancestor "$sha" "$ref" || { echo "Commit ${sha:0:10} chưa nằm trên $ref."; exit 1; }; tag=${sha:0:10}; }
 # Bộ vận hành luôn lấy ở bản mới nhất, kể cả khi lùi về commit cũ.
 send_ops() { { git archive "$ref:$WEB/deploy/backend" compose.yaml server.sh; } | on "umask 077; mkdir -p $APP/next && tar xf - -C $APP/next"; git show "$ref:$WEB/backend/db/bootstrap.sh" | on "cat > $APP/next/bootstrap.sh"; }
-build() {
-  if on "docker image inspect $image" </dev/null >/dev/null 2>&1; then echo "Đã có ảnh $image"; return; fi
-  echo "== Dựng ảnh $image"
-  local t; t=$(mktemp -d); git archive "$sha:$WEB" backend | tar xf - -C "$t"; git show "$ref:$WEB/deploy/backend/Dockerfile" > "$t/Dockerfile"
-  tar cf - -C "$t" . | on "docker build -q -t $image --label iw.commit=$sha -"; rm -rf "$t"
+build() { # ảnh dựng trên máy chủ, trong Docker, từ đúng nội dung commit
+  if on "docker image inspect iw-backend:$tag iw-web:$tag" </dev/null >/dev/null 2>&1; then echo "Đã có ảnh của $tag"; return; fi
+  echo "== Dựng ảnh $tag"; local t x; t=$(mktemp -d)
+  git archive "$sha:$WEB" backend staff dist | tar xf - -C "$t"; git archive "$ref:$WEB/deploy/backend" Dockerfile web | tar xf - -C "$t"
+  for x in backend web; do tar cf - -C "$t" . | on "docker build -q --target $x -t iw-$x:$tag --label iw.commit=$sha -"; done; rm -rf "$t"
 }
 tests() { # cơ sở dữ liệu tạm, tên riêng theo thư mục, xóa khi xong
   echo "== Kiểm thử ${sha:0:10}"; local t; t=$(mktemp -d); git archive "$sha:$WEB/backend" | tar xf - -C "$t"
@@ -42,14 +42,14 @@ case $cmd in
   build) commit "${1:?thiếu commit}"; build;;
   deploy)
     back=0; [ "${1:-}" != --rollback ] || { back=1; shift; [ -n "${1:-}" ] || { echo "Ghi commit muốn về."; exit 1; }; }
-    commit "${1:-$ref}"; live=$(on "sed -n 's/^IMAGE=iw-backend://p' $APP/.env" </dev/null)
+    commit "${1:-$ref}"; live=$(on "sed -n 's/^TAG=//p' $APP/.env" </dev/null)
     if [ $back = 0 ]; then
-      [ -z "$live" ] || git merge-base --is-ancestor "$live" "$sha" || { echo "Bản đang chạy ($live) mới hơn ${sha:0:10}. Muốn quay lại thì thêm --rollback."; exit 1; }
+      [ -z "$live" ] || [ "$live" = none ] || git merge-base --is-ancestor "$live" "$sha" || { echo "Bản đang chạy ($live) mới hơn ${sha:0:10}. Muốn quay lại thì thêm --rollback."; exit 1; }
       # Bỏ qua kiểm thử chỉ được ở máy chủ giả, để diễn tập bản hỏng.
       [ "$ref" = HEAD ] && [ -n "${IW_SKIP_TESTS:-}" ] || tests
     fi
-    build; send_ops; server next/server.sh deploy "$image";;
-  switch|switch-back) server server.sh "$cmd" "$OLD";;
+    build; send_ops; server next/server.sh deploy "$tag";;
+  switch|switch-back) server server.sh "$cmd" "${1:-}" "$OLD";;
   backup|restore|check|status|run|scan) server server.sh "$cmd" "$@";;
   *) sed -n '2,13p' "$0"; exit 1;;
 esac

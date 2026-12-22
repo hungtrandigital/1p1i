@@ -1,4 +1,4 @@
-# Backend mới: hai tiến trình và PostgreSQL. Chạy qua server.sh, không gõ docker compose tay.
+# Backend mới: nginx đứng trước hai tiến trình, và PostgreSQL. Chạy qua server.sh, không gõ docker compose tay.
 # Giá trị ${...} nằm trong .env, mật khẩu trong secrets/, biến thêm của từng tiến trình trong config/.
 name: ${PROJECT:?}
 
@@ -12,7 +12,7 @@ x-common: &common
 
 x-app: &app
   <<: *common
-  image: ${IMAGE:?}
+  image: iw-backend:${TAG:?}
   pull_policy: never
   tmpfs: ["/tmp:size=64m,mode=1777"]
   mem_limit: 512m
@@ -58,30 +58,48 @@ services:
       timeout: 3s
       retries: 40
 
+  # Nơi duy nhất mở cổng trên máy chủ: 8081 là cổng, 8082 là quản trị và chuyên gia.
+  web:
+    <<: *common
+    image: iw-web:${TAG:?}
+    pull_policy: never
+    environment: {PORTAL_URL: "${PORTAL_URL:?}", STAFF_URL: "${STAFF_URL:?}", NOINDEX: "${NOINDEX:-}", TUNNEL: "${NET:?}.1"}
+    ports: ["127.0.0.1:${PORTAL_PORT:?}:8081", "127.0.0.1:${STAFF_PORT:?}:8082"]
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 1
+    pids_limit: 50
+    networks: [edge, portal-web, staff-web]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
   portal:
     <<: *app
-    env_file: [secrets/portal.env, {path: config/portal.env, required: false}]
+    env_file: [secrets/portal.env, config/common.env, {path: config/portal.env, required: false}]
     environment: {APP: portal, HOST: 0.0.0.0, PORT: "8080", TRUST_PROXY: "1", FILES_DIR: /data/files, PORTAL_URL: "${PORTAL_URL:?}"}
-    ports: ["127.0.0.1:${PORTAL_PORT:?}:8080"]
     volumes: [files:/data/files]
     networks: [portal-db, portal-web]
 
   staff:
     <<: *app
-    env_file: [secrets/staff.env, {path: config/staff.env, required: false}]
-    environment: {APP: staff, HOST: 0.0.0.0, PORT: "8080", TRUST_PROXY: "1", FILES_DIR: /data/files, STAFF_URL: "${STAFF_URL:?}"}
-    ports: ["127.0.0.1:${STAFF_PORT:?}:8080"]
+    env_file: [secrets/staff.env, config/common.env, {path: config/staff.env, required: false}]
+    environment: {APP: staff, HOST: 0.0.0.0, PORT: "8080", TRUST_PROXY: "1", FILES_DIR: /data/files, OUTBOX_DIR: /data/outbox, STAFF_URL: "${STAFF_URL:?}"}
     # Hộp thư thử của gói email; chỉ tiến trình cán bộ chạy việc nền nên cổng không thấy thư mục này.
     volumes: [files:/data/files, outbox:/data/outbox]
-    networks: [staff-db, staff-web]
+    networks: [staff-db, staff-web, out]
 
   # Lệnh chạy một lần bằng tài khoản chủ bảng: migration, dữ liệu mẫu, tạo cán bộ đầu tiên. Không tự khởi động.
   tool:
     <<: *app
     profiles: [tool]
     restart: "no"
-    env_file: [secrets/owner.env, {path: config/tool.env, required: false}]
-    environment: {FILES_DIR: /data/files, PORTAL_URL: "${PORTAL_URL:?}", STAFF_URL: "${STAFF_URL:?}", SAMPLE_ACCOUNTS_FILE: /private/sample-accounts.txt}
+    env_file: [secrets/owner.env, secrets/staff.env, config/common.env]
+    environment: {FILES_DIR: /data/files, PORTAL_URL: "${PORTAL_URL:?}", STAFF_URL: "${STAFF_URL:?}", SAMPLE_ACCOUNTS_FILE: /private/sample-accounts.txt, STAFF_ACCOUNT_FILE: /private/staff-account.txt}
     volumes: [files:/data/files, ./private:/private]
     networks: [staff-db]
     healthcheck: {disable: true}
@@ -98,7 +116,7 @@ services:
     cpus: 1
     pids_limit: 200
     volumes: [clamav:/var/lib/clamav]
-    networks: [staff-web]
+    networks: [out]
 
 # external: `docker compose down -v` không xóa được dữ liệu. Tên thật nằm trong .env vì mỗi lần khôi phục dùng volume mới.
 volumes:
@@ -107,9 +125,11 @@ volumes:
   outbox: {external: true, name: "${PROJECT}-outbox"}
   clamav: {external: true, name: "${PROJECT}-clamav"}
 
-# Khai dải mạng nhỏ vì máy chủ gần hết dải mặc định của Docker. Cổng và quản trị không nối thẳng được với nhau.
+# Khai dải mạng nhỏ vì máy chủ gần hết dải mặc định của Docker. Chỉ edge (cho tunnel vào) và out (cho gửi thư, tải mẫu virus) nối ra ngoài.
 networks:
-  portal-db: {internal: true, ipam: {config: [{subnet: "${NET:?}.0/28"}]}}
-  staff-db: {internal: true, ipam: {config: [{subnet: "${NET}.16/28"}]}}
-  portal-web: {ipam: {config: [{subnet: "${NET}.32/28"}]}}
-  staff-web: {ipam: {config: [{subnet: "${NET}.48/28"}]}}
+  edge: {ipam: {config: [{subnet: "${NET:?}.0/28", gateway: "${NET}.1"}]}} # tunnel vào qua đúng địa chỉ .1, nginx chỉ tin địa chỉ đó
+  portal-db: {internal: true, ipam: {config: [{subnet: "${NET}.16/28"}]}}
+  staff-db: {internal: true, ipam: {config: [{subnet: "${NET}.32/28"}]}}
+  portal-web: {internal: true, ipam: {config: [{subnet: "${NET}.48/28"}]}}
+  staff-web: {internal: true, ipam: {config: [{subnet: "${NET}.64/28"}]}}
+  out: {ipam: {config: [{subnet: "${NET}.80/28"}]}}

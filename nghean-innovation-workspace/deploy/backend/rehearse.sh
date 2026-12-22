@@ -2,7 +2,7 @@
 # Diễn tập trên máy này, từ máy chủ trống: dựng, deploy, dữ liệu mẫu, sao lưu, bản hỏng, lùi, khôi phục, chuyển tên miền.
 # Máy chủ giả là một container có Docker và SSH riêng, nên chạy đúng backend.sh và server.sh thật. Xong thì xóa hết.
 #   rehearse.sh          chạy cả bài (10 đến 15 phút); KEEP=1 để giữ máy chủ giả lại xem
-# Chỉ thử mã đã commit ở nhánh hiện tại.
+# Chỉ thử mã đã commit ở nhánh hiện tại. WITH="ref ref" gộp thêm nhánh chưa vào main, ví dụ PR đang chờ.
 set -euo pipefail
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.autocrlf GIT_CONFIG_VALUE_0=false
 top=$(git -C "$(dirname "$0")" rev-parse --show-toplevel); W=nghean-innovation-workspace; t=$(mktemp -d); box=iw-thu
@@ -31,6 +31,7 @@ want "vào được máy chủ giả, dùng được Docker" on 'docker version 
 
 # Các commit thử nằm trong bản sao của repo, không đụng repo thật.
 git clone -q "$top" "$t/repo"; cd "$t/repo"; git config user.name thu; git config user.email thu@example.test
+for r in ${WITH:-}; do git fetch -q "$top" "$(git -C "$top" rev-parse "$r"):refs/heads/them-$n-${r//\//-}"; git merge -q --no-edit "them-$n-${r//\//-}"; done
 good=$(git rev-parse HEAD); run() { bash "$t/repo/$W/deploy/backend/backend.sh" thu "$@"; }
 sql() { on "cd apps/1p1i-dev-api && docker compose exec -T db psql -U postgres -d innovationworks -Atqc \"$1\"" </dev/null; }
 state() { sql "SELECT (SELECT count(*) FROM cases)||' '||(SELECT count(*) FROM staff_accounts)||' '||(SELECT count(*) FROM audit_log)||' '||(SELECT count(*) FROM files)"; }
@@ -51,6 +52,26 @@ want "nạp dữ liệu mẫu" run run scripts/sample.ts load; run run scripts/s
 # Đăng nhập thật bằng một tài khoản mẫu; mật khẩu không ra khỏi máy chủ giả.
 login() { on 'cd apps/1p1i-dev-api && IFS="	" read -r u p _ < private/sample-accounts.txt && curl -s -o /dev/null -w "%{http_code}" -H "Host: dev-admin-1p1i.prismate.online" -H "Origin: https://dev-admin-1p1i.prismate.online" -H "Content-Type: application/json" -d "{\"login\":\"$u\",\"password\":\"$p\"}" http://127.0.0.1:'"$1"'/api/v1/auth/login'; }
 [ "$(login 18183)" = 200 ] && ok "đăng nhập cán bộ mẫu" || no "đăng nhập: $(login 18183)"
+echo "== Lớp web"
+S=dev-admin-1p1i.prismate.online; web() { on "curl -s -m 60 -H 'Host: $S' $*"; }
+web -D - http://127.0.0.1:18183/ > "$t/page"; js=$(grep -oE '/assets/[^"]+\.js' "$t/page" | head -1)
+grep -qi '^cache-control: no-store' "$t/page" && grep -q 'id="root"' "$t/page" && ok "trang quản trị mở được, không cache" || no "trang quản trị"
+[ "$(web -o /dev/null -w '%{http_code}' "http://127.0.0.1:18183$js" "http://127.0.0.1:18183/mot/duong-dan" http://127.0.0.1:18183/icon.svg http://127.0.0.1:18183/assets/x.js http://127.0.0.1:18183/x.map http://127.0.0.1:18183/.env http://127.0.0.1:18183/.plain)" = 200200200404404404404 ] && ok "file thật, đường dẫn của trang, file không có" || no "file tĩnh"
+[ "$(on "curl -s -o /dev/null -w '%{http_code}' -H 'Host: dev-1p1i.prismate.online' http://127.0.0.1:18183/ http://127.0.0.1:18182/")" = 421404 ] && ok "địa chỉ cổng không mở được trang quản trị" || no "lẫn địa chỉ"
+[ "$(web -D - -o /dev/null http://127.0.0.1:18183/api/v1/me | tr -d '\r' | grep -ciE '^(cache-control|x-content-type-options|content-security-policy|strict-transport-security):')" = 4 ] && ok "API không bị lặp header" || no "header API"
+# Người dùng tự gửi phần đầu của X-Forwarded-For; Cloudflare nối địa chỉ thật vào cuối. Giới hạn 60 lần sai mỗi địa chỉ phải tính theo phần cuối.
+try() { web "-o /dev/null -w '%{http_code}\n' -H 'Origin: https://$S' -H 'Content-Type: application/json' -H 'X-Real-IP: 9.9.9.$1' -H 'Forwarded: for=9.9.9.$1' -H 'X-Forwarded-For: 9.9.9.$1,$2' -d '{\"login\":\"khongco$1@example.test\",\"password\":\"saisaisai\"}' http://127.0.0.1:18183/api/v1/auth/login"; }
+last=; for i in $(seq 1 64); do last=$(try "$i" 203.0.113.9); done
+[ "$last" = 429 ] && ok "đổi địa chỉ giả không vượt được giới hạn đăng nhập" || no "giới hạn đăng nhập: $last"
+last=$(try 200 203.0.113.10); [ "$last" != 429 ] && ok "người ở địa chỉ khác không bị chặn lây ($last)" || no "mọi người bị tính chung một địa chỉ"
+up() { on "head -c $1 /dev/zero | curl -s -m 60 -w ' %{http_code}' -X POST -H 'Host: $S' -H 'Origin: https://$S' -H 'Content-Type: application/octet-stream' $2 --data-binary @- http://127.0.0.1:18183/api/v1/cases/019b0000-0001-7000-8000-000000000001/files"; }
+[[ $(up 15000000 '') == *'"unauthenticated"'*401 ]] && ok "tệp 15 MB chưa đăng nhập: bị từ chối đúng mã, không phải 502" || no "tải tệp: $(up 15000000 '')"
+[[ $(up 22000000 '') == *'"too_large"'*413 ]] && ok "tệp quá 20 MB: 413 đúng dạng lỗi" || no "tệp quá lớn: $(up 22000000 '')"
+on 'cd apps/1p1i-dev-api && docker compose stop staff 2>/dev/null' </dev/null; [[ $(web -w ' %{http_code}' http://127.0.0.1:18183/api/v1/me) == *'"unavailable"'*503 ]] && ok "tiến trình tắt: 503 đúng dạng lỗi" || no "503"
+on 'cd apps/1p1i-dev-api && docker compose up -d --wait staff 2>/dev/null' </dev/null; [ "$(login 18183)" = 200 ] && ok "tiến trình chạy lại thì web nối lại được" || no "web không nối lại"
+[ "$(on "cd apps/1p1i-dev-api && docker compose logs --no-log-prefix web 2>&1 | grep -c '203.0.113'" </dev/null)" = 0 ] && ok "log web không có địa chỉ người dùng" || no "log có IP"
+deny "cổng gọi thẳng tiến trình cán bộ" "bad address" on "cd apps/1p1i-dev-api && docker compose exec -T portal wget -T 3 -O - http://staff:8080/healthz" </dev/null
+
 # Một tệp thật trong kho, có dòng trong cơ sở dữ liệu.
 on 'cd apps/1p1i-dev-api && docker compose exec -T staff node -e "const f=require(\"fs\"),k=\"ab/ab000000-0000-4000-8000-000000000001\";f.mkdirSync(\"/data/files/ab\",{recursive:true});f.writeFileSync(\"/data/files/\"+k,\"noi dung thu\",{mode:0o600})"' </dev/null
 sql "INSERT INTO files (storage_key,name,mime,size_bytes,sha256,case_id,uploaded_by_staff) SELECT 'ab/ab000000-0000-4000-8000-000000000001','thu.pdf','application/pdf',12,repeat('a',64),(SELECT id FROM cases LIMIT 1),(SELECT id FROM staff_accounts LIMIT 1)"
@@ -80,16 +101,22 @@ on "cd apps/1p1i-dev-api/backups && cp -r $b 20200101-000000-hong && printf x >>
 want "deploy lại bản mới nhất" run deploy
 before=$(sql "SELECT count(*) FROM cases"); on 'cd apps/1p1i-dev-api && docker compose --profile tool --profile scan down -v' >/dev/null 2>&1 </dev/null; want "mở lại sau down -v" on 'cd apps/1p1i-dev-api && docker compose up -d --wait'; [ "$(sql "SELECT count(*) FROM cases")" = "$before" ] && ok "down -v không xóa được dữ liệu" || no "mất dữ liệu"
 
-echo "== Chuyển hai tên miền rồi quay lại"
-want "chuyển" run switch; [ "$(login 18173)" = 200 ] && ok "backend mới nghe ở 18173" || no "cổng 18173"; [ "$(on 'cd apps/1p1i-dev && docker compose ps -q | wc -l')" = 0 ] && ok "bản cũ đã dừng" || no "bản cũ còn chạy"
-want "quay lại" run switch-back; want "bản cũ trả lời lại" old_up; want "backend mới về cổng thử" run check
+echo "== Chuyển từng tên miền rồi quay lại"
+deny "cổng chưa có trang thì không cho chuyển" "chưa có trang" run switch portal
+at() { on "curl -s -m 10 -H 'Host: $1' http://127.0.0.1:$2/healthz"; }; new_staff() { [[ $(at $S 18173) == *'"app":"staff"'* ]]; }; portal_old() { old_up && [[ $(at dev-1p1i.prismate.online 18172) != *'"app"'* ]]; }
+goc=$(on 'sha256sum < apps/1p1i-dev/compose.override.yaml'); want "chuyển riêng địa chỉ quản trị" run switch staff
+want "địa chỉ quản trị là backend mới" new_staff; [ "$(login 18173)" = 200 ] && ok "đăng nhập ở cổng 18173" || no "đăng nhập 18173"; want "cổng vẫn là bản cũ" portal_old
+deny "chuyển lần hai" "đã chuyển rồi" run switch staff; want "deploy khi đang ở cổng thật" run deploy
+want "trả lại địa chỉ quản trị" run switch-back staff; new_staff && no "18173 vẫn là backend mới" || ok "18173 về bản cũ"; want "cổng vẫn trả lời" portal_old
+[ "$goc" = "$(on 'sha256sum < apps/1p1i-dev/compose.override.yaml')" ] && [ -z "$(on 'ls apps/1p1i-dev | grep -E "goc|SWITCHED"')" ] && ok "cấu hình bản cũ về y nguyên" || no "cấu hình bản cũ"
+want "backend mới về cổng thử" run check; want "chuyển lại lần nữa" run switch staff
 
 echo "== Máy chủ khởi động lại, và máy chủ mới"
 docker restart $box >/dev/null; docker exec $box sh -c '/usr/sbin/sshd; until docker info >/dev/null 2>&1; do sleep 1; done; chgrp docker /var/run/docker.sock; chmod 660 /var/run/docker.sock'
 port=$(docker port $box 22 | head -1 | sed 's/.*://'); sed -i "s/^Port .*/Port $port/" "$t/ssh"
-back() { for _ in $(seq 1 60); do run check >/dev/null 2>&1 && return 0; sleep 2; done; run check; }; want "tự chạy lại sau khi khởi động lại" back; want "bản cũ cũng chạy lại" old_up
+back() { for _ in $(seq 1 60); do run check >/dev/null 2>&1 && return 0; sleep 2; done; run check; }; want "tự chạy lại sau khi khởi động lại" back; want "bản cũ cũng chạy lại" old_up; want "địa chỉ quản trị vẫn ở backend mới" new_staff; want "trả lại" run switch-back staff
 # Mất cả thư mục và volume, chỉ còn một bản sao lưu.
-on "cp -r apps/1p1i-dev-api/backups/$b keep && cd apps/1p1i-dev-api && docker compose --profile tool --profile scan down >/dev/null 2>&1 && cd .. && docker volume ls -q | grep ^1p1i-dev-api- | xargs docker volume rm >/dev/null && docker image ls -q iw-backend | sort -u | xargs docker image rm -f >/dev/null && rm -rf 1p1i-dev-api" </dev/null
+on "cp -r apps/1p1i-dev-api/backups/$b keep && cd apps/1p1i-dev-api && docker compose --profile tool --profile scan down >/dev/null 2>&1 && cd .. && docker volume ls -q | grep ^1p1i-dev-api- | xargs docker volume rm >/dev/null && docker image ls -q --filter "label=iw.commit" | sort -u | xargs docker image rm -f >/dev/null && rm -rf 1p1i-dev-api" </dev/null
 want "init trên máy trống" run init; on "mv keep apps/1p1i-dev-api/backups/$b"; deny "thiếu ảnh thì báo rõ" "dựng ảnh trước" run restore "$b"; want "dựng ảnh" run build "$new"; want "khôi phục với mật khẩu cơ sở dữ liệu mới" run restore "$b"
 [ "$(state)" = "$s1" ] && [ "$(blob)" = "noi dung thu" ] && ok "đủ dữ liệu trên máy mới" || no "dữ liệu máy mới"
 want "xóa dữ liệu mẫu" run run scripts/sample.ts clear; [ "$(sql "SELECT count(*) FROM cases")" = 0 ] && ok "hết hồ sơ mẫu" || no "còn hồ sơ mẫu"; want "status" run status
