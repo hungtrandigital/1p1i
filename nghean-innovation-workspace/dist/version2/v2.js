@@ -8,23 +8,30 @@ const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.c
 const NGHE = '#f6b92c', CHAM = '#1b2150', LA = '#17694f', NON = '#b8e6cb', TUOI = '#25a279', KIEN = '#c63d3f', TRANG = '#fff';
 
 /* ---------- Một vòng vẽ chung: chỉ chạy khi có cảnh đang nằm trong màn hình và tab đang mở ---------- */
-const scenes = []; let raf = 0, last = 0;
+// Vị trí các cảnh được đo sẵn, mỗi khung hình chỉ đọc scrollY một lần nên trình duyệt không phải tính lại bố cục.
+const scenes = []; let raf = 0, last = 0, Y = scrollY, VH = innerHeight, snap = false;
+const spots = new Map(), top = el => spots.get(el).y - Y, tall = el => spots.get(el).h, watch = el => { spots.set(el, {y: 0, h: 1}); locate(el); };
+function locate(el) { const r = el.getBoundingClientRect(), s = spots.get(el); s.y = r.top + scrollY; s.h = r.height; }
+// Đuổi theo giá trị đích cho mượt: lăn chuột từng nấc vẫn thành một chuyển động liền. Lúc cảnh vừa vào khung thì vào thẳng đích.
+const glide = (rate = 10) => { let v = null; return (to, dt) => v = v === null || snap || Math.abs(to - v) < 1e-4 ? to : lerp(v, to, 1 - Math.exp(-dt * rate)); };
 function tick(now) {
-  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; raf = 0;
-  for (const s of scenes) if (s.on) s.draw(now / 1000, dt);
+  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; raf = 0; Y = scrollY; VH = innerHeight;
+  for (const s of scenes) if (s.on) { snap = s.fresh; s.fresh = false; s.draw(now / 1000, dt); }
   if (motion && !document.hidden && scenes.some(s => s.on)) raf = requestAnimationFrame(tick);
 }
 const wake = () => { if (!raf && !document.hidden) raf = requestAnimationFrame(tick); };
-const seen = new IntersectionObserver(es => { for (const e of es) { const s = scenes.find(s => s.el === e.target); s.on = e.isIntersecting; } wake(); }, {rootMargin: '10%'});
+const seen = new IntersectionObserver(es => { for (const e of es) { const s = scenes.find(s => s.el === e.target); if (e.isIntersecting && !s.on) s.fresh = true; s.on = e.isIntersecting; } wake(); }, {rootMargin: '10%'});
 function scene(el, draw, size) { const s = {el, draw, size, on: false}; scenes.push(s); size?.(); seen.observe(el); return s; }
 document.addEventListener('visibilitychange', wake);
-let resizing; addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => { for (const s of scenes) s.size?.(); wake(); }, 120); });
+let resizing; addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(remeasure, 120); });
+function remeasure() { for (const s of scenes) s.size?.(); for (const el of spots.keys()) locate(el); wake(); }
+new ResizeObserver(() => { for (const el of spots.keys()) locate(el); }).observe(document.body);
 function fit(canvas) { // khớp điểm ảnh, giới hạn 2x để nhẹ máy
   const r = Math.min(devicePixelRatio || 1, 2), w = canvas.clientWidth, h = canvas.clientHeight, W = Math.round(w * r), H = Math.round(h * r), ctx = canvas.getContext('2d');
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
   ctx.setTransform(r, 0, 0, r, 0, 0); return {ctx, w, h};
 }
-const through = el => { const r = el.getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - innerHeight)); }; // 0 → 1 khi cuộn hết một mục ghim
+const through = el => clamp(-top(el) / Math.max(1, tall(el) - VH)); // 0 → 1 khi cuộn hết một mục ghim
 
 /* ---------- Hoa văn: hình thoi bậc thang, đối xứng bốn phía, sinh từ một con số ---------- */
 function motif(seed, colors) {
@@ -118,8 +125,9 @@ function finish(key) {
   };
   canvas.addEventListener('click', e => { const b = canvas.getBoundingClientRect(), [x, y, w, h] = area(); add(clamp((e.clientX - b.left - x) / w, .03, .97), clamp((e.clientY - b.top - y) / h, .05, .95)); });
   $('#gop').addEventListener('submit', e => { e.preventDefault(); const input = $('#y-tuong'), text = input.value.trim(); if (!text) { input.focus(); return say('Hãy viết vài chữ về ý tưởng của bạn trước.'); } add(.3 + Math.random() * .4, .25 + Math.random() * .5, text); input.value = ''; });
+  const follow = glide(); watch(section);
   scene(section, (t, dt) => {
-    const p = motion ? through(section) : .5, web = span(p, .06, .42), turn = span(p, .55, .88), c = g.ctx, [ax, ay, aw, ah] = area();
+    const p = motion ? follow(through(section), dt) : .5, web = span(p, .06, .42), turn = span(p, .55, .88), c = g.ctx, [ax, ay, aw, ah] = area();
     if (motion) { const b = p < .3 ? 0 : p < .62 ? 1 : 2; if (still !== b || !beats[b].classList.contains('hien')) { still = b; beats.forEach((e, k) => e.classList.toggle('hien', k === b)); } }
     c.clearRect(0, 0, g.w, g.h);
     for (const n of nodes) {
@@ -143,36 +151,64 @@ function finish(key) {
   }, size);
 }
 
-/* ---------- 3. Hành trình: một sợi chỉ đổi hình qua năm bước, từ rối tới chiếc phao đo ---------- */
+/* ---------- 3. Hành trình: một sợi chỉ đổi hình qua năm bước, từ rối tới sản phẩm nằm trong tay người nuôi tôm ---------- */
 if (motion) {
-  const M = 420, steps = $$('.buoc'), shapes = steps.map(s => { const path = $('path', s), len = path.getTotalLength(); return Array.from({length: M}, (_, k) => { const q = path.getPointAtLength(len * k / (M - 1)); return [q.x, q.y]; }); });
-  const box = $('.cac-buoc'), canvas = $('.san canvas'), svg = $('.soi'), base = $('.soi-nen'), line = $('.soi-ve'), hull = new Path2D('M110 235H290L270 290H130Z'), lamp = new Path2D('M170 120A30 30 0 1 1 230 120Z'); let g, len = 1, mids = [];
+  const M = 480, steps = $$('.buoc'), shapes = steps.map(s => { const path = $('path', s), len = path.getTotalLength(); return Array.from({length: M}, (_, k) => { const q = path.getPointAtLength(len * k / (M - 1)); return [q.x, q.y]; }); });
+  const box = $('.cac-buoc'), canvas = $('.san canvas'), svg = $('.soi'), base = $('.soi-nen'), line = $('.soi-ve'), screen = new Path2D('M135 60H265A30 30 0 0 1 295 90V310A30 30 0 0 1 265 340H135A30 30 0 0 1 105 310V90A30 30 0 0 1 135 60Z'), water = new Path2D('M105 270C125 250 150 250 168 270S212 290 232 270S275 250 295 270V310A30 30 0 0 1 265 340H135A30 30 0 0 1 105 310Z'), drop = new Path2D('M200 112C218 142 234 160 234 182A34 34 0 0 1 166 182C166 160 182 142 200 112Z'); let g, len = 1, mids = [], drawn = '';
+  // Sợi chỉ không gãy góc được. Mỗi hình có sẵn các bản mềm dần (trung bình có trọng số dọc theo sợi, hai đầu giữ nguyên):
+  // vừa bắt đầu đổi hình là góc cạnh tan thành đường cong, chỉ khi cuộn xong mới rõ cạnh trở lại.
+  const SOFT = [0, 2, 5, 9, 16, 27], soft = shapes.map(pts => SOFT.map(sigma => {
+    if (!sigma) return pts; const R = sigma * 3, W = Array.from({length: 2 * R + 1}, (_, i) => Math.exp(-((i - R) ** 2) / (2 * sigma * sigma))), sum = W.reduce((a, b) => a + b);
+    const at = (q, d) => q < 0 ? 2 * pts[0][d] - pts[-q][d] : q >= M ? 2 * pts[M - 1][d] - pts[2 * M - 2 - q][d] : pts[q][d];
+    return pts.map((_, q) => [0, 1].map(d => W.reduce((a, w, i) => a + w * at(q + i - R, d), 0) / sum));
+  }));
+  const X = new Float32Array(M), Z = new Float32Array(M), U = new Float32Array(M), V = new Float32Array(M);
+  function round(R) { // chia lại điểm cho đều theo chiều dài rồi lấy trung bình ba lượt: mấu nhọn nào cũng thành khúc cong
+    let sum = 0; for (let q = 1; q < M; q++) sum += Math.hypot(X[q] - X[q - 1], Z[q] - Z[q - 1]);
+    const step = sum / (M - 1); let j = 1, gone = 0, d = Math.hypot(X[1] - X[0], Z[1] - Z[0]);
+    for (let q = 0; q < M; q++) { const want = q * step; while (j < M - 1 && gone + d < want) { gone += d; j++; d = Math.hypot(X[j] - X[j - 1], Z[j] - Z[j - 1]); } const m = d ? clamp((want - gone) / d) : 0; U[q] = lerp(X[j - 1], X[j], m); V[q] = lerp(Z[j - 1], Z[j], m); }
+    X.set(U); Z.set(V);
+    for (let pass = 0; pass < 3; pass++) for (const [from, to] of [[X, U], [Z, V]]) {
+      const at = q => q < 0 ? 2 * from[0] - from[-q] : q >= M ? 2 * from[M - 1] - from[2 * M - 2 - q] : from[q];
+      let run = 0; for (let i = -R; i <= R; i++) run += at(i); for (let q = 0; q < M; q++) { to[q] = run / (2 * R + 1); run += at(q + R + 1) - at(q - R); } from.set(to);
+    }
+  }
   const size = () => {
-    g = fit(canvas); const top = box.getBoundingClientRect().top; mids = steps.map(s => { const h = $('h3', s).getBoundingClientRect(); return h.top + h.height / 2 - top; });
+    g = fit(canvas); const edge = box.getBoundingClientRect().top; drawn = ''; mids = steps.map(s => { const h = $('h3', s).getBoundingClientRect(); return h.top + h.height / 2 - edge; });
     const w = svg.clientWidth, H = box.clientHeight; let d = 'M' + w * .5 + ' 0', y = 0;
     mids.forEach((m, k) => { const x = k % 2 ? w * .2 : w * .8, h = (m - y) / 2, px = k ? (k % 2 ? w * .8 : w * .2) : w * .5; d += `C${px} ${y + h} ${x} ${m - h} ${x} ${m}`; y = m; });
     d += `C${mids.length % 2 ? w * .8 : w * .2} ${(y + H) / 2} ${w * .5} ${(y + H) / 2} ${w * .5} ${H}`;
     base.setAttribute('d', d); line.setAttribute('d', d); len = line.getTotalLength(); line.style.strokeDasharray = len;
   };
-  scene($('.hanh-than'), t => {
-    const small = g.w < 1 || innerWidth < 900, y = innerHeight * (small ? .74 : .5) - box.getBoundingClientRect().top; // điểm đang đọc
-    line.style.strokeDashoffset = len * (1 - clamp(y / box.clientHeight));
+  const follow = glide(9); watch(box);
+  scene($('.hanh-than'), (t, dt) => {
+    const small = g.w < 1 || innerWidth < 900, y = follow(VH * (small ? .74 : .5) - top(box), dt); // điểm đang đọc
+    line.style.strokeDashoffset = len * (1 - clamp(y / tall(box)));
     let k = 0; while (k < mids.length - 1 && y > mids[k + 1]) k++;
-    const f = k < mids.length - 1 ? ease(span((y - mids[k]) / (mids[k + 1] - mids[k]), .3, .85)) : 0, A = shapes[k], B = shapes[Math.min(k + 1, 4)], stage = k + f;
-    if (stage > 3.98) finish('duong');
+    const f = k < mids.length - 1 ? span((y - mids[k]) / (mids[k + 1] - mids[k]), .2, .9) : 0, stage = k + f;
+    if (stage > 3.7) finish('duong');
+    const live = stage < 1 || stage > 3 || f > 0, now = stage.toFixed(4); if (!live && drawn === now) return; drawn = now; // hình đang đứng yên thì không vẽ lại
     const c = g.ctx, u = Math.min(g.w, g.h * (small ? .98 : .86)) / 400, messy = clamp(1 - stage);
     c.clearRect(0, 0, g.w, g.h); c.save(); c.translate((g.w - 400 * u) / 2, (g.h - 400 * u) / 2); c.scale(u, u);
-    const end = clamp((stage - 3.5) * 2); // sản phẩm có khối, có màu, có tín hiệu
+    const end = clamp((stage - 3.82) / .18); // sản phẩm có khối, có màu, có tín hiệu
     if (end) {
-      c.globalAlpha = end; const bob = Math.sin(t * 1.8) * 4 * end; c.translate(0, bob); c.fillStyle = NGHE; c.fill(hull); c.fillStyle = NON; c.fill(lamp);
-      c.lineWidth = 5; c.strokeStyle = LA; for (let q = 0; q < 3; q++) { const s = (t * .5 + q / 3) % 1; c.globalAlpha = end * (1 - s); c.beginPath(); c.arc(200, 112, 46 + s * 60, -Math.PI * .85, -Math.PI * .15); c.stroke(); }
+      c.globalAlpha = end; c.translate(0, Math.sin(t * 1.8) * 4 * end); c.fillStyle = TRANG; c.fill(screen); c.fillStyle = NON; c.fill(water); c.fillStyle = TUOI; c.fill(drop);
       c.globalAlpha = 1;
     }
     c.lineWidth = 7; c.lineCap = c.lineJoin = 'round'; c.strokeStyle = KIEN; c.beginPath();
-    for (let q = 0; q < M; q++) { const jig = messy * 5 * Math.sin(t * 2 + q * .13), x = lerp(A[q][0], B[q][0], f) + jig, yy = lerp(A[q][1], B[q][1], f) + messy * 5 * Math.cos(t * 1.7 + q * .11); q ? c.lineTo(x, yy) : c.moveTo(x, yy); }
-    c.stroke(); c.restore();
+    // Giữa hai bước, sợi chỉ được kéo căng thành một gợn sóng rồi mới cuộn thành hình kế, nên hai hình không bao giờ chồng dở lên nhau.
+    const A = shapes[k], B = shapes[Math.min(k + 1, 4)], pulled = f ? Math.sin(Math.PI * f) ** 2 : 0, level = Math.min(1, pulled * 2.6) * (SOFT.length - 1), low = Math.min(SOFT.length - 2, Math.floor(level)), mix = level - low, forms = soft[f < .5 ? k : Math.min(k + 1, 4)], F = forms[low], G = forms[low + 1], straight = pulled * pulled * (3 - 2 * pulled), jig = messy * 5 * (1 - straight), y0 = lerp(A[0][1], B[0][1], f), y1 = lerp(A[M - 1][1], B[M - 1][1], f);
+    for (let q = 0; q < M; q++) { const v = q / (M - 1); X[q] = lerp(lerp(F[q][0], G[q][0], mix), 10 + 380 * v, straight) + jig * Math.sin(t * 2 + q * .13); Z[q] = lerp(lerp(F[q][1], G[q][1], mix), lerp(y0, y1, v) + 14 * Math.sin(v * 19 + t * 2), straight) + jig * Math.cos(t * 1.7 + q * .11); }
+    if (pulled) round(Math.max(1, Math.round(11 * Math.min(1, pulled * 2))));
+    for (let q = 0; q < M; q++) q ? c.lineTo(X[q], Z[q]) : c.moveTo(X[q], Z[q]);
+    c.stroke();
+    if (end) { // dấu báo ở góc màn hình
+      const s = t * .7 % 1; c.globalAlpha = end * (1 - s); c.lineWidth = 4; c.strokeStyle = NGHE; c.beginPath(); c.arc(292, 66, 27 + s * 26, 0, 6.2832); c.stroke();
+      c.globalAlpha = 1; c.translate(292, 66); c.scale(end, end); c.fillStyle = NGHE; c.beginPath(); c.arc(0, 0, 27, 0, 6.2832); c.fill(); c.fillStyle = CHAM; c.beginPath(); c.roundRect(-3.5, -16, 7, 19, 3.5); c.fill(); c.beginPath(); c.arc(0, 12, 4, 0, 6.2832); c.fill();
+    }
+    c.restore();
   }, size);
-  document.fonts?.ready.then(() => { size(); wake(); });
+  document.fonts?.ready.then(remeasure);
 } else watchEnd($('.buoc:last-child'), 'duong');
 function watchEnd(el, key) { const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { finish(key); io.disconnect(); } }, {threshold: .6}); io.observe(el); }
 
@@ -188,13 +224,14 @@ function watchEnd(el, key) { const io = new IntersectionObserver(es => { if (es.
       const w = svg.clientWidth, h = svg.clientHeight, n = 10; let d = `M0 ${h * .5}`; for (let k = 0; k < n; k++) { const x = w * k / n, s = w / n, y = k % 2 ? h * .78 : h * .28; d += `Q${x + s / 2} ${y} ${x + s} ${h * .5}`; }
       base.setAttribute('d', d); line.setAttribute('d', d); len = line.getTotalLength(); line.style.strokeDasharray = len;
     };
-    const s = scene(river, () => {
+    const follow = glide(); watch(river);
+    const s = scene(river, (t, dt) => {
       if (!wide) {
         const all = stage.scrollWidth - stage.clientWidth, x = stage.scrollLeft; if (x > all * .92) finish('dat');
         lands.forEach((l, k) => { const p = clamp((l.offsetLeft + l.offsetWidth - x) / (innerWidth + l.offsetWidth)); images[k].style.transform = `translate3d(${-13.8 * p}%,0,0)`; if (k === 3) night.style.opacity = .85 * clamp((p - .5) * 3); });
         return;
       }
-      const p = through(river), q = p * 5; line.style.strokeDashoffset = len * (1 - p); if (p > .9) finish('dat');
+      const p = follow(through(river), dt), q = p * 5; line.style.strokeDashoffset = len * (1 - p); if (p > .9) finish('dat');
       lands.forEach((l, k) => {
         const inn = k ? ease(span(q, k - .28, k + .12)) : 1, life = clamp((q - k + .28) / 1.4), hidden = q < k - .3 || q > k + 1.2; l.style.visibility = hidden ? 'hidden' : 'visible'; if (hidden) return;
         l.style.transform = `translate3d(${(1 - inn) * 100}%,0,0)`; inner[k].style.transform = `translate3d(${-(1 - inn) * 82}%,0,0)`; images[k].style.transform = `scale(${1.16 - .14 * life})`;
@@ -203,7 +240,7 @@ function watchEnd(el, key) { const io = new IntersectionObserver(es => { if (es.
       const f = ease(span(q, .85, 1.7)); left.style.transform = `translate3d(${-f * 62}%,0,0) scale(${1.25 + f * .5})`; right.style.transform = `translate3d(${f * 62}%,0,0) scale(${-1.25 - f * .5},${1.25 + f * .5})`;
       night.style.opacity = .86 * (1 - span(q, 3.05, 3.65));
     }, size);
-    addEventListener('load', () => { s.size(); wake(); });
+    addEventListener('load', remeasure);
     // Tab bằng bàn phím tới liên kết của cảnh đang ẩn: cuộn trang tới đúng cảnh
     stage.addEventListener('focusin', e => { const k = lands.indexOf(e.target.closest('.vung')); if (wide && k >= 0 && e.target.matches(':focus-visible')) scrollTo({top: river.getBoundingClientRect().top + scrollY + (k + .4) / 5 * (river.offsetHeight - innerHeight), behavior: 'instant'}); });
   }
@@ -264,14 +301,20 @@ $$('.tam').forEach(card => {
 if (motion) {
   const list = $('.cac-tam'), cards = $$('.tam'); let from = [], spread = false;
   const size = () => { spread = innerWidth >= 1200; cards.forEach(c => c.style.transform = ''); const w = list.clientWidth, y0 = cards[0].offsetTop; from = cards.map((c, k) => [w / 2 - c.offsetLeft + list.offsetLeft - c.offsetWidth / 2, y0 + 40 - c.offsetTop, (k - 3.5) * 3.2]); cards.forEach((c, k) => { c.style.position = 'relative'; c.style.zIndex = cards.length - k; }); };
-  scene(list, () => { if (!spread) return; const p = clamp((innerHeight - list.getBoundingClientRect().top) / innerHeight); cards.forEach((c, k) => { const t = 1 - ease(span(p, .12 + k * .015, .42 + k * .015)); c.style.transform = t ? `translate(${from[k][0] * t}px,${from[k][1] * t}px) rotate(${from[k][2] * t}deg)` : ''; }); }, size);
+  const near = glide(), join = glide(); watch(list);
+  scene(list, (_, dt) => { if (!spread) return; const p = near(clamp((VH - top(list)) / VH), dt); cards.forEach((c, k) => { const t = 1 - ease(span(p, .12 + k * .015, .42 + k * .015)); c.style.transform = t ? `translate(${from[k][0] * t}px,${from[k][1] * t}px) rotate(${from[k][2] * t}deg)` : ''; }); }, size);
   const flower = $('.moi-hoa'), parts = $$('div', flower), away = [[-26, -30, -16], [12, -38, 14], [-34, 30, 12], [8, 40, -18]];
-  scene(flower, () => { const r = flower.getBoundingClientRect(), t = 1 - ease(clamp((innerHeight - r.top) / Math.min(innerHeight, r.height + innerHeight * .25) * 1.25 - .25)); parts.forEach((e, k) => e.style.transform = t > .001 ? `translate(${away[k][0] * t}%,${away[k][1] * t}%) rotate(${away[k][2] * t}deg)` : ''); });
+  watch(flower);
+  scene(flower, (_, dt) => { const t = 1 - ease(join(clamp((VH - top(flower)) / Math.min(VH, tall(flower) + VH * .25) * 1.25 - .25), dt)); parts.forEach((e, k) => e.style.transform = t > .001 ? `translate(${away[k][0] * t}%,${away[k][1] * t}%) rotate(${away[k][2] * t}deg)` : ''); });
   /* Sợi chỉ đỏ đi từ cảnh trước sang cảnh sau. data-chi: điểm đầu và điểm cuối theo phần trăm bề ngang. */
   $$('[data-chi]').forEach(sec => {
-    const [a, b] = sec.dataset.chi.split(',').map(v => v / 100), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'path')); let len = 1;
+    let [a, b] = sec.dataset.chi.split(',').map(v => v / 100), at = .66; const follow = glide(9), tail = sec.previousElementSibling?.querySelector('.cac-buoc'), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'path')); let len = 1;
     svg.setAttribute('class', 'chi'); svg.setAttribute('aria-hidden', 'true'); sec.append(svg);
-    scene(svg, () => { const r = svg.getBoundingClientRect(); path.style.strokeDashoffset = len * (1 - clamp((innerHeight * .66 - r.top) / r.height)); }, () => {
+    watch(svg);
+    scene(svg, (_, dt) => { path.style.strokeDashoffset = len * (1 - follow(clamp((VH * at - top(svg)) / tall(svg)), dt)); }, () => {
+      if (tail) { // nối liền với sợi chỉ của hành trình: cùng chỗ, cùng nhịp
+        const r = tail.getBoundingClientRect(), s = sec.getBoundingClientRect(), into = innerWidth < 900 ? 60 : innerHeight * .12; a = (r.left + $('.soi', tail).clientWidth / 2 - s.left) / s.width; at = innerWidth < 900 ? .74 : .5; svg.style.top = r.bottom - s.top + 'px'; svg.style.height = s.top - r.bottom + into + 'px';
+      }
       const w = svg.clientWidth, h = svg.clientHeight, m = (a + b) / 2 * w, u = Math.min(60, w * .08);
       path.setAttribute('d', `M${a * w} 0C${a * w} ${h * .3} ${m + u * 2} ${h * .25} ${m + u} ${h * .5}S${m - u * 1.6} ${h * .72} ${m - u * .6} ${h * .5}S${b * w} ${h * .55} ${b * w} ${h}`); len = path.getTotalLength(); path.style.strokeDasharray = len;
     });
