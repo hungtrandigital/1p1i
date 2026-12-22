@@ -33,6 +33,10 @@ grep -E '^ℹ (pass|fail)' "$tmp/test.log"
 # Đóng số phiên bản vào mọi liên kết ?v=, nên không ai phải tăng số bằng tay.
 grep -rlE --include='*.html' --include='*.js' '\?v=[A-Za-z0-9._-]+' dist | xargs sed -i -E "s/\?v=[A-Za-z0-9._-]+/?v=$v/g"
 
+# Khung tài khoản xem thử đang bật thì sau khi deploy phải còn. Chỉ xem có email hay không, không in nội dung.
+demo() { curl -s -m 30 "$SITE/api/demo-login" | grep -q '"email"' && echo bật || echo tắt; }
+demo_before=$(demo)
+
 echo "== Chép lên máy chủ"
 stage=$(tar cf - dist server -C deploy compose.yaml | ssh -o BatchMode=yes "$host" "cd $APP && s=\$(mktemp -d ./stage.XXXXXX) && tar xmf - -C \$s && chmod -R u=rwX,go=rX \$s && echo \$s")
 ssh -o BatchMode=yes "$host" bash -s -- "$APP" "$stage" "$sha" <<'R'
@@ -78,4 +82,5 @@ export -f check; export tmp SITE v
 bad=0
 (cd dist && find . -type f -printf '%P\0') | xargs -0 -P 6 -I{} bash -c 'check "$1"' _ {} || bad=1
 curl -sf -m 30 "$SITE/healthz" >/dev/null || { echo "Sai: healthz"; bad=1; }
+[ "$(demo)" = "$demo_before" ] || { echo "Sai: khung tài khoản xem thử trước đó $demo_before, giờ không còn như vậy. Xem ~/apps/1p1ip/.env."; bad=1; }
 [ $bad = 0 ] && echo "Xong: $v đang chạy trên $SITE" || { echo "Trang thật chưa khớp với $v."; exit 1; }
