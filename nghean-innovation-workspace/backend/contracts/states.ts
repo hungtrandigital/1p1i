@@ -57,7 +57,7 @@ export const CASE_TRANSITIONS = table<CaseState>()({
   'case.request_supplement': {from: ['review', 'evaluating'], to: 'supplement', needs: 'nội dung yêu cầu; vòng hiện tại chưa có biên bản', effects: 'đang thẩm định thì vòng thành void, phân công chưa nộp thành withdrawn'},
   'case.mark_eligible': {from: ['review'], to: 'eligible', needs: 'đủ ô bắt buộc, đã phân loại'},
   'assignment.create': {from: ['eligible', 'evaluating'], to: 'evaluating', needs: 'chưa có biên bản; đủ số chuyên gia tối thiểu; không ai là tác giả, thành viên hay từng khai xung đột', effects: 'lần đầu mở vòng mới, khóa phiên bản hồ sơ và bộ quy tắc'},
-  'decision.create': {from: ['evaluating'], to: 'decided', needs: 'biên bản đang có hiệu lực; người ký chưa từng lập biên bản cho hồ sơ này', effects: 'vòng thành decided'},
+  'decision.create': {from: ['evaluating'], to: 'decided', needs: 'biên bản đang có hiệu lực; một người lập biên bản rồi quyết định được, trừ khi bộ quy tắc của vòng bật separateMinutesDecision', effects: 'vòng thành decided'},
   'decision.correct': {from: ['decided', 'followup'], to: null, needs: 'lý do; không đổi được kết quả, muốn đổi thì mở lại hồ sơ', effects: 'thêm một dòng quyết định trỏ về dòng cũ'},
   'record.add': {from: ['decided', 'followup'], to: null},
   'record.add_recognition': {from: ['decided', 'followup'], to: null, needs: 'kết quả chấp thuận, chưa có quyết định công nhận'},
@@ -77,7 +77,7 @@ export const MEMBER_TRANSITIONS = table<MemberState>()({
   'member.manage': {from: ['invited', 'active'], to: 'removed', needs: 'không phải người đứng tên', effects: 'dòng thành viên giữ lại để còn kiểm xung đột'},
 });
 export const ROUND_TRANSITIONS = table<RoundState>()({
-  'minutes.create': {from: ['open'], to: 'minuted', needs: 'đủ số phiếu tối thiểu (kể cả phiếu giấy, không kể phiếu bị loại), mọi phân công còn hiệu lực đã nộp; người lập chưa từng quyết định hồ sơ này; còn ít nhất một người có thẩm quyền khác quyết định được'},
+  'minutes.create': {from: ['open'], to: 'minuted', needs: 'đủ số phiếu tối thiểu (kể cả phiếu giấy, không kể phiếu bị loại), mọi phân công còn hiệu lực đã nộp'},
   'review.exclude': {from: ['open'], to: null, needs: 'lý do', effects: 'phiếu giữ nguyên, thêm dòng loại; không phân công lại người này cho hồ sơ'},
   'minutes.return': {from: ['minuted'], to: 'open', needs: 'lý do', effects: 'biên bản cũ giữ nguyên, ghi thêm lần trả lại'},
   'decision.create': {from: ['minuted'], to: 'decided', needs: 'lý do'},

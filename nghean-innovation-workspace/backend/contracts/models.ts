@@ -8,6 +8,9 @@ export const orNull = <T extends TSchema>(s: T) => Type.Union([s, Type.Null()]);
 export const line = (max = 200) => Type.String({minLength: 1, maxLength: max, pattern: '\\S'});
 export const words = Type.String({minLength: 10, maxLength: 5000, description: 'Ít nhất 10 ký tự'});
 export const Email = Type.String({format: 'email', maxLength: 254});
+/* Máy chủ chuẩn hóa: +84 và 84 thành 0, bỏ dấu cách và dấu chấm. Không đọc được thì rule_failed, code format. */
+export const Phone = Type.String({minLength: 8, maxLength: 30, description: 'Số điện thoại, viết kiểu nào cũng được; trả về dạng 0xxxxxxxxx hoặc +xx'});
+export const LoginName = Type.String({minLength: 3, maxLength: 254, description: 'Email, số điện thoại hoặc tên ngắn (3 đến 30 ký tự không dấu, bắt đầu bằng chữ). Không phân biệt hoa thường'});
 export const Password = Type.String({minLength: 10, maxLength: 200});
 const Text = Type.String({maxLength: 20000}), record = <T extends object>(x: T) => obj(Object.fromEntries(keys(x).map(k => [k, Text])) as Record<keyof T & string, typeof Text>);
 

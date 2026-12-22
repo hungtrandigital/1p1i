@@ -4,7 +4,7 @@ import * as M from './models.ts';
 import {Empty, Id, obj, pageOf, paging, routes, Time, Uuid, Version} from './route.ts';
 const {orNull, line, words} = M, V = {version: Version}, Accepted = Empty;
 
-export const PortalAccount = obj({id: Uuid, email: M.Email, name: Type.String(), org: Type.String(), emailVerified: Type.Boolean(), version: Version});
+export const PortalAccount = obj({id: Uuid, email: M.Email, name: Type.String(), org: Type.String(), phone: orNull(Type.String()), emailVerified: Type.Boolean(), version: Version});
 const ProblemCard = obj({id: Uuid, code: Type.String(), kind: M.oneOf(C.PROBLEM_KINDS), title: Type.String(), org: orNull(Type.String()), sector: M.Sector, area: M.Area, status: Type.Enum(['published', 'testing']), publishedAt: Time, closesAt: orNull(Time)});
 const ProblemPage = obj({...ProblemCard.properties, content: M.ProblemContent, open: Type.Boolean({description: 'Còn nhận hồ sơ'})});
 const Proposal = obj({id: Uuid, code: Type.String(), status: M.ProblemState, statusAt: Time, title: Type.String(), content: M.ProblemContent, request: orNull(Type.String({description: 'Nội dung ban tổ chức yêu cầu bổ sung'})), version: Version});
@@ -29,14 +29,14 @@ export const PORTAL = routes({
   getProblem: {method: 'GET', path: '/problems/{id}', summary: 'Một bài toán', access: 'problem.browse', params: Id, response: ProblemPage, status: 200},
   getCatalog: {method: 'GET', path: '/catalog', summary: 'Danh mục', access: 'public', response: M.CatalogView, status: 200},
 
-  register: {method: 'POST', path: '/auth/register', summary: 'Đăng ký; luôn trả 202', access: 'public', body: obj({email: M.Email, password: M.Password, name: line(), org: Type.String({maxLength: 200})}), response: Accepted, status: 202},
+  register: {method: 'POST', path: '/auth/register', summary: 'Đăng ký; luôn trả 202', access: 'public', body: obj({email: M.Email, password: M.Password, name: line(), org: Type.String({maxLength: 200}), phone: orNull(M.Phone)}), response: Accepted, status: 202},
   verifyEmail: {method: 'POST', path: '/auth/verify-email', summary: 'Xác minh email', access: 'public', body: obj({token: Token}), response: Empty, status: 204},
   login: {method: 'POST', path: '/auth/login', summary: 'Đăng nhập', access: 'public', body: obj({email: M.Email, password: Type.String({maxLength: 200})}), response: PortalAccount, status: 200},
   logout: {method: 'POST', path: '/auth/logout', summary: 'Đăng xuất', access: 'account.read', response: Empty, status: 204},
   forgotPassword: {method: 'POST', path: '/auth/password/forgot', summary: 'Xin đặt lại mật khẩu; luôn trả 202', access: 'public', body: obj({email: M.Email}), response: Accepted, status: 202},
   resetPassword: {method: 'POST', path: '/auth/password/reset', summary: 'Đặt lại mật khẩu', access: 'public', body: obj({token: Token, password: M.Password}), response: Empty, status: 204},
   getMe: {method: 'GET', path: '/me', summary: 'Tài khoản của tôi', access: 'account.read', response: PortalAccount, status: 200},
-  updateMe: {method: 'PUT', path: '/me', summary: 'Sửa thông tin', access: 'account.update', body: obj({...V, name: line(), org: Type.String({maxLength: 200})}), response: PortalAccount, status: 200},
+  updateMe: {method: 'PUT', path: '/me', summary: 'Sửa thông tin', access: 'account.update', body: obj({...V, name: line(), org: Type.String({maxLength: 200}), phone: orNull(M.Phone)}), response: PortalAccount, status: 200},
   changePassword: {method: 'POST', path: '/me/password', summary: 'Đổi mật khẩu, đăng xuất nơi khác', access: 'account.update', body: obj({current: Type.String({maxLength: 200}), next: M.Password}), response: Empty, status: 204},
   eraseMe: {method: 'POST', path: '/me/erase', summary: 'Xóa tài khoản và nội dung', access: 'account.erase', key: true, minimal: true, body: obj({password: Type.String({maxLength: 200})}), response: Accepted, status: 202},
 

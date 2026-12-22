@@ -109,7 +109,7 @@ export const PERMISSIONS = rows({
 
   /* Danh sách chuyên gia và quy tắc */
   'expert.read': staff('Xem danh sách chuyên gia', {coordinator: 'any', authority: 'any'}),
-  'expert.manage': staff('Thêm, sửa, tạm ngừng chuyên gia', {coordinator: 'centre'}),
+  'expert.manage': staff('Thêm, sửa, tạm ngừng chuyên gia; cấp, khóa tài khoản và mật khẩu của họ', {coordinator: 'centre'}),
   'expert.invite': staff('Mời, thu hồi lời mời, gỡ tài khoản chuyên gia', {coordinator: 'centre'}),
   'rules.read': staff('Xem trọng số, thời hạn, danh mục', {coordinator: 'any', authority: 'any', expert: 'any', tech_admin: 'any'}),
   'rules.publish': staff('Ban hành trọng số và thời hạn mới', {authority: 'centre'}),

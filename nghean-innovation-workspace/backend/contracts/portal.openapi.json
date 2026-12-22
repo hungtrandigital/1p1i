@@ -423,7 +423,8 @@
          "email",
          "password",
          "name",
-         "org"
+         "org",
+         "phone"
         ],
         "properties": {
          "email": {
@@ -445,6 +446,19 @@
          "org": {
           "type": "string",
           "maxLength": 200
+         },
+         "phone": {
+          "anyOf": [
+           {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 30,
+            "description": "Số điện thoại, viết kiểu nào cũng được; trả về dạng 0xxxxxxxxx hoặc +xx"
+           },
+           {
+            "type": "null"
+           }
+          ]
          }
         },
         "additionalProperties": false
@@ -763,7 +777,8 @@
         "required": [
          "version",
          "name",
-         "org"
+         "org",
+         "phone"
         ],
         "properties": {
          "version": {
@@ -780,6 +795,19 @@
          "org": {
           "type": "string",
           "maxLength": 200
+         },
+         "phone": {
+          "anyOf": [
+           {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 30,
+            "description": "Số điện thoại, viết kiểu nào cũng được; trả về dạng 0xxxxxxxxx hoặc +xx"
+           },
+           {
+            "type": "null"
+           }
+          ]
          }
         },
         "additionalProperties": false
@@ -3637,6 +3665,7 @@
      "email",
      "name",
      "org",
+     "phone",
      "emailVerified",
      "version"
     ],
@@ -3655,6 +3684,16 @@
      },
      "org": {
       "type": "string"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "emailVerified": {
       "type": "boolean"

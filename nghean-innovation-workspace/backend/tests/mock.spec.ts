@@ -12,10 +12,11 @@ const start = () => {
     const r = await app.inject({method, url: '/api/v1' + url, headers: {host: 'localhost:5173', ...(method === 'POST' && {origin, 'content-type': 'application/json', 'idempotency-key': key}), ...(who && {cookie: who.cookie, 'x-account': who.id})}, ...(body !== undefined && {payload: JSON.stringify(body)})});
     return {status: r.statusCode, body: r.headers['content-type']?.toString().includes('json') && r.body ? r.json() : r.body, cookie: String(r.headers['set-cookie'] ?? '').split(';')[0]!};
   };
-  const login = async (name: string) => { const r = await call(null, 'POST', '/auth/login', {email: name + '@example.test', password: 'bat-ky'}); assert.equal(r.status, 200, name); const who = {cookie: r.cookie, id: r.body.id as string}; if (r.body.mfa !== 'ok') assert.equal((await call(who, 'POST', '/auth/mfa', {code: '123456'})).status, 200); return who; };
+  const login = async (name: string) => { const r = await call(null, 'POST', '/auth/login', {login: LOGIN[name] ?? name + '@example.test', password: 'bat-ky'}); assert.equal(r.status, 200, name); const who = {cookie: r.cookie, id: r.body.id as string}; if (r.body.mfa !== 'ok') assert.equal((await call(who, 'POST', '/auth/mfa', {code: '123456'})).status, 200); return who; };
   const ok = async (...a: Parameters<typeof call>) => { const r = await call(...a); assert.ok(r.status < 300, a[2] + ' ' + r.status + ' ' + JSON.stringify(r.body)); return r.body; };
   return {db, call, ok, login};
 };
+const LOGIN: Record<string, string> = {chuyengia2: '+84 912 000 002', chuyengia3: 'ChuyenGia3'};
 const LOGINS = ['dieuphoi', 'thamquyen', 'haivaitro', 'donvikhac', 'kythuat', 'chuacai2lop', 'chuyengia1', 'chuyengia2'];
 
 test('mọi route đọc trả đúng hợp đồng hoặc lỗi có mã, với mọi vai trò', async () => {
@@ -52,11 +53,12 @@ test('đi hết một hồ sơ: từ tiếp nhận đến quyết định', asyn
   assert.equal((await ok(coord, 'GET', url)).status, 'decided');
 });
 
-test('phạm vi đơn vị, tách người lập biên bản và người quyết định, gửi lặp', async () => {
+test('phạm vi đơn vị, một người làm hai bước, cài đặt tách người, gửi lặp', async () => {
   const {ok, call, login, db} = start(), other = await login('donvikhac'), both = await login('haivaitro'), coord = await login('dieuphoi');
   assert.deepEqual(new Set((await ok(other, 'GET', '/cases')).items.map((x: {unit: {id: string}}) => x.unit.id)), new Set([uid('unit', 2)])); assert.equal((await call(other, 'GET', '/cases/' + uid('case', 1))).status, 404);
-  const c = db.cases[7]!, r = c.rounds[0]!; r.minutes[0]!.by = both.id;
-  assert.equal((await call(both, 'POST', `/rounds/${r.id}/decision`, {version: r.version, outcome: 'approved', ref: 'X', reason: 'Thống nhất với biên bản.', authorNote: ''})).body.code, 'rule_failed');
+  const c = db.cases[7]!, r = c.rounds[0]!, decision = {outcome: 'approved', ref: 'X', reason: 'Thống nhất với biên bản.', authorNote: ''}; r.minutes[0]!.by = both.id;
+  r.rules = {...r.rules, separateMinutesDecision: true}; assert.ok(!(await ok(both, 'GET', `/cases/${c.id}/rounds`)).items[0].actions.includes('decision.create')); assert.deepEqual((await call(both, 'POST', `/rounds/${r.id}/decision`, {version: r.version, ...decision})).body.fields, [{path: 'actor', code: 'same_person'}]);
+  r.rules = {...r.rules, separateMinutesDecision: false}; const v = await ok(both, 'POST', `/rounds/${r.id}/decision`, {version: r.version, ...decision}); assert.equal(v.decision.samePerson, true); assert.deepEqual((await ok(both, 'GET', `/cases/${c.id}/audit`)).items.find((x: {action: string}) => x.action === 'decision.create').fields, ['same_person']);
   const note = `/cases/${c.id}/notes`, a = await ok(coord, 'POST', note, {text: 'Đã gọi cho nhóm.'}, 'khoa-gui-lap'), b = await ok(coord, 'POST', note, {text: 'Đã gọi cho nhóm.'}, 'khoa-gui-lap'); assert.equal(a.id, b.id); assert.equal(c.notes.length, 1);
   assert.equal((await call(coord, 'POST', note, {text: 'Khác'}, 'khoa-gui-lap')).body.code, 'idempotency_mismatch');
 });
@@ -70,4 +72,19 @@ test('chuyên gia được giao hồ sơ của chính nhóm mình: thấy một 
 test('phân trang đi hết danh sách, không lặp không sót', async () => {
   const {ok, login, db} = start(), coord = await login('dieuphoi');
   for (const sort of ['changed', '-changed', 'due', '-due', 'received', '-received']) { const seen: string[] = []; let cursor: string | null = null; do { const p: {items: {id: string}[]; nextCursor: string | null} = await ok(coord, 'GET', `/cases?limit=3&sort=${sort}${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`); seen.push(...p.items.map(x => x.id)); cursor = p.nextCursor; } while (cursor); assert.equal(seen.length, db.cases.length, sort); assert.equal(new Set(seen).size, seen.length, sort); }
+});
+
+test('cán bộ cấp tài khoản cho chuyên gia: mật khẩu trả một lần, cấp lại thì phiên cũ chết, khóa và mở', async () => {
+  const {ok, call, login} = start(), coord = await login('dieuphoi'), at = '/experts/' + uid('expert', 6); let e = await ok(coord, 'GET', at); assert.deepEqual([e.account, e.login], ['none', null]);
+  assert.equal((await call(coord, 'POST', at + '/account', {version: e.version, login: '0912.000.002'})).body.code, 'duplicate'); assert.equal((await call(coord, 'POST', at + '/account', {version: e.version, login: 'Tên có dấu'})).body.code, 'rule_failed');
+  const body = {version: e.version, login: ' Hoa.Le '}, made = await ok(coord, 'POST', at + '/account', body, 'khoa-tao-tk'); assert.equal(made.login, 'hoa.le'); assert.match(made.password, /^[b-z2-9]{4}-[b-z2-9]{4}-[b-z2-9]{4}$/); assert.equal((await ok(coord, 'POST', at + '/account', body, 'khoa-tao-tk')).password, null);
+  const sign = async () => { const r = await call(null, 'POST', '/auth/login', {login: 'HOA.LE', password: 'x'}); return {status: r.status, who: {cookie: r.cookie, id: r.body.id}, mfa: r.body.mfa}; }, first = await sign(); assert.deepEqual([first.status, first.mfa], [200, 'ok']);
+  const again = await ok(coord, 'POST', at + '/account/password', {version: made.expert.version, login: null}); assert.ok(again.password && again.password !== made.password); assert.equal(again.expert.password.how, 'reissued'); assert.equal((await call(first.who, 'GET', '/me')).status, 401);
+  e = await ok(coord, 'POST', at + '/account/suspend', {version: again.expert.version}); assert.equal(e.account, 'suspended'); assert.equal((await sign()).status, 401); await ok(coord, 'POST', at + '/account/restore', {version: e.version}); assert.equal((await sign()).status, 200);
+});
+
+test('hồ sơ của chính cán bộ thì own_case và không có trong danh sách; hồ sơ 3 báo version_conflict ở lần ghi đầu', async () => {
+  const {ok, call, login} = start(), both = await login('haivaitro'), coord = await login('dieuphoi'), mine = '/cases/' + uid('case', 4);
+  assert.ok(!(await ok(both, 'GET', '/cases?limit=100')).items.some((x: {id: string}) => x.id === uid('case', 4))); assert.equal((await call(both, 'GET', mine)).body.code, 'own_case'); assert.equal((await call(both, 'POST', mine + '/notes', {text: 'x'})).body.code, 'own_case'); assert.equal((await call(coord, 'GET', mine)).status, 200);
+  const url = '/cases/' + uid('case', 3), c = await ok(coord, 'GET', url), go = (version: number) => call(coord, 'POST', url + '/extend-due', {version, days: 2, reason: 'Chờ thêm số liệu khảo sát.'}), late = await go(c.version); assert.deepEqual([late.body.code, late.body.currentVersion], ['version_conflict', c.version + 1]); assert.equal((await go(c.version + 1)).status, 200);
 });

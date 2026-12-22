@@ -61,7 +61,8 @@ npm run mock   # http://127.0.0.1:8290, không cần Docker hay .env
 ```
 
 - Chạy trên đúng khung và hợp đồng của máy chủ thật: quyền, phạm vi đơn vị, bước, `version`, `Idempotency-Key`, phân trang. Dữ liệu hư cấu, nằm trong bộ nhớ, tắt là mất.
-- Đăng nhập bằng mật khẩu bất kỳ, mã hai lớp là sáu số bất kỳ. Tài khoản `@example.test`: `dieuphoi`, `thamquyen`, `haivaitro` (điều phối và thẩm quyền), `donvikhac` (chỉ thấy đơn vị mình), `kythuat`, `chuacai2lop`, `chuyengia1` đến `chuyengia4` (`chuyengia4` được giao một hồ sơ của chính nhóm mình).
+- Đăng nhập bằng mật khẩu bất kỳ, mã hai lớp là sáu số bất kỳ. Tài khoản `@example.test`: `dieuphoi`, `thamquyen`, `haivaitro` (điều phối và thẩm quyền), `donvikhac` (chỉ thấy đơn vị mình), `kythuat`, `chuacai2lop`, `chuyengia1`, `chuyengia4`. Hai chuyên gia không dùng email: `0912000002` và tên ngắn `chuyengia3`.
+- Tình huống dựng sẵn: `chuyengia4` được giao một hồ sơ của chính nhóm mình; hồ sơ `SK-2026-0004` là của nhóm `haivaitro` nên người đó nhận `own_case`; lần ghi đầu tiên lên `SK-2026-0003` luôn nhận `version_conflict`, như có người vừa sửa trước.
 - Giao diện gọi `/api` cùng địa chỉ với mình: để máy chủ dev của giao diện chuyển tiếp `/api` sang cổng 8290 và **giữ nguyên Host**. Mặc định giao diện ở `http://localhost:5173`; khác thì đặt `STAFF_URL`. Cổng của API giả đặt bằng `PORT`.
 - Lệnh ghi cần `Origin` đúng (trình duyệt tự gửi), `X-Account` là `id` từ `GET /me`, và `Idempotency-Key` với các lệnh hợp đồng có đánh dấu.
 - Cookie có `Secure`: dùng Chrome, Edge hoặc Firefox với `localhost`; Safari không nhận.
