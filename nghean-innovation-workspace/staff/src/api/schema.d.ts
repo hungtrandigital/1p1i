@@ -110,7 +110,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Xin đặt lại mật khẩu; luôn trả 202
+         * Xin đặt lại mật khẩu; luôn trả 202. Chuyên gia không có email thì nhờ cán bộ cấp lại
          * @description Ai gọi được: Mọi người.
          */
         post: operations["forgotPassword"];
@@ -642,7 +642,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Chuyển đơn vị quản lý
+         * Chuyển đơn vị quản lý; người chuyển có thể không còn xem được nên chỉ trả ID
          * @description Ai gọi được: Điều phối viên.
          */
         post: operations["transferUnit"];
@@ -702,7 +702,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Kết thúc hồ sơ
+         * Kết thúc hồ sơ; reason chỉ là null khi nội dung đã bị xóa
          * @description Ai gọi được: Điều phối viên.
          */
         post: operations["closeCase"];
@@ -1440,6 +1440,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/experts/{id}/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tạo tài khoản, trả mật khẩu một lần; tên đã có người dùng thì duplicate
+         * @description Ai gọi được: Điều phối viên.
+         */
+        post: operations["createExpertAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/experts/{id}/account/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cấp lại mật khẩu; mật khẩu cũ và mọi phiên hết hiệu lực. login null là giữ tên cũ
+         * @description Ai gọi được: Điều phối viên.
+         */
+        post: operations["reissueExpertPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/experts/{id}/account/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Khóa tài khoản, kết thúc phiên
+         * @description Ai gọi được: Điều phối viên.
+         */
+        post: operations["suspendExpertAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/experts/{id}/account/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mở khóa tài khoản
+         * @description Ai gọi được: Điều phối viên.
+         */
+        post: operations["restoreExpertAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/experts/{id}/invite": {
         parameters: {
             query?: never;
@@ -1450,7 +1530,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Gửi lời mời qua email; lời mời cũ hết hiệu lực
+         * Cách phụ, cho người tự làm được: gửi lời mời qua email; lời mời cũ hết hiệu lực
          * @description Ai gọi được: Điều phối viên.
          */
         post: operations["inviteExpert"];
@@ -1829,6 +1909,7 @@ export interface components {
             /** @description Số phiên bản đang xem; lệch thì 409 version_conflict */
             version: number;
             contactEmail: string | null;
+            contactPhone: string | null;
             members: {
                 name: string;
                 /** @enum {unknown} */
@@ -1865,6 +1946,8 @@ export interface components {
                 /** Format: date-time */
                 at: string;
                 corrected: boolean;
+                /** @description Người quyết định cũng là người lập biên bản này */
+                samePerson: boolean;
             } | null;
             closing: {
                 /** @enum {unknown} */
@@ -1936,6 +2019,7 @@ export interface components {
             field: string;
             sectors: ("public_service" | "environment" | "agriculture" | "health" | "education" | "tourism" | "production" | "urban" | "other")[];
             email: string | null;
+            phone: string | null;
             /** @enum {unknown} */
             status: "active" | "paused";
             pausedBy: ("self" | "staff") | null;
@@ -1943,8 +2027,18 @@ export interface components {
             /** @description Chỉ tính hồ sơ người gọi xem được */
             openAssignments: number;
             /** @enum {unknown} */
-            account: "none" | "invited" | "expired" | "linked";
-            accountEmail: string | null;
+            account: "none" | "invited" | "expired" | "linked" | "suspended";
+            login: string | null;
+            password: {
+                /**
+                 * @description issued, reissued: cán bộ cấp nên từng biết mật khẩu; còn lại: người dùng tự đặt
+                 * @enum {unknown}
+                 */
+                how: "issued" | "reissued" | "invite" | "reset" | "self";
+                by: components["schemas"]["Ref"];
+                /** Format: date-time */
+                at: string;
+            } | null;
             /** @description Số phiên bản đang xem; lệch thì 409 version_conflict */
             version: number;
         };
@@ -1982,7 +2076,9 @@ export interface components {
         MyAssignment: {
             /** Format: uuid */
             id: string;
-            code: string;
+            /** @description Hồ sơ của chính người gọi hoặc của nhóm họ: các ô khác để trống, chỉ khai xung đột được */
+            own: boolean;
+            code: string | null;
             title: string | null;
             /** @enum {unknown} */
             state: "pending" | "accepted" | "submitted" | "recused" | "withdrawn";
@@ -2120,6 +2216,20 @@ export interface components {
             hasPaper: boolean;
             /** Format: date-time */
             submittedAt: string;
+            signedIn: {
+                /** Format: date-time */
+                at: string;
+                password: {
+                    /**
+                     * @description issued, reissued: cán bộ cấp nên từng biết mật khẩu; còn lại: người dùng tự đặt
+                     * @enum {unknown}
+                     */
+                    how: "issued" | "reissued" | "invite" | "reset" | "self";
+                    by: components["schemas"]["Ref"];
+                    /** Format: date-time */
+                    at: string;
+                } | null;
+            } | null;
             excluded: {
                 reason: string | null;
                 by: components["schemas"]["Ref"];
@@ -2138,6 +2248,8 @@ export interface components {
             caseVersion: number;
             criteria: components["schemas"]["Criterion"][];
             minReviews: number;
+            /** @description Theo bộ quy tắc của vòng này: người lập biên bản không được quyết định */
+            separateMinutesDecision: boolean;
             dueAt: string | null;
             /** Format: date-time */
             openedAt: string;
@@ -2153,6 +2265,8 @@ export interface components {
                 /** Format: date-time */
                 at: string;
                 corrected: boolean;
+                /** @description Người quyết định cũng là người lập biên bản này */
+                samePerson: boolean;
             } | null;
             /** @description Số phiên bản đang xem; lệch thì 409 version_conflict */
             version: number;
@@ -2172,6 +2286,8 @@ export interface components {
                 eligible: number;
                 evaluating: number;
             };
+            /** @description Bật thì người lập biên bản không quyết định được trong cùng vòng. Mặc định tắt */
+            separateMinutesDecision: boolean;
             /** Format: date-time */
             publishedAt: string;
             by: components["schemas"]["Ref"] | null;
@@ -2179,8 +2295,8 @@ export interface components {
         StaffAccount: {
             /** Format: uuid */
             id: string;
-            /** Format: email */
-            email: string;
+            login: string | null;
+            email: string | null;
             name: string;
             /** @enum {unknown} */
             kind: "officer" | "tech" | "expert";
@@ -2196,8 +2312,8 @@ export interface components {
         StaffMe: {
             /** Format: uuid */
             id: string;
-            /** Format: email */
-            email: string;
+            login: string;
+            email: string | null;
             name: string;
             /** @enum {unknown} */
             kind: "officer" | "tech" | "expert";
@@ -2240,8 +2356,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** Format: email */
-                    email: string;
+                    /** @description Email, số điện thoại hoặc tên ngắn (3 đến 30 ký tự không dấu, bắt đầu bằng chữ). Không phân biệt hoa thường */
+                    login: string;
                     password: string;
                 };
             };
@@ -3261,6 +3377,7 @@ export interface operations {
                         name: string;
                         org: string;
                         email: string | null;
+                        phone: string | null;
                     };
                     content: components["schemas"]["CaseContent"];
                 };
@@ -3662,7 +3779,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CaseDetail"];
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
                 };
             };
             /** @description Lỗi; rẽ nhánh theo `code` */
@@ -3783,8 +3903,7 @@ export interface operations {
                 "application/json": {
                     /** @description Số phiên bản đang xem; lệch thì 409 version_conflict */
                     version: number;
-                    /** @description Ít nhất 10 ký tự */
-                    reason: string;
+                    reason: string | null;
                 };
             };
         };
@@ -4408,6 +4527,8 @@ export interface operations {
                             };
                             from: string | null;
                             to: string | null;
+                            /** @description Ô đã đổi; same_person: một người vừa lập biên bản vừa quyết định */
+                            fields: string[];
                             requestId: string | null;
                         }[];
                         nextCursor: string | null;
@@ -4465,6 +4586,8 @@ export interface operations {
                             };
                             from: string | null;
                             to: string | null;
+                            /** @description Ô đã đổi; same_person: một người vừa lập biên bản vừa quyết định */
+                            fields: string[];
                             requestId: string | null;
                         }[];
                         nextCursor: string | null;
@@ -5008,7 +5131,9 @@ export interface operations {
                         items: {
                             /** Format: uuid */
                             id: string;
-                            code: string;
+                            /** @description Hồ sơ của chính người gọi hoặc của nhóm họ: các ô khác để trống, chỉ khai xung đột được */
+                            own: boolean;
+                            code: string | null;
                             title: string | null;
                             /** @enum {unknown} */
                             state: "pending" | "accepted" | "submitted" | "recused" | "withdrawn";
@@ -5146,8 +5271,6 @@ export interface operations {
                     "application/json": {
                         /** Format: uuid */
                         id: string;
-                        /** @constant */
-                        state: "recused";
                     };
                 };
             };
@@ -5427,6 +5550,7 @@ export interface operations {
                     field: string;
                     sectors: ("public_service" | "environment" | "agriculture" | "health" | "education" | "tourism" | "production" | "urban" | "other")[];
                     email: string | null;
+                    phone: string | null;
                     /** @description Đã xác nhận là người khác dù trùng tên và đơn vị */
                     allowDuplicate: boolean;
                 };
@@ -5509,6 +5633,7 @@ export interface operations {
                     field: string;
                     sectors: ("public_service" | "environment" | "agriculture" | "health" | "education" | "tourism" | "production" | "urban" | "other")[];
                     email: string | null;
+                    phone: string | null;
                 };
             };
         };
@@ -5579,6 +5704,193 @@ export interface operations {
         };
     };
     resumeExpert: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description ID tài khoản đang hiện trên trang */
+                "X-Account": string;
+                /** @description Mới cho mỗi lần bấm, giữ nguyên khi gửi lại */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Số phiên bản đang xem; lệch thì 409 version_conflict */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Thành công */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Expert"];
+                };
+            };
+            /** @description Lỗi; rẽ nhánh theo `code` */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createExpertAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description ID tài khoản đang hiện trên trang */
+                "X-Account": string;
+                /** @description Mới cho mỗi lần bấm, giữ nguyên khi gửi lại */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Số phiên bản đang xem; lệch thì 409 version_conflict */
+                    version: number;
+                    /** @description Email, số điện thoại hoặc tên ngắn (3 đến 30 ký tự không dấu, bắt đầu bằng chữ). Không phân biệt hoa thường */
+                    login: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Thành công */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        login: string;
+                        password: string | null;
+                        expert: components["schemas"]["Expert"];
+                    };
+                };
+            };
+            /** @description Lỗi; rẽ nhánh theo `code` */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reissueExpertPassword: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description ID tài khoản đang hiện trên trang */
+                "X-Account": string;
+                /** @description Mới cho mỗi lần bấm, giữ nguyên khi gửi lại */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Số phiên bản đang xem; lệch thì 409 version_conflict */
+                    version: number;
+                    login: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Thành công */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        login: string;
+                        password: string | null;
+                        expert: components["schemas"]["Expert"];
+                    };
+                };
+            };
+            /** @description Lỗi; rẽ nhánh theo `code` */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    suspendExpertAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description ID tài khoản đang hiện trên trang */
+                "X-Account": string;
+                /** @description Mới cho mỗi lần bấm, giữ nguyên khi gửi lại */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Số phiên bản đang xem; lệch thì 409 version_conflict */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Thành công */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Expert"];
+                };
+            };
+            /** @description Lỗi; rẽ nhánh theo `code` */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    restoreExpertAccount: {
         parameters: {
             query?: never;
             header: {
@@ -5800,6 +6112,7 @@ export interface operations {
                     basedOn: number;
                     criteria: components["schemas"]["Criterion"][];
                     minReviews: number;
+                    separateMinutesDecision: boolean;
                     sla: {
                         received: number;
                         review: number;
@@ -6333,6 +6646,8 @@ export interface operations {
                             };
                             from: string | null;
                             to: string | null;
+                            /** @description Ô đã đổi; same_person: một người vừa lập biên bản vừa quyết định */
+                            fields: string[];
                             requestId: string | null;
                         }[];
                         nextCursor: string | null;

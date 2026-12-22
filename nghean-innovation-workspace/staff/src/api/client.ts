@@ -17,7 +17,8 @@ export class ApiError extends Error {
   constructor(code: ErrorCode, message: string, fields: ApiError['fields'] = [], requestId = '') { super(message); this.code = code; this.fields = fields; this.requestId = requestId; }
 }
 
-const BASE = '/api/v1', TIMEOUT = 20_000;
+/* Tệp tới 20 MB qua mạng di động chậm cần nhiều phút. */
+const BASE = '/api/v1', TIMEOUT = 20_000, FILE_TIMEOUT = 15 * 60_000;
 export const OFFLINE = 'Chưa kết nối được máy chủ. Hãy kiểm tra mạng rồi thử lại.';
 
 export function address(path: string, params: Params = {}, query: object = {}) {
@@ -37,8 +38,8 @@ type Hooks = {
 const LOST: ErrorCode[] = ['unauthenticated', 'account_changed', 'mfa_required'];
 
 export function createClient({fetch, account, lost}: Hooks) {
-  async function raw(method: string, url: string, {body, key, signal, type = 'application/json', anonymous}: {body?: BodyInit; key?: string; signal?: AbortSignal; type?: string; anonymous?: boolean} = {}) {
-    const who = anonymous ? null : account(), limit = AbortSignal.timeout(TIMEOUT); let r: Response;
+  async function raw(method: string, url: string, {body, key, signal, type = 'application/json', anonymous, timeout = TIMEOUT}: {timeout?: number; body?: BodyInit; key?: string; signal?: AbortSignal; type?: string; anonymous?: boolean} = {}) {
+    const who = anonymous ? null : account(), limit = AbortSignal.timeout(timeout); let r: Response;
     try {
       r = await fetch(url, {method, cache: 'no-store', credentials: 'same-origin', redirect: 'error', body, signal: signal ? AbortSignal.any([signal, limit]) : limit,
         headers: {...(body !== undefined && {'Content-Type': type}), ...(who && {'X-Account': who}), ...(key && {'Idempotency-Key': key})}});
@@ -62,9 +63,9 @@ export function createClient({fetch, account, lost}: Hooks) {
     get: call('get'), post: call('post'), put: call('put'),
     /* Đăng nhập và mở trang: chưa biết tài khoản nào, lỗi trả về cho nơi gọi tự xử lý. */
     open: {get: call('get', true), post: call('post', true)},
-    upload: async (caseId: string, file: File, key: string) => await read(await raw('POST', address('/cases/{id}/files', {id: caseId}, {name: file.name}), {body: file, key, type: 'application/octet-stream'})) as Schemas['FileInfo'],
+    upload: async (caseId: string, file: File, key: string) => await read(await raw('POST', address('/cases/{id}/files', {id: caseId}, {name: file.name}), {body: file, key, type: 'application/octet-stream', timeout: FILE_TIMEOUT})) as Schemas['FileInfo'],
     download: async (path: '/files/{id}/content' | '/reviews/{id}/paper', id: string) => {
-      const r = await raw('GET', address(path, {id})), name = /filename\*=UTF-8''([^;]+)/.exec(r.headers.get('content-disposition') ?? '')?.[1];
+      const r = await raw('GET', address(path, {id}), {timeout: FILE_TIMEOUT}), name = /filename\*=UTF-8''([^;]+)/.exec(r.headers.get('content-disposition') ?? '')?.[1];
       return {blob: await r.blob().catch(() => { throw new ApiError('offline', OFFLINE); }), name: name ? decodeURIComponent(name) : 'tep-dinh-kem'};
     },
   };

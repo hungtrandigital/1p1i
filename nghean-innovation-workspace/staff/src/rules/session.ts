@@ -27,18 +27,18 @@ export class Session {
   get account() { return this.#state.me?.id ?? null; }
   #set(x: Partial<State>) { this.#state = {...this.#state, ...x}; for (const f of this.#listeners) f(); }
 
-  #enter(me: Me) { this.#drafts.own(me.id); this.#set({phase: me.mfa === 'ok' ? 'in' : 'mfa', me, ended: false, problem: null}); }
+  #enter(me: Me) { this.#drafts.own(me.id); /* Câu trả lời có thể tới khi tab đã ra nền. */ this.#set({phase: me.mfa === 'ok' ? 'in' : 'mfa', me, ended: false, problem: null, covered: this.#hidden && me.mfa === 'ok'}); }
   /* Bỏ mọi dữ liệu đang hiện. Chữ đang gõ vẫn nằm trong Drafts, chỉ trả lại khi đúng người này đăng nhập lại. */
   #leave(phase: 'out' | 'switched', ended: boolean) { this.#turn++; this.#set({phase, me: null, ended, covered: false, problem: null}); }
 
   /* Hỏi lại máy chủ xem phiên còn không. Gọi khi mở trang, khi quay lại tab, khi có mạng lại. */
-  check(): Promise<void> { return this.#checking ??= this.#check().finally(() => { this.#checking = null; }); }
+  check(): Promise<void> { if (this.#checking) return this.#checking; const mine: Promise<void> = this.#checking = this.#check().finally(() => { if (this.#checking === mine) this.#checking = null; }); return mine; }
   async #check() {
     const turn = this.#turn, known = this.account; this.#set({problem: null});
     try {
       const me = await this.#api().open.get('/me'); if (turn !== this.#turn) return;
       if (known && me.id !== known) return this.#leave('switched', false);
-      this.#enter(me); this.#set({covered: this.#hidden && me.mfa === 'ok', seen: this.#state.seen + 1});
+      this.#enter(me); this.#set({seen: this.#state.seen + 1});
     } catch (e) {
       if (turn !== this.#turn) return;
       if (isError(e) && e.code === 'unauthenticated') return this.#leave('out', this.#state.ended || !!known);
@@ -51,8 +51,8 @@ export class Session {
     if (!who || who !== this.account) return;
     if (code === 'unauthenticated') this.#leave('out', true); else if (code === 'account_changed') this.#leave('switched', false); else void this.check();
   }
-  async signIn(email: string, password: string) { const me = await this.#api().open.post('/auth/login', {body: {email, password}}); this.#turn++; this.#enter(me); this.#tabs.post('in'); }
-  async confirm(code: string) { const me = await this.#api().post('/auth/mfa', {body: {code}}); if (me.id === this.account) { this.#enter(me); this.#tabs.post('in'); } }
+  async signIn(login: string, password: string) { const me = await this.#api().open.post('/auth/login', {body: {login, password}}); this.#turn++; this.#enter(me); this.#tabs.post('in'); }
+  async confirm(code: string) { const me = await this.#api().post('/auth/mfa', {body: {code}}); if (me.id === this.account) { this.#turn++; this.#enter(me); this.#tabs.post('in'); } }
   /* Chỉ rời trang khi máy chủ đã kết thúc phiên; lỗi thì ném ra để nơi gọi báo. */
   async signOut() {
     const who = this.account;
@@ -67,5 +67,10 @@ export class Session {
   }
   /* Che ngay khi rời tab: ảnh xem trước của trình duyệt và người đi ngang không thấy hồ sơ. */
   hide() { this.#hidden = true; if (this.#state.phase === 'in') this.#set({covered: true}); }
-  show() { this.#hidden = false; if (this.#state.phase === 'switched') return Promise.resolve(); return this.check(); }
+  /* Bỏ câu hỏi gửi từ trước khi rời tab: nó không nói gì về phiên lúc này. */
+  show() {
+    this.#hidden = false; if (this.#state.phase === 'switched') return Promise.resolve();
+    if (this.#state.phase === 'in') this.#set({covered: true});
+    this.#turn++; this.#checking = null; return this.check();
+  }
 }

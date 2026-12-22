@@ -18,8 +18,8 @@ export function NewCasePage() {
   return <><a className="back" href="#cases">Hồ sơ sáng kiến</a><PageHead title="Nhập hồ sơ trực tiếp" note="Dùng cho hồ sơ giấy, email hoặc nộp tại quầy. Mục còn trống sẽ được yêu cầu bổ sung ở bước rà soát." />
     <section className="panel">{problems.error && <Failed error={problems.error} retry={() => void problems.reload()} what="Chưa tải được danh sách bài toán." />}
       <CommandForm pairs command={{id: 'new-case', scope: 'new-case', action: 'case.create_direct', title: 'Nhập hồ sơ trực tiếp', submit: 'Tiếp nhận hồ sơ', said: 'Đã tiếp nhận hồ sơ.',
-        fields: [{name: 'author', label: 'Tác giả hoặc nhóm', rule: {required: true}}, {name: 'org', label: 'Đơn vị'}, {name: 'email', label: 'Email liên hệ', kind: 'email'},
+        fields: [{name: 'author', label: 'Tác giả hoặc nhóm', rule: {required: true}}, {name: 'org', label: 'Đơn vị'}, {name: 'email', label: 'Email liên hệ', kind: 'email', rule: {like: 'email'}}, {name: 'phone', label: 'Số điện thoại', rule: {like: 'phone'}},
           {name: 'problemId', label: 'Giải bài toán', kind: 'select', blank: 'Sáng kiến tự đề xuất', options: problems.data?.items.map(p => ({value: p.id, label: p.code + ' · ' + (p.title ?? '')}))}, ...contentFields()],
-        send: (v, {key}) => api.post('/cases', {body: {problemId: v.problemId || null, author: {name: v.author ?? '', org: v.org ?? '', email: v.email || null}, content: contentOf(v)}, key}),
-        done: c => { location.hash = 'case/' + c.id; }}} /></section></>;
+        send: (v, {key}) => api.post('/cases', {body: {problemId: v.problemId || null, author: {name: v.author ?? '', org: v.org ?? '', email: v.email || null, phone: v.phone || null}, content: contentOf(v)}, key}),
+        done: (c, here) => { if (here) location.hash = 'case/' + c.id; }}} /></section></>;
 }

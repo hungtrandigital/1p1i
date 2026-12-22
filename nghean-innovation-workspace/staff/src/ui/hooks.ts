@@ -30,6 +30,9 @@ export function useLoad<T>(key: string | null, load: (signal: AbortSignal) => Pr
   return {data: now.data, error: now.error, loading: now.loading, reload, put};
 }
 
+/* Tải lại khi hồ sơ vừa có thay đổi, giữ nội dung cũ trên màn hình trong lúc chờ. */
+export function useAgain(reload: () => Promise<boolean>, when: unknown) { const last = useRef(when); useEffect(() => { if (last.current !== when) { last.current = when; void reload(); } }, [reload, when]); }
+
 type Page<T> = {items: T[]; nextCursor: string | null};
 /* Danh sách theo con trỏ, bấm "Xem thêm" thì nối tiếp. Tải lại thì lấy đủ số dòng đang hiện, tối đa 100. */
 export function usePages<T extends {id: string}>(key: string | null, load: (page: {limit: number; cursor?: string}, signal?: AbortSignal) => Promise<Page<T>>, step = 25) {

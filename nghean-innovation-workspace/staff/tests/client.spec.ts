@@ -16,7 +16,7 @@ test('đường dẫn: thay tham số, lặp giá trị mảng, bỏ ô trống'
 });
 test('X-Account đi kèm cả đọc và ghi; khóa chỉ khi có; đăng nhập không gửi tài khoản', async () => {
   const {api, sent} = make(() => Response.json({}));
-  await api.get('/me'); await api.post('/cases/{id}/start-review', {params: {id: '1'}, body: {version: 3}, key: 'khoa-1234'}); await api.open.post('/auth/login', {body: {email: 'a@b.c', password: 'x'}});
+  await api.get('/me'); await api.post('/cases/{id}/start-review', {params: {id: '1'}, body: {version: 3}, key: 'khoa-1234'}); await api.open.post('/auth/login', {body: {login: 'a@b.c', password: 'x'}});
   assert.deepEqual(sent.map(r => [r.method, r.headers.get('x-account'), r.headers.get('idempotency-key')]), [['GET', 'an', null], ['POST', 'an', 'khoa-1234'], ['POST', null, null]]);
   assert.deepEqual(await sent[1]!.json(), {version: 3});
 });

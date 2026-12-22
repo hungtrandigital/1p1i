@@ -10,7 +10,7 @@ export const STATUS = CASE_STATES, ROUND = ROUND_STATES, OUTCOME = OUTCOMES, FIE
 export const TONE: Record<Status, Tone> = {draft: 'gray', received: 'blue', review: 'blue', supplement: 'amber', eligible: 'blue', evaluating: 'violet', decided: 'green', followup: 'green', closed: 'gray'};
 export const OUTCOME_TONE: Record<keyof typeof OUTCOMES, Tone> = {approved: 'green', improve: 'amber', rejected: 'red'};
 export const ASSIGNED: Record<keyof typeof ASSIGNMENT_STATES, [string, Tone]> = {pending: [ASSIGNMENT_STATES.pending, 'amber'], accepted: [ASSIGNMENT_STATES.accepted, 'blue'], submitted: [ASSIGNMENT_STATES.submitted, 'green'], recused: [ASSIGNMENT_STATES.recused, 'gray'], withdrawn: [ASSIGNMENT_STATES.withdrawn, 'gray']};
-export const LISTED = (Object.keys(CASE_STATES) as Status[]).filter(s => s !== 'draft');
+export const LISTED = (Object.keys(CASE_STATES) as Status[]).filter((s): s is Exclude<Status, 'draft'> => s !== 'draft');
 /* Bước đang được xử lý, để đếm "Đang xử lý". */
 export const OPEN: Status[] = ['received', 'review', 'supplement', 'eligible', 'evaluating'];
 export const label = (id: string) => (FIELDS as Record<string, {label: string}>)[id]?.label ?? id;
@@ -25,11 +25,13 @@ export function steps(c: Pick<CaseDetail, 'status' | 'classes' | 'round' | 'deci
   return order.map((key, i) => ({key, label: key === 'review' && c.status === 'supplement' ? STATUS.supplement : STATUS[key], state: i === at ? 'now' : i > at ? 'next' : c.status !== 'closed' || passed[key] ? 'done' : 'skipped'}));
 }
 
-/* Việc tiếp theo của người đang xem ở một dòng danh sách. Trạng thái "Đang thẩm định" cần biết đã có biên bản chưa, danh sách chưa có thông tin đó. */
+/* Việc tiếp theo của người đang xem ở một dòng danh sách. "Đang thẩm định" chưa biết được đã có biên bản hay chưa, vì danh sách của máy chủ chưa có thông tin đó. */
 export function todo(status: Status, can: (action: string) => boolean): string {
-  const next: Partial<Record<Status, [string, string]>> = {received: ['case.start_review', 'Bắt đầu rà soát'], review: ['case.mark_eligible', 'Rà soát, phân loại'], eligible: ['assignment.create', 'Phân công chuyên gia'], decided: ['follow.start', 'Chuyển bước sau kết quả']};
+  const next: Partial<Record<Status, [string, string]>> = {received: ['case.start_review', 'Bắt đầu rà soát'], review: ['case.mark_eligible', 'Rà soát, phân loại'], eligible: ['assignment.create', 'Phân công chuyên gia'], evaluating: ['decision.create', 'Quyết định khi có biên bản'], decided: ['follow.start', 'Chuyển bước sau kết quả']};
   const [action, text] = next[status] ?? ['', '']; return action && can(action) ? text : '';
 }
+
+export const mine = (can: (action: string) => boolean): Status[] => LISTED.filter(s => todo(s, can));
 
 /* Phân công còn hiệu lực, và còn thiếu bao nhiêu phiếu. */
 export const active = (r: Round) => r.assignments.filter(a => !['recused', 'withdrawn'].includes(a.state) && !a.excluded);
@@ -52,6 +54,14 @@ export function message(c: CaseDetail, round: Round | null, lastReturn: string |
     case 'closed': return c.closing ? {done: 'Đã kết thúc', withdrawn: 'Tác giả rút hồ sơ', author_left: 'Tác giả đã xóa tài khoản, nội dung hồ sơ không còn'}[c.closing.kind] + (c.closing.reason ? ': ' + c.closing.reason : '.') : 'Hồ sơ đã kết thúc.';
     default: return '';
   }
+}
+/* Chỗ cần làm ở bước hiện tại, để ô hướng dẫn dẫn thẳng tới. Chỉ dựa vào lệnh máy chủ cho phép. */
+export function goal(c: CaseDetail, r: Round | null): {tab: Tab; id: string; label: string} | null {
+  if (c.status === 'review' && !c.missing.length && !c.classes && c.actions.includes('case.classify')) return {tab: 'classify', id: 'do-classify', label: 'Đến phần phân loại'};
+  if (r?.actions.includes('decision.create')) return {tab: 'evaluate', id: 'do-decide', label: 'Đến phần quyết định'};
+  if (r?.actions.includes('minutes.create') && ready(r)) return {tab: 'evaluate', id: 'do-minutes', label: 'Đến phần lập biên bản'};
+  if (c.actions.includes('assignment.create') && (c.status === 'eligible' || (r?.actions.includes('assignment.create') && active(r).length < r.minReviews))) return {tab: 'evaluate', id: 'do-assign', label: 'Đến phần phân công'};
+  return null;
 }
 export type Tab = 'dossier' | 'classify' | 'evaluate' | 'result' | 'history';
 export const firstTab = (c: CaseDetail): Tab => c.status === 'review' ? c.missing.length ? 'dossier' : 'classify' : c.status === 'eligible' || c.status === 'evaluating' ? 'evaluate' : ['decided', 'followup'].includes(c.status) || c.decision ? 'result' : 'dossier';

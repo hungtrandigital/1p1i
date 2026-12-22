@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {api} from '../app.ts';
 import type {Schemas} from '../api/client.ts';
-import {DIMS, LISTED, OPEN, STATUS, todo, TONE, type CaseCard, type Status, type Tone} from '../rules/cases.ts';
+import {DIMS, LISTED, mine, OPEN, STATUS, todo, TONE, type CaseCard, type Status, type Tone} from '../rules/cases.ts';
 import {day, num} from '../rules/format.ts';
 import {Due, Empty, Failed, More, PageHead, Tag} from '../ui/bits.tsx';
 import {useCan, useLater, useLoad, useMe, usePages} from '../ui/hooks.ts';
@@ -9,7 +9,7 @@ import {useCan, useLater, useLoad, useMe, usePages} from '../ui/hooks.ts';
 type Counts = {total: number; overdue: number; byStatus: {status: Status; count: number; overdue: number}[]};
 type Sort = '-changed' | 'due' | '-received' | 'received';
 const SORTS: [Sort, string][] = [['-changed', 'Mới chuyển bước trước'], ['due', 'Sắp đến hạn trước'], ['-received', 'Mới nhận trước'], ['received', 'Nhận lâu nhất trước']];
-type Filters = {q: string; status: Status | ''; sector: string; unitId: string; handlerId: string; sort: Sort; overdue: boolean; urgent: boolean};
+type Filters = {q: string; status: Status | 'mine' | ''; sector: string; unitId: string; handlerId: string; sort: Sort; overdue: boolean; urgent: boolean};
 const NONE: Filters = {q: '', status: '', sector: '', unitId: '', handlerId: '', sort: '-changed', overdue: false, urgent: false};
 /* Nhớ bộ lọc khi mở một hồ sơ rồi quay lại; tài khoản khác thì bắt đầu lại. Không đưa lên địa chỉ vì ô tìm có thể chứa tên người. */
 let last: {who: string; filters: Filters} | null = null;
@@ -18,15 +18,16 @@ const ICONS = {doc: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', clock: 'M12 21a9 
 const Kpi = ({icon, tone, label, value, note}: {icon: keyof typeof ICONS; tone: Tone; label: string; value: number | null; note: string}) => <div className={'kpi t-' + tone}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[icon]} /></svg><span>{label}</span><strong>{value === null ? '–' : num(value)}</strong><small>{note}</small></div>;
 
 export function CasesPage() {
-  const me = useMe(), can = useCan(), [f, setF] = useState<Filters>(() => last?.who === me.id ? last.filters : NONE), q = useLater(f.q.trim());
+  const me = useMe(), can = useCan(), my = mine(can), [open, setOpen] = useState(false), [f, setF] = useState<Filters>(() => last?.who === me.id ? last.filters : NONE), q = useLater(f.q.trim());
   useEffect(() => { last = {who: me.id, filters: f}; }, [f, me.id]);
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setF(x => ({...x, [k]: v}));
   const base = {q: q || undefined, sector: (f.sector || undefined) as Schemas['Classes']['sector'] | undefined, unitId: f.unitId || undefined, handlerId: f.handlerId || undefined, overdue: f.overdue || undefined, urgent: f.urgent || undefined}, key = JSON.stringify(base);
   const all = useLoad<Counts>('counts', signal => api.get('/cases/counts', {signal})), counts = useLoad<Counts>('counts:' + key, signal => api.get('/cases/counts', {query: base, signal}));
-  const list = usePages<CaseCard>(`cases:${key}:${f.status}:${f.sort}`, (page, signal) => api.get('/cases', {query: {...base, ...page, sort: f.sort, status: f.status ? [f.status] : undefined}, signal}));
+  const list = usePages<CaseCard>(`cases:${key}:${f.status}:${f.sort}`, (page, signal) => api.get('/cases', {query: {...base, ...page, sort: f.sort, status: f.status === 'mine' ? my : f.status ? [f.status] : undefined}, signal}));
   const units = useLoad(me.unit?.seesAll ? 'units' : null, signal => api.get('/units', {signal})), handlers = useLoad(can('case.set_handler') ? 'handlers' : null, signal => api.get('/handlers', {signal}));
-  const count = (s: Status) => counts.data?.byStatus.find(x => x.status === s)?.count, sum = (of: Status[]) => all.data && all.data.byStatus.filter(x => of.includes(x.status)).reduce((n, x) => n + x.count, 0);
-  const narrowed = key !== '{}' || f.status !== '', total = f.status ? count(f.status) : counts.data?.total;
+  const count = (s: Filters['status']) => s === '' ? counts.data?.total : s === 'mine' ? counts.data?.byStatus.filter(x => my.includes(x.status)).reduce((n, x) => n + x.count, 0) : counts.data?.byStatus.find(x => x.status === s)?.count, sum = (of: Status[]) => all.data && all.data.byStatus.filter(x => of.includes(x.status)).reduce((n, x) => n + x.count, 0);
+  const narrowed = key !== '{}' || f.status !== '', total = count(f.status), chosen = Object.keys(JSON.parse(key) as object).filter(k => k !== 'q').length + Number(f.status !== '');
+  const states: [Filters['status'], string][] = [['', 'Tất cả'], ...(my.length ? [['mine', 'Việc của tôi'] as ['mine', string]] : []), ...LISTED.map((s): [Status, string] => [s, STATUS[s]])];
   /* Bấm "Xem thêm" thì đưa con trỏ tới dòng mới đầu tiên. */
   const body = useRef<HTMLTableSectionElement>(null), next = async () => { const from = list.data?.items.length ?? 0; await list.next(); requestAnimationFrame(() => body.current?.rows[from]?.querySelector('a')?.focus()); };
   return <>
@@ -37,9 +38,11 @@ export function CasesPage() {
       <Kpi icon="chat" tone="amber" label="Chờ bổ sung" value={sum(['supplement'])} note="đang chờ tác giả" />
       <Kpi icon="list" tone="violet" label="Đang thẩm định" value={sum(['evaluating'])} note="từ phân công đến quyết định" />
     </section>
-    <div className="chips" role="group" aria-label="Lọc theo trạng thái">{(['', ...LISTED] as (Status | '')[]).map(s => <button key={s} type="button" aria-pressed={f.status === s} onClick={() => set('status', s)}>{s ? STATUS[s] : 'Tất cả'} <b>{(s ? count(s) : counts.data?.total) ?? ''}</b></button>)}</div>
-    <div className="filters" role="search">
+    <div className="chips" role="group" aria-label="Lọc theo trạng thái">{states.map(([s, l]) => <button key={s} type="button" aria-pressed={f.status === s} onClick={() => set('status', s)}>{l} <b>{count(s) ?? ''}</b></button>)}</div>
+    <div className={'filters' + (open ? ' open' : '')} role="search">
       <input type="search" value={f.q} maxLength={100} onChange={e => set('q', e.target.value)} placeholder="Tìm theo mã, tên, tác giả" aria-label="Tìm hồ sơ" />
+      <button type="button" className="btn secondary narrow" aria-expanded={open} onClick={() => setOpen(!open)}>Lọc{chosen > 0 && ` (${chosen})`}</button>
+      <select className="narrow" value={f.status} onChange={e => set('status', e.target.value as Filters['status'])} aria-label="Trạng thái">{states.map(([s, l]) => <option key={s} value={s}>{s ? l : 'Mọi trạng thái'}{count(s) !== undefined && ` (${count(s)})`}</option>)}</select>
       <select value={f.sector} onChange={e => set('sector', e.target.value)} aria-label="Lĩnh vực"><option value="">Mọi lĩnh vực</option>{Object.entries(DIMS.sector.items).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
       {units.data && <select value={f.unitId} onChange={e => set('unitId', e.target.value)} aria-label="Đơn vị quản lý"><option value="">Mọi đơn vị</option>{units.data.items.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select>}
       {handlers.data && <select value={f.handlerId} onChange={e => set('handlerId', e.target.value)} aria-label="Cán bộ phụ trách"><option value="">Mọi cán bộ phụ trách</option>{handlers.data.items.map(u => <option key={u.id} value={u.id}>{u.id === me.id ? 'Tôi phụ trách' : u.name}</option>)}</select>}
@@ -52,8 +55,8 @@ export function CasesPage() {
     {list.data && (list.data.items.length === 0 ? <section className="panel"><Empty>{narrowed ? 'Không có hồ sơ phù hợp bộ lọc.' : 'Chưa có hồ sơ nào.'}</Empty></section>
       : <div className={'panel flush' + (list.loading ? ' stale' : '')} aria-busy={list.loading}><div className="scroll"><table className="list cards"><thead><tr>{['Hồ sơ', 'Bài toán', 'Lĩnh vực', 'Phụ trách', 'Ngày nhận', 'Trạng thái', 'Thời hạn bước', 'Việc của bạn'].map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
         <tbody ref={body}>{list.data.items.map(c => <tr key={c.id}><td><a href={'#case/' + c.id}>{c.title ?? 'Nội dung đã xóa'}</a><small>{c.code}{c.author.name && ' · ' + c.author.name}</small></td>
-          <td data-label="Bài toán">{c.problem ? <span className="code" title={c.problem.title ?? undefined}>{c.problem.code}</span> : <span className="muted">Tự đề xuất</span>}</td><td data-label="Lĩnh vực">{c.sector ? DIMS.sector.items[c.sector] : <span className="muted">Chưa phân loại</span>}</td>
-          <td data-label="Phụ trách"><span>{c.handler?.name ?? <span className="muted">Chưa giao</span>}{c.urgent && <> <Tag tone="red">Ưu tiên</Tag></>}</span></td><td data-label="Ngày nhận">{day(c.receivedAt)}</td><td data-label="Trạng thái"><span><Tag tone={TONE[c.status]}>{STATUS[c.status]}</Tag></span></td>
-          <td data-label="Thời hạn">{c.dueAt ? <span><Due at={c.dueAt} overdue={c.overdue} /></span> : <span className="muted">Không đặt hạn</span>}</td><td data-label="Việc của bạn">{todo(c.status, can) || <span className="muted">Không có</span>}</td></tr>)}</tbody></table></div><More list={{...list, next: () => void next()}} /></div>)}
+          <td className="wide">{c.problem ? <span className="code" title={c.problem.title ?? undefined}>{c.problem.code}</span> : <span className="muted">Tự đề xuất</span>}</td><td className="wide">{c.sector ? DIMS.sector.items[c.sector] : <span className="muted">Chưa phân loại</span>}</td>
+          <td className="wide"><span>{c.handler?.name ?? <span className="muted">Chưa giao</span>}{c.urgent && <> <Tag tone="red">Ưu tiên</Tag></>}</span></td><td className="wide">{day(c.receivedAt)}</td><td><span><Tag tone={TONE[c.status]}>{STATUS[c.status]}</Tag>{c.urgent && <span className="narrow"> <Tag tone="red">Ưu tiên</Tag></span>}</span></td>
+          <td className={c.dueAt ? undefined : 'wide'}>{c.dueAt ? <span><Due at={c.dueAt} overdue={c.overdue} /></span> : <span className="muted">Không đặt hạn</span>}</td><td className={todo(c.status, can) ? 'todo' : 'wide'}>{todo(c.status, can) || <span className="muted">Không có</span>}</td></tr>)}</tbody></table></div><More list={{...list, next: () => void next()}} /></div>)}
   </>;
 }

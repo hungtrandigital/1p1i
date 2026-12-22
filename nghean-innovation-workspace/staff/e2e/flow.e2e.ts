@@ -1,4 +1,4 @@
-import {another, api, expect, fits, login, test} from './help.ts';
+import {another, api, expect, fits, login, openCase, readyCase, test} from './help.ts';
 
 test('một hồ sơ đi từ tiếp nhận tới quyết định', async ({page, browser}, info) => {
   await login(page, 'dieuphoi'); await fits(page);
@@ -25,20 +25,27 @@ test('một hồ sơ đi từ tiếp nhận tới quyết định', async ({page
   /* Chuyên gia nộp phiếu qua API vì màn hình chấm làm ở bước sau; người còn lại gửi phiếu giấy. */
   const expert = await another(browser, 'chuyengia1'), mine = (await api(expert, 'GET', '/my/assignments')).items.find((x: {title: string}) => x.title === title), m = await api(expert, 'POST', `/my/assignments/${mine.id}/accept`, {version: mine.version, noConflict: true});
   await api(expert, 'POST', `/my/assignments/${mine.id}/submit`, {version: m.version, scores: m.criteria.map((k: {id: string}) => ({criterion: k.id, score: 4, reason: 'Có cơ sở và cách kiểm chứng.'})), recommend: 'approved', comment: ''}); await expert.context().close();
+  let uploads = 0; page.on('request', r => { if (r.method() === 'POST' && r.url().includes('/files')) uploads++; });
   await page.getByRole('button', {name: /Đính kèm phiếu giấy của PGS/}).click(); await box.getByRole('button', {name: 'Lưu phiếu giấy'}).click(); await expect(box.getByText('Hãy chọn tệp.')).toBeVisible();
   await box.getByLabel(/Bản quét phiếu/).setInputFiles({name: 'phieu.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 mau')}); await box.getByLabel('Khuyến nghị trên phiếu').selectOption('approved'); await box.getByRole('checkbox').check(); await box.getByRole('button', {name: 'Lưu phiếu giấy'}).click();
   /* Chuyên gia vừa nộp nên bản đang xem đã cũ: trang lấy bản mới, giữ lựa chọn, gửi lại là xong. */
-  await expect(box.getByRole('alert')).toContainText('Trang đã lấy bản mới'); await box.getByRole('button', {name: 'Lưu phiếu giấy'}).click(); await expect(box).toBeHidden();
+  await expect(box.getByRole('alert')).toContainText('Trang đã lấy bản mới'); await box.getByRole('button', {name: 'Lưu phiếu giấy'}).click(); await expect(box).toBeHidden(); expect(uploads).toBe(1);
   await expect(next).toContainText('có thể lập biên bản'); await expect(page.getByText('80/100').first()).toBeVisible();
-  await page.getByLabel('Tổng hợp ý kiến').fill('Hai chuyên gia cùng đề nghị làm thử.'); await page.getByLabel('Đề xuất kết quả').selectOption('approved'); await page.getByRole('button', {name: 'Lập biên bản, trình quyết định'}).click(); await expect(next).toContainText('chờ người có thẩm quyền');
+  await page.getByRole('button', {name: 'Đến phần lập biên bản'}).click(); await expect(page.locator('#do-minutes')).toBeInViewport(); await expect(page.locator('#do-minutes')).toBeFocused();
+  await page.getByLabel('Tổng hợp ý kiến').fill('Hai chuyên gia cùng đề nghị làm thử.'); await page.getByLabel('Đề xuất kết quả').selectOption('approved'); await page.getByRole('checkbox', {name: 'Tôi, Nguyễn Hoài An, xác nhận biên bản này'}).check(); await page.getByRole('button', {name: 'Lập biên bản, trình quyết định'}).click(); await expect(next).toContainText('chờ người có thẩm quyền');
 
   const boss = await another(browser, 'thamquyen'); await boss.setViewportSize(page.viewportSize()!); await boss.goto('/#case/' + id); await expect(boss.getByRole('heading', {name: 'Quyết định kết quả thẩm định'})).toBeVisible(); await fits(boss);
-  await boss.getByRole('combobox', {name: 'Kết quả', exact: true}).selectOption('approved'); await boss.getByLabel('Căn cứ quyết định').fill('Thống nhất với biên bản thẩm định.'); await boss.getByRole('button', {name: 'Ghi nhận kết quả'}).click(); await expect(boss.locator('.next')).toContainText('Kết quả thẩm định: Chấp thuận'); await boss.context().close();
+  await boss.getByRole('combobox', {name: 'Kết quả', exact: true}).selectOption('approved'); await boss.getByLabel('Căn cứ quyết định').fill('Thống nhất với biên bản thẩm định.'); await boss.getByRole('button', {name: 'Ghi nhận kết quả'}).click(); await expect(boss.getByText('Cần xác nhận mục này.')).toBeVisible(); await boss.getByRole('checkbox', {name: /xác nhận quyết định này/}).check(); await boss.getByRole('button', {name: 'Ghi nhận kết quả'}).click(); await expect(boss.locator('.next')).toContainText('Kết quả thẩm định: Chấp thuận'); await boss.context().close();
   await page.reload(); await expect(next).toContainText('Kết quả thẩm định: Chấp thuận'); await page.getByRole('tab', {name: 'Lịch sử'}).click(); await expect(page.getByText('Quyết định kết quả')).toBeVisible(); await fits(page);
 });
 
-test('người vừa lập biên bản không được mời quyết định', async ({page}) => {
-  await login(page, 'haivaitro'); const c = (await api(page, 'GET', '/cases?q=SK-2026-0008')).items[0], rounds = await api(page, 'GET', `/cases/${c.id}/rounds`);
-  await page.route('**/rounds/*/minutes', async r => { const x = await r.fetch(), d = await x.json(), me = await api(page, 'GET', '/me'); d.items[0].by = {id: me.id, name: me.name}; await r.fulfill({response: x, json: d}); });
-  expect(rounds.items[0].actions).toContain('decision.create'); await page.goto('/#case/' + c.id); await expect(page.getByText('Bạn đã lập biên bản cho hồ sơ này')).toBeVisible(); await expect(page.getByRole('button', {name: 'Ghi nhận kết quả'})).toHaveCount(0);
+test('một người có hai vai trò làm liền biên bản rồi quyết định; bật quy tắc tách người thì không', async ({page, browser}) => {
+  await login(page, 'haivaitro'); const c = await readyCase(page, browser); await openCase(page, c.id);
+  await page.getByLabel('Tổng hợp ý kiến').fill('Hai chuyên gia cùng đề nghị làm thử.'); await page.getByLabel('Đề xuất kết quả').selectOption('approved'); await page.getByRole('checkbox', {name: /xác nhận biên bản này/}).check(); await page.getByRole('button', {name: 'Lập biên bản, trình quyết định'}).click();
+  await page.getByRole('button', {name: 'Đến phần quyết định'}).click(); await expect(page.locator('#do-decide')).toBeInViewport(); await expect(page.getByText('Bạn cũng là người lập biên bản này')).toBeVisible();
+  /* Máy chủ không cho quyết định thì trang không mời quyết định. */
+  await page.route('**/cases/*/rounds', async r => { const x = await r.fetch(), d = await x.json(); d.items.forEach((y: {actions: string[]}) => { y.actions = y.actions.filter(a => a !== 'decision.create'); }); await r.fulfill({response: x, json: d}); });
+  await page.reload(); await expect(page.locator('.next')).toContainText('chờ người có thẩm quyền'); await expect(page.locator('#do-decide')).toHaveCount(0); await page.unroute('**/cases/*/rounds'); await page.reload();
+  await page.getByRole('combobox', {name: 'Kết quả', exact: true}).selectOption('approved'); await page.getByLabel('Căn cứ quyết định').fill('Thống nhất với biên bản thẩm định.'); await page.getByRole('checkbox', {name: /xác nhận quyết định này/}).check(); await page.getByRole('button', {name: 'Ghi nhận kết quả'}).click();
+  await expect(page.getByText('cũng là người lập biên bản')).toBeVisible(); await page.getByRole('tab', {name: 'Lịch sử'}).click(); await expect(page.getByText('Một người vừa lập biên bản vừa quyết định')).toBeVisible();
 });

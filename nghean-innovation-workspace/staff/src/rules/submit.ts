@@ -1,14 +1,14 @@
 import type {ApiError, ErrorCode} from '../api/client.ts';
-import {same, type Pending, type Values} from './drafts.ts';
+import {same, type Pending, type Seen, type Values} from './drafts.ts';
 
 /* Mã lỗi mà lệnh có thể đã chạy xong hoặc đang chạy: giữ nguyên lần gửi để thử lại. Mọi mã khác nghĩa là lệnh chắc chắn chưa chạy. */
 const UNSURE: ErrorCode[] = ['offline', 'internal', 'unavailable', 'idempotency_in_progress', 'too_many', 'unauthenticated', 'mfa_required', 'account_changed'];
 export const unsure = (code: ErrorCode) => UNSURE.includes(code);
 /* Bấm lại mà không sửa gì thì gửi đúng khóa và version cũ; đã sửa chữ thì là lần gửi mới. */
-export const prepare = (last: Pending | null, values: Values, version: number | null, newKey: () => string): Pending =>
-  last && same(last.values, values) ? last : {key: newKey(), values: {...values}, version};
+export const prepare = (last: Pending | null, values: Values, at: Seen, newKey: () => string): Pending =>
+  last && same(last.values, values) ? last : {key: newKey(), values: {...values}, at: {...at}};
 
-export type Rule = {required?: boolean; min?: number; int?: [number, number]};
+export type Rule = {required?: boolean; min?: number; int?: [number, number]; like?: 'email' | 'phone'};
 const MESSAGE: Record<string, string> = {
   required: 'Hãy điền mục này.', minLength: 'Cần viết rõ hơn, ít nhất 10 ký tự.', maxLength: 'Nội dung quá dài.', format: 'Chưa đúng định dạng.', enum: 'Hãy chọn một mục.', pattern: 'Hãy điền mục này.', unchanged: 'Nội dung chưa có thay đổi nào.',
   too_few: 'Chưa đủ số lượng tối thiểu.', not_available: 'Lựa chọn này không còn dùng được. Hãy chọn lại.', closed: 'Bài toán này không còn nhận hồ sơ.', empty: 'Tệp trống.', not_found: 'Không tìm thấy mục đã chọn.', minimum: 'Số quá nhỏ.', maximum: 'Số quá lớn.',
@@ -18,24 +18,27 @@ export function check(rule: Rule, value: string): string | null {
   if (!v) return rule.required ? MESSAGE.required! : null;
   if (rule.min && v.length < rule.min) return `Cần viết rõ hơn, ít nhất ${rule.min} ký tự.`;
   if (rule.int) { const [a, b] = rule.int, n = Number(v); if (!Number.isInteger(n) || n < a || n > b) return `Hãy nhập số từ ${a} đến ${b}.`; }
+  if (rule.like === 'email' && !/^\S+@\S+\.\S+$/.test(v)) return 'Email chưa đúng, ví dụ ten@coquan.vn.';
+  if (rule.like === 'phone' && (!/^[+\d][\d\s.()-]*$/.test(v) || v.replace(/\D/g, '').length < 8)) return 'Số điện thoại chưa đúng, ví dụ 0912 345 678.';
   return null;
 }
 /* Lỗi có nghĩa riêng, nói theo việc người dùng làm được tiếp theo. */
 const GENERAL: Record<string, string> = {
-  'actor:same_person': 'Người đã lập biên bản không được quyết định cùng hồ sơ, và ngược lại. Hãy nhờ cán bộ khác có quyền làm bước này.',
-  'reviews:too_few': 'Chưa đủ phiếu đánh giá, hoặc còn chuyên gia chưa nộp phiếu.', 'classes:required': 'Hồ sơ chưa được phân loại.',
+  'actor:same_person': 'Quy tắc đang áp dụng không cho người lập biên bản quyết định cùng hồ sơ. Hãy nhờ cán bộ khác có quyền làm bước này.',
+  'reviews:too_few': 'Chưa đủ phiếu đánh giá, hoặc còn chuyên gia chưa nộp phiếu.', 'classes:required': 'Hồ sơ chưa được phân loại.', 'content:unchanged': 'Nội dung chưa có thay đổi nào so với phiên bản trước.',
   'decision:not_approved': 'Chỉ ghi được khi kết quả là chấp thuận.', 'decision:rejected': 'Hồ sơ không được chấp thuận nên không chuyển theo dõi.', 'records:recognized': 'Hồ sơ đã có quyết định công nhận nên không mở lại được.',
 };
 /* Tách lỗi máy chủ thành lỗi của từng ô và một câu chung. `names` là các ô đang hiện, `labels` để gọi tên mục hồ sơ. */
 export function explain(e: ApiError, names: readonly string[] = [], labels: Record<string, string> = {}) {
   const fields: Record<string, string> = {}, rest: string[] = [];
   for (const f of e.fields) {
-    const parts = f.path.split('/').filter(p => p && p !== 'body'), name = parts.find(p => names.includes(p)), last = parts.at(-1) ?? '';
-    const special = GENERAL[parts[0] + ':' + f.code];
+    const parts = f.path.split('/').filter(p => p && p !== 'body'), last = parts.at(-1) ?? '';
+    /* Tìm từ cuối đường dẫn: body/author/email là ô email, không phải ô tác giả. Lỗi của cả thân yêu cầu tải lên là lỗi của tệp. */
+    const name = parts.length ? parts.findLast(p => names.includes(p)) : names.includes('file') ? 'file' : undefined, special = GENERAL[parts[0] + ':' + f.code];
     if (special) rest.push(special);
     else if (name) fields[name] ??= MESSAGE[f.code] ?? 'Mục này chưa hợp lệ.';
     else if (labels[last]) rest.push(`${labels[last]}: ${f.code === 'required' ? 'còn thiếu' : 'chưa hợp lệ'}.`);
   }
-  const general = rest.length ? [...new Set(rest)].join(' ') : Object.keys(fields).length ? 'Hãy xem lại các mục được đánh dấu.' : e.message;
+  const general = e.code === 'idempotency_mismatch' ? 'Lần gửi trước có thể đã được ghi nhận.' : rest.length ? [...new Set(rest)].join(' ') : Object.keys(fields).length ? 'Hãy xem lại các mục được đánh dấu.' : e.message;
   return {fields, general: general + (e.code === 'internal' && e.requestId ? ` Mã để báo lỗi: ${e.requestId}` : '')};
 }

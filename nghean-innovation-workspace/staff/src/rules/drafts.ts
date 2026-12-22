@@ -2,13 +2,17 @@
    Nhờ nằm ngoài các ô nhập, chữ còn nguyên khi mất mạng, khi hết phiên và khi mục bị người khác thay đổi. */
 export type Values = Record<string, string>;
 /* Lần gửi chưa rõ kết quả: gửi lại phải y nguyên khóa, nội dung và version. */
-export type Pending = {key: string; values: Values; version: number | null};
+/* Bản mà người dùng đang nhìn khi gửi. Phân công chuyên gia còn kèm version của vòng thẩm định. */
+export type Seen = {version: number | null; round?: number | null};
+export type Pending = {key: string; values: Values; at: Seen};
 export type Draft = {
   /* Bản ghi chứa ô nhập, để hồ sơ biết chữ nào là của mình. */
   scope: string; action: string; title: string; dialog: boolean; labels: Record<string, string>;
   values: Values;
-  /* Version lúc bắt đầu gõ. */
-  version: number | null; pending: Pending | null;
+  /* Giá trị và version của bản đang hiện lúc bắt đầu gõ, để biết ô nào người dùng đã sửa. */
+  base: Values; at: Seen; pending: Pending | null;
+  /* Máy chủ báo bản này đã cũ: gộp với bản mới ngay khi có. `note` là lời giải thích, nằm ở đây để không mất khi biểu mẫu vẽ lại. */
+  stale?: boolean; note?: string;
 };
 export class Drafts {
   #all = new Map<string, Draft>(); #owner: string | null = null; #listeners = new Set<() => void>(); #count = 0;
@@ -26,6 +30,19 @@ export class Drafts {
 }
 const trimmed = (v: Values) => JSON.stringify(Object.entries(v).map(([k, x]) => [k, x.trim()]).filter(([, x]) => x).sort(([a], [b]) => a! < b! ? -1 : 1));
 export const same = (a: Values, b: Values) => trimmed(a) === trimmed(b);
+const text = (v: Values, k: string) => (v[k] ?? '').trim();
+export const sameSeen = (a: Seen, b: Seen) => a.version === b.version && (a.round ?? null) === (b.round ?? null);
+/* Gộp phần đang gõ vào bản vừa tải. Ô người dùng chưa đụng tới thì theo bản mới, để không ghi đè việc của người khác mà không hay.
+   taken: ô vừa đổi theo bản mới. clash: ô cả hai cùng sửa, giữ chữ của người đang gõ nhưng phải báo. */
+export function rebase(d: Pick<Draft, 'values' | 'base'>, fresh: Values) {
+  const values: Values = {}, taken: string[] = [], clash: string[] = [];
+  for (const k of new Set([...Object.keys(d.base), ...Object.keys(fresh), ...Object.keys(d.values)])) {
+    const moved = text(fresh, k) !== text(d.base, k), touched = text(d.values, k) !== text(d.base, k);
+    values[k] = (touched ? d.values[k] : fresh[k]) ?? '';
+    if (moved && !touched) taken.push(k); else if (moved && text(d.values, k) !== text(fresh, k)) clash.push(k);
+  }
+  return {values, base: {...fresh}, taken, clash};
+}
 /* Chữ mà thao tác của nó không còn làm được, ví dụ biên bản đang gõ thì hồ sơ bị trả lại. */
 export const orphans = (list: [string, Draft][], actions: readonly string[]) => list.filter(([, d]) => !actions.includes(d.action));
 export const draftText = (d: Draft) => Object.entries(d.values).filter(([k, v]) => d.labels[k] && v.trim()).map(([k, v]) => (Object.keys(d.labels).length > 1 ? d.labels[k] + ': ' : '') + v.trim()).join('\n\n');

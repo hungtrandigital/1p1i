@@ -8,7 +8,7 @@ const me = (id: string, mfa = 'ok') => ({id, mfa}), fail = (code: ErrorCode) => 
 function start(...replies: (object | ApiError | Promise<object>)[]) {
   const said: string[] = [], calls: string[] = [], next = async (path: string) => { calls.push(path); const r = await replies.shift(); if (r instanceof Error) throw r; return r; };
   const api = {post: next, open: {get: next, post: next}} as unknown as Client, drafts = new Drafts(), s = new Session(() => api, drafts, {post: m => { said.push(m); }});
-  const type = () => drafts.set('a', {scope: 'x', action: 'y', title: '', dialog: false, labels: {}, values: {a: 'chữ'}, version: 1, pending: null});
+  const type = () => drafts.set('a', {scope: 'x', action: 'y', title: '', dialog: false, labels: {}, values: {a: 'chữ'}, base: {}, at: {version: 1}, pending: null});
   return {s, drafts, said, calls, type, add: (...r: typeof replies) => { replies.push(...r); }, phase: () => s.snapshot().phase};
 }
 test('mở trang: chưa đăng nhập, cần hai lớp, vào thẳng, không hỏi được máy chủ', async () => {
@@ -28,6 +28,14 @@ test('hết phiên: bỏ dữ liệu, giữ chữ cho đúng người', async ()
   t.s.lost('unauthenticated', 'an'); t.add(me('binh')); await t.s.signIn('b', 'b'); assert.equal(t.drafts.size, 0);
 });
 test('câu trả lời muộn của tài khoản cũ không đóng phiên mới', async () => { const t = start(me('binh')); await t.s.check(); t.s.lost('unauthenticated', 'an'); assert.equal(t.phase(), 'in'); });
+test('rời tab trong lúc xác nhận mã hoặc đăng nhập: mở ra ở trạng thái che', async () => {
+  let go!: (x: object) => void; const t = start(me('an', 'confirm'), new Promise<object>(r => { go = r; }), me('an')); await t.s.check(); const p = t.s.confirm('123456'); t.s.hide(); go(me('an')); await p; assert.equal(t.phase(), 'in'); assert.ok(t.s.snapshot().covered);
+  await t.s.show(); assert.ok(!t.s.snapshot().covered);
+});
+test('quay lại tab thì hỏi lại từ đầu, không dùng câu trả lời của câu hỏi cũ', async () => {
+  let old!: (x: object) => void; const t = start(me('an'), new Promise<object>(r => { old = r; }), fail('offline')); await t.s.check(); const p = t.s.check(); t.s.hide(); const q = t.s.show(); old(me('an')); await Promise.all([p, q]); assert.equal(t.calls.length, 3); assert.ok(t.s.snapshot().covered);
+});
+test('câu hỏi gửi trước khi xác nhận mã không kéo về màn hình nhập mã', async () => { let old!: (x: object) => void; const t = start(me('an', 'confirm'), new Promise<object>(r => { old = r; }), me('an')); await t.s.check(); const p = t.s.check(); await t.s.confirm('123456'); old(me('an', 'confirm')); await p; assert.equal(t.phase(), 'in'); });
 test('trình duyệt đổi sang tài khoản khác', async () => { const t = start(me('an'), me('binh'), me('binh')); await t.s.check(); t.type(); t.s.hide(); await t.s.show(); assert.equal(t.phase(), 'switched'); assert.equal(t.s.snapshot().me, null); await t.s.check(); assert.equal(t.phase(), 'in'); assert.equal(t.drafts.size, 0); });
 test('đăng xuất: xóa chữ, báo tab khác; mất mạng thì ở nguyên', async () => {
   const t = start(me('an'), fail('offline'), {}); await t.s.check(); t.type(); await assert.rejects(t.s.signOut()); assert.equal(t.phase(), 'in'); assert.equal(t.drafts.size, 1); assert.deepEqual(t.said, []);

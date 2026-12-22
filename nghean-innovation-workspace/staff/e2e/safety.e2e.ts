@@ -31,7 +31,7 @@ test('rời tab thì che cả nội dung lẫn tiêu đề; mất mạng thì v�
 });
 test('hết phiên khi đang gõ: đúng người đăng nhập lại thì chữ trở lại, người khác thì không', async ({page, context}) => {
   await login(page, 'dieuphoi'); const c = await newCase(page, 'review'); await openCase(page, c.id); await ask(page, TEXT);
-  const again = async (name: string) => { await context.clearCookies(); await setHidden(page, true); await setHidden(page, false); await expect(page.getByText('Phiên đăng nhập đã kết thúc.')).toBeVisible(); expect(await page.content()).not.toContain('Sổ theo dõi'); await page.getByLabel('Email').fill(name + '@example.test'); await page.locator('#password').fill('x'); await page.getByRole('button', {name: 'Đăng nhập'}).click(); await page.getByLabel('Mã sáu số').fill('123456'); await page.getByRole('button', {name: 'Xác nhận'}).click(); await expect(page.locator('.next')).toBeAttached(); };
+  const again = async (name: string) => { await context.clearCookies(); await setHidden(page, true); await setHidden(page, false); await expect(page.getByText('Phiên đăng nhập đã kết thúc.')).toBeVisible(); expect(await page.content()).not.toContain('Sổ theo dõi'); await page.getByLabel('Tên đăng nhập').fill(name + '@example.test'); await page.locator('#password').fill('x'); await page.getByRole('button', {name: 'Đăng nhập'}).click(); await page.getByLabel('Mã sáu số').fill('123456'); await page.getByRole('button', {name: 'Xác nhận'}).click(); await expect(page.locator('.next')).toBeAttached(); };
   await again('dieuphoi'); await expect(page.getByRole('dialog').getByLabel('Nội dung tác giả')).toHaveValue(TEXT);
   await again('haivaitro'); await expect(page.getByRole('dialog')).toHaveCount(0); await page.getByRole('button', {name: 'Yêu cầu bổ sung'}).click(); await expect(page.getByRole('dialog').getByLabel('Nội dung tác giả')).toHaveValue('');
 });
@@ -50,7 +50,41 @@ test('đăng xuất khi còn chữ: hỏi lại; mất mạng thì không giả 
 test('tab cũ sau khi trình duyệt đổi tài khoản: không hiện, không ghi nhầm người', async ({page, context}) => {
   await login(page, 'dieuphoi'); const c = await newCase(page); await openCase(page, c.id); const two = await context.newPage(); await two.goto('/'); await two.locator('#signout').waitFor();
   /* Đăng nhập người khác mà không báo cho tab kia, như khi tab kia đang bị trình duyệt cho ngủ. */
-  await two.evaluate(async () => { const h = {'Content-Type': 'application/json'}; const me = await (await fetch('/api/v1/auth/login', {method: 'POST', headers: h, body: JSON.stringify({email: 'haivaitro@example.test', password: 'x'})})).json(); await fetch('/api/v1/auth/mfa', {method: 'POST', headers: {...h, 'X-Account': me.id}, body: '{"code":"123456"}'}); });
+  await two.evaluate(async () => { const h = {'Content-Type': 'application/json'}; const me = await (await fetch('/api/v1/auth/login', {method: 'POST', headers: h, body: JSON.stringify({login: 'haivaitro@example.test', password: 'x'})})).json(); await fetch('/api/v1/auth/mfa', {method: 'POST', headers: {...h, 'X-Account': me.id}, body: '{"code":"123456"}'}); });
   await page.getByRole('button', {name: 'Bắt đầu rà soát'}).click(); await expect(page.getByRole('heading', {name: 'Trình duyệt đã chuyển sang tài khoản khác'})).toBeVisible(); expect(await page.content()).not.toContain('Sổ theo dõi');
   await page.getByRole('button', {name: 'Tiếp tục với tài khoản mới'}).click(); await expect(page.locator('.who')).toContainText('Đậu Thị Minh Châu'); await expect(page.locator('.next')).toContainText('chờ rà soát');
+});
+test('hai người sửa hai ô khác nhau: không ghi đè việc của nhau', async ({page, browser}) => {
+  await login(page, 'dieuphoi'); const c = await newCase(page, 'review'); await openCase(page, c.id); await page.getByRole('button', {name: 'Giao phụ trách'}).click(); const box = page.getByRole('dialog'); await box.getByLabel('Cán bộ phụ trách').selectOption({label: 'Nguyễn Hoài An'});
+  const other = await another(browser, 'haivaitro'); await api(other, 'POST', `/cases/${c.id}/set-handler`, {version: c.version, handlerId: null, urgent: true}); await other.context().close();
+  await box.getByRole('button', {name: 'Lưu'}).click(); await expect(box.getByRole('alert')).toContainText('Đã cập nhật theo bản mới: Mức ưu tiên'); await expect(box.getByLabel('Mức ưu tiên')).toHaveValue('yes'); await expect(box.getByLabel('Cán bộ phụ trách').locator('option:checked')).toHaveText('Nguyễn Hoài An');
+  await box.getByRole('button', {name: 'Lưu'}).click(); await expect(box).toHaveCount(0); const now = await api(page, 'GET', '/cases/' + c.id); expect([now.urgent, now.handler.name]).toEqual([true, 'Nguyễn Hoài An']);
+});
+test('người khác phân công trước cùng một chuyên gia: báo rõ, chọn lại và gửi được', async ({page, browser}) => {
+  await login(page, 'dieuphoi'); const c = await newCase(page, 'eligible'); await openCase(page, c.id); const form = page.locator('#do-assign'), tick = (n: RegExp) => form.getByRole('checkbox', {name: n}); await tick(/Hoàng Khắc Duy/).check(); await tick(/Cao Thị Nhã Uyên/).check();
+  const other = await another(browser, 'haivaitro'); await api(other, 'POST', `/cases/${c.id}/assignments`, {version: c.version, roundVersion: null, expertIds: ['019b0000-0003-7000-8000-000000000001', '019b0000-0003-7000-8000-000000000003']}); await other.context().close();
+  const go = form.getByRole('button', {name: 'Phân công', exact: true}); await go.click(); await expect(form.getByRole('alert')).toContainText('không còn trong danh sách'); await expect(tick(/Hoàng Khắc Duy/)).toHaveCount(0); await expect(tick(/Cao Thị Nhã Uyên/)).toBeChecked();
+  await go.click(); await expect(form.locator('.plain li')).toHaveCount(3);
+});
+test('phân công đứt mạng rồi tải lại dữ liệu: gửi lại y nguyên và xong', async ({page}) => {
+  await login(page, 'dieuphoi'); const c = await newCase(page, 'eligible'); await openCase(page, c.id); const form = page.locator('#do-assign'), sent: string[] = [];
+  await page.route('**/cases/*/assignments', async r => { sent.push(`${r.request().headers()['idempotency-key']} ${r.request().postData()}`); if (sent.length === 1) { await r.fetch(); return r.abort(); } return r.fallback(); });
+  await form.getByRole('checkbox', {name: /Hoàng Khắc Duy/}).check(); await form.getByRole('checkbox', {name: /Cao Thị Nhã Uyên/}).check(); const go = form.getByRole('button', {name: 'Phân công', exact: true}); await go.click(); await expect(form.getByRole('alert')).toBeVisible();
+  await setHidden(page, true); await setHidden(page, false); await expect(form.locator('.plain li')).toHaveCount(2); await go.click(); await expect(page.locator('#toast')).toContainText('Đã phân công'); expect(sent[1]).toBe(sent[0]);
+});
+test('lệnh đã chạy nhưng mất câu trả lời: không nói là chưa gửi được', async ({page}) => {
+  await login(page, 'dieuphoi'); const c = await newCase(page, 'review'); await openCase(page, c.id); await ask(page, TEXT); await page.route('**/request-supplement', async r => { await r.fetch(); await r.abort(); });
+  await page.getByRole('button', {name: 'Gửi yêu cầu'}).click(); await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible(); await setHidden(page, true); await setHidden(page, false); await expect(page.getByText('Chưa rõ đã gửi được chưa')).toBeVisible(); await expect(page.getByText('không gửi được nữa')).toHaveCount(0);
+});
+test('Esc trong lúc đang lưu không đóng hộp thoại', async ({page}) => {
+  await login(page, 'dieuphoi'); const c = await newCase(page, 'review'); await openCase(page, c.id); await ask(page, TEXT); await page.route('**/request-supplement', async r => { await new Promise(f => setTimeout(f, 800)); await r.abort(); });
+  await page.getByRole('button', {name: 'Gửi yêu cầu'}).click(); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); const box = page.getByRole('dialog'); await expect(box.getByRole('alert')).toContainText('Phần bạn gõ vẫn còn'); await expect(box.getByLabel('Nội dung tác giả')).toHaveValue(TEXT);
+});
+test('không tải được danh sách cán bộ: vẫn hiện đúng người phụ trách, chưa cho lưu', async ({page}) => {
+  await login(page, 'dieuphoi'); await page.route('**/handlers', r => r.abort()); await openCase(page, '019b0000-0005-7000-8000-000000000002'); await page.getByRole('button', {name: /^Phụ trách:/}).click(); const box = page.getByRole('dialog');
+  await expect(box.getByLabel('Cán bộ phụ trách').locator('option:checked')).toHaveText('Nguyễn Hoài An'); await expect(box.getByText('Chưa tải được danh sách cán bộ')).toBeVisible(); await expect(box.getByRole('button', {name: 'Lưu'})).toBeDisabled(); await page.unroute('**/handlers'); await box.getByRole('button', {name: 'Thử lại'}).click(); await expect(box.getByRole('button', {name: 'Lưu'})).toBeEnabled();
+});
+test('rời trang khi đang nhập hồ sơ mới thì không bị kéo trở lại; email sai báo đúng ô', async ({page}) => {
+  await login(page, 'dieuphoi', '/#new-case'); await page.getByRole('textbox', {name: 'Tác giả hoặc nhóm'}).fill('Tổ Thử'); await page.getByRole('textbox', {name: 'Tên sáng kiến', exact: true}).fill('Hồ sơ gửi chậm'); await page.getByLabel('Email liên hệ').fill('abc'); const go = page.getByRole('button', {name: 'Tiếp nhận hồ sơ'}); await go.click(); await expect(page.getByLabel('Email liên hệ')).toBeFocused(); await expect(page.getByText('Email chưa đúng')).toBeVisible(); await page.getByLabel('Email liên hệ').fill('');
+  await page.route('**/api/v1/cases', async r => { if (r.request().method() !== 'POST') return r.fallback(); await new Promise(f => setTimeout(f, 900)); return r.fallback(); }); await go.click(); await page.locator('.back').click(); await expect(page.locator('#toast')).toContainText('Đã tiếp nhận'); await expect(page).toHaveURL(/#cases$/);
 });
