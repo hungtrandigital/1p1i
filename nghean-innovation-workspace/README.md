@@ -53,7 +53,7 @@ Mở http://localhost:8137/admin.html và đổi vai trò ở góc trên bên ph
 | Vai trò | Việc chính |
 |---|---|
 | Điều phối viên | Nhập hồ sơ và bài toán, giao phụ trách, rà soát, gia hạn, phân công, lập biên bản, theo dõi, rà soát gợi ý của trợ lý |
-| Chuyên gia | Màn hình riêng: Việc của tôi, Phiếu đã gửi, Hồ sơ của tôi. Khai báo xung đột lợi ích, chấm 5 tiêu chí có căn cứ, tự tạm ngừng nhận việc; chỉ mở được hồ sơ được giao |
+| Chuyên gia | Màn hình riêng: Việc của tôi, Phiếu đã gửi, Thông tin của tôi. Khai báo xung đột lợi ích, chấm 5 tiêu chí có căn cứ, tự tạm ngừng tham gia; chỉ mở được hồ sơ được giao |
 | Người có thẩm quyền | Quyết định kết quả, công nhận, duyệt công bố bài toán |
 | Quản trị kỹ thuật | Bật/tắt gợi ý, xem nhật ký; không xem hồ sơ |
 
@@ -64,9 +64,9 @@ Mở http://localhost:8137/admin.html và đổi vai trò ở góc trên bên ph
 - Màu theo nghĩa: xanh dương tiếp nhận, tím đang xử lý, vàng cần chú ý, đỏ quá hạn, xanh lá có kết quả; luôn kèm nhãn chữ.
 - Trợ lý AI là mô phỏng bằng quy tắc: tóm tắt, phát hiện thiếu sót kèm câu hỏi, gợi ý phân loại, tìm hồ sơ gần giống. Cán bộ xác nhận hoặc bác bỏ từng gợi ý; chưa gọi mô hình AI nào. Muốn thay bằng mô hình thật, bắt đầu từ `draftSummary` và `aiFindings` trong `admin-core.js`, và cần thêm máy chủ giữ khóa API.
 - Tên cán bộ (`STAFF`), mười chuyên gia ban đầu (`SAMPLE_EXPERTS`), tác giả và đơn vị minh họa (`SAMPLE_*`) đều là hư cấu. `renameSamples` đổi tên mẫu cũ trong trình duyệt đã mở trang, không đụng hồ sơ người dùng nhập.
-- Trang Chuyên gia: điều phối viên thêm, sửa, tạm ngừng và mở lại; người có thẩm quyền chỉ xem. Không có nút xóa, để giữ phiếu và nhật ký. Danh sách nằm trong `db.experts` cùng kho với hồ sơ (hiện là trình duyệt đang dùng); tình trạng nhận việc suy ra từ số phiếu đang giữ.
+- Trang Chuyên gia: điều phối viên thêm, sửa, tạm ngừng và mở lại; người có thẩm quyền chỉ xem. Không có nút xóa, để giữ phiếu và nhật ký. Danh sách nằm trong `db.experts` cùng kho với hồ sơ (hiện là trình duyệt đang dùng); tình trạng suy ra từ số phiếu đang giữ.
 - Màn hình chuyên gia: hồ sơ và phiếu chấm nằm cạnh nhau, có điểm tạm tính và bước xem lại trước khi gửi. Rời trang khi phiếu có thay đổi thì tự lưu nháp; đóng tab thì trình duyệt hỏi lại. Không hiện tên hay phiếu của người cùng chấm.
-- Tạm ngừng nhận việc: chuyên gia tự đặt thì tự mở lại được; điều phối viên đặt thì chỉ điều phối viên mở lại.
+- Tạm ngừng tham gia: chuyên gia tự đặt thì tự mở lại được; điều phối viên đặt thì chỉ điều phối viên mở lại.
 - Trang Thẩm định: nút "Tạo lượt thẩm định" chọn hồ sơ đủ điều kiện và chuyên gia, dùng cùng lệnh `assign` với trang hồ sơ.
 - Trọng số, thời hạn và mẫu kết quả là giá trị thử nghiệm, chưa phải quy chế của tỉnh.
 

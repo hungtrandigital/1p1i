@@ -77,7 +77,7 @@ const text = v => String(v ?? '').trim();
 const versionFor = (c, actor) => (actor.role !== 'coord' && c.evalSetup && c.versions.find(v => v.n === c.evalSetup.version)) || current(c);
 const everRecused = c => [c.assignments, ...c.rounds.map(r => r.assignments)].flat().filter(a => a.state === 'recused').map(a => a.expert);
 const EXPERT_FIELDS = {name: 'Họ tên', title: 'Học vị, chức danh', org: 'Đơn vị', field: 'Chuyên môn', email: 'Email'};
-const EXPERT_STATUS = {active: 'Đang nhận việc', paused: 'Tạm ngừng'};
+const EXPERT_STATUS = {active: 'Đang tham gia', paused: 'Tạm ngừng tham gia'};
 const findExpert = id => db.experts.find(e => e.id === id);
 const actors = () => [OFFICERS[0], ...db.experts, ...OFFICERS.slice(1)];
 const findActor = id => actors().find(a => a.id === id);
@@ -260,8 +260,8 @@ const expertLoad = () => db.experts.map(expert => {
 });
 /* Đã vào theo dõi theo kết quả hiện hành; mở lại hồ sơ thì tính lại từ đầu. */
 const isFollowed = c => !!c.decision && c.follow.length > 0;
-/* Tình trạng nhận việc suy ra từ số phiếu đang giữ, không phải lịch do chuyên gia khai. */
-const WORKLOAD = {free: 'Sẵn sàng nhận việc', busy: 'Đang có việc', full: 'Nhiều việc', paused: EXPERT_STATUS.paused};
+/* Tình trạng suy ra từ số phiếu đang giữ, không phải lịch do chuyên gia khai. */
+const WORKLOAD = {free: 'Đang sẵn sàng', busy: 'Đang có hồ sơ', full: 'Đang có nhiều hồ sơ', paused: EXPERT_STATUS.paused};
 const workload = x => { if (x.expert?.status === 'paused') return 'paused'; const n = x.pending + x.accepted; return n >= 3 ? 'full' : n ? 'busy' : 'free'; };
 /* Mọi lần được phân công, gồm cả các vòng cũ. live: phân công còn hiệu lực. */
 const expertCases = id => db.cases.flatMap(c => [...c.assignments.map(a => ({c, a, live: c.status === 'evaluating'})), ...c.rounds.flatMap((r, i) => r.assignments.map(a => ({c, a, live: false, round: i + 1})))])
@@ -446,11 +446,11 @@ const COMMANDS = {
     return {detail};
   }},
   /* Chuyên gia tự tạm ngừng và tự mở lại phần của mình; điều phối viên đã tạm ngừng thì chỉ điều phối viên mở lại. */
-  pauseExpert: {on: 'expert', roles: ['coord', 'expert'], own: true, from: ['active'], label: 'Tạm ngừng nhận việc', run(e, p, actor) {
+  pauseExpert: {on: 'expert', roles: ['coord', 'expert'], own: true, from: ['active'], label: 'Tạm ngừng tham gia', run(e, p, actor) {
     const stop = need(p.reason, 'Lý do'); if (stop) return {error: stop};
     e.status = 'paused'; e.pause = {by: actor.id, reason: text(p.reason), at: new Date().toISOString()}; return {detail: text(p.reason)};
   }},
-  resumeExpert: {on: 'expert', roles: ['coord', 'expert'], own: true, from: ['paused'], label: 'Mở lại nhận việc', run(e) { e.status = 'active'; e.pause = null; }},
+  resumeExpert: {on: 'expert', roles: ['coord', 'expert'], own: true, from: ['paused'], label: 'Tham gia trở lại', run(e) { e.status = 'active'; e.pause = null; }},
   startReview: {on: 'case', roles: ['coord'], from: ['received'], label: 'Bắt đầu rà soát', run(c) { c.firstResponseAt = new Date().toISOString(); setStatus(c, 'review'); }},
   classify: {on: 'case', roles: ['coord'], from: ['review'], label: 'Xác nhận phân loại', run(c, p) {
     const next = {};
