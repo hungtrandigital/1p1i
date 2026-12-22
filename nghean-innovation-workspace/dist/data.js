@@ -32,8 +32,7 @@ const ICONS = {
   coin: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM14.500 9.500c-1-1-5-1-5 .8s5 1 5 3-4 1.800-5 .7M12 7v10'
 };
 const iconSvg = name => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' + (ICONS[name] || ICONS.chat) + '"/></svg>';
-/* Logo: nền và hình khối cố định theo tên đơn vị để cùng đơn vị luôn cùng logo. */
+/* Logo: một khuôn chung, màu theo nhóm đơn vị (chính quyền, doanh nghiệp, gợi mở). */
 function orgLogo(c, size = '') {
-  const seed = [...String(c.org || '')].reduce((h, x) => (h * 31 + x.codePointAt(0)) >>> 0, 7);
-  return '<span class="org-logo-mark tone-' + seed % 6 + ' shape-' + (seed >>> 4) % 4 + ' ' + size + '">' + iconSvg(ICONS[c.icon] ? c.icon : {government: 'doc', enterprise: 'factory', inspiration: 'chat'}[c.kind]) + '</span>';
+  return '<span class="org-logo-mark kind-' + c.kind + ' ' + size + '">' + iconSvg(ICONS[c.icon] ? c.icon : {government: 'doc', enterprise: 'factory', inspiration: 'chat'}[c.kind]) + '</span>';
 }
