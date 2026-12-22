@@ -4,7 +4,7 @@ const STATE_KEY = 'innovationworks-na-v1', SYNC_KEY = 'iw-sync', STASH_KEY = 'iw
 const ROLES = ['Nhà sáng tạo', 'Sinh viên', 'Giảng viên', 'Doanh nghiệp', 'Đơn vị chính quyền'];
 /* Giá trị gửi và lưu ở trên giữ nguyên để tài khoản đã có không bị ảnh hưởng; chỉ tên hiển thị thay đổi. */
 const roleName = r => ({'Nhà sáng tạo': T('Cá nhân / Nhà sáng tạo'), 'Sinh viên': T('Học sinh / Sinh viên'), 'Giảng viên': T('Giảng viên / Nhà nghiên cứu'), 'Doanh nghiệp': T('Doanh nghiệp'), 'Đơn vị chính quyền': T('Cơ quan quản lý nhà nước')})[r] || r;
-const accountPages = {login: 'Đăng nhập', register: 'Đăng ký', forgot: 'Quên mật khẩu', reset: 'Đặt lại mật khẩu', account: 'Tài khoản'};
+const accountPages = {login: 'Đăng nhập', register: 'Đăng ký', forgot: 'Quên mật khẩu', reset: 'Đặt lại mật khẩu', account: 'Tài khoản', 'expert-invite': 'Lời mời chuyên gia'};
 let account = null, accountsReady = false, accountsDown = false, syncRev = 0, syncTimer, syncing = null, syncError = '', edits = 0, pulledAt = 0, base = null, results = {};
 let wallet = null, walletAt = 0, walletError = ''; // Ví điểm AI của tài khoản đang mở, do máy chủ giữ.
 
@@ -184,12 +184,55 @@ async function startAccounts() {
   accountsReady = true; showState();
 }
 
+/* ---------- Lời mời chuyên gia ----------
+   Mã nằm sau dấu # nên không tới nhật ký máy chủ. Gỡ khỏi thanh địa chỉ ngay, giữ trong tab để đăng nhập, đăng ký hay đổi tài khoản không làm mất. */
+const INVITE_KEY = 'iw-invite', INVITE_PAGE = 'expert-invite';
+function takeInvite() {
+  const m = /^#expert-invite\/([\w-]+)$/.exec(location.hash); if (!m) return;
+  sessionStorage.setItem(INVITE_KEY, m[1]); history.replaceState(null, '', '#' + INVITE_PAGE);
+}
+takeInvite();
+const inviteAccount = () => '<dt>' + T('Tài khoản đang đăng nhập') + '</dt><dd><b>' + escapeHTML(account.name) + '</b><span>' + escapeHTML(account.email) + '</span></dd>';
+const inviteView = (title, desc, body = '') => '<h1>' + title + '</h1><p>' + desc + '</p>' + body;
+const inviteDone = () => inviteView(T('Tài khoản đã liên kết'), T('Bạn xem hồ sơ được giao và gửi phiếu đánh giá ở trang thẩm định.'), '<dl class="invite-facts">' + inviteAccount() + '</dl><div class="invite-actions"><a class="primary link-button" href="admin.html">' + T('Mở trang thẩm định') + '</a></div>');
+async function showInvite() {
+  const box = document.getElementById('invite'), token = sessionStorage.getItem(INVITE_KEY), who = account?.id; if (!box) return;
+  const show = html => { if (box.isConnected && account?.id === who) box.innerHTML = html; };
+  const change = btn(T('Dùng tài khoản khác'), 'switchAccount', 'secondary'), signedAs = () => '<dl class="invite-facts">' + inviteAccount() + '</dl>';
+  const invalid = async () => { // có thể đã nhận xong nhưng mất phản hồi
+    sessionStorage.removeItem(INVITE_KEY); if (account && !account.expert) try { const {user} = await api('GET', '/me'); if (user && user.id === account?.id) account = user; } catch (e) { }
+    show(account?.expert ? inviteDone() : inviteView(T('Lời mời không còn hiệu lực'), T('Liên kết đã hết hạn, đã được dùng hoặc đã bị thu hồi. Hãy nhờ ban tổ chức gửi liên kết mới.'), '<div class="invite-actions">' + routeButton(T('Về trang chủ'), 'home', 'secondary') + '</div>'));
+  };
+  if (!token) return invalid();
+  try {
+    const r = await api('POST', '/expert-invites/check', {token}), until = showDate(new Date(r.expiresAt).toLocaleDateString('vi-VN'));
+    if (!account) return show(inviteView(T('Lời mời tham gia thẩm định'), T('Ban tổ chức mời bạn làm chuyên gia thẩm định sáng kiến. Đăng nhập hoặc tạo tài khoản để xem và nhận lời mời.'), '<div class="invite-actions">' + btn(T('Đăng nhập'), 'inviteLogin') + btn(T('Tạo tài khoản'), 'inviteRegister', 'secondary') + '</div><p class="field-note">' + T('Lời mời có hiệu lực đến ngày {date}.', {date: until}) + '</p>'));
+    show(inviteView(T('Lời mời tham gia thẩm định'), T('Kiểm tra hai mục dưới đây. Mỗi hồ sơ chuyên gia chỉ liên kết với một tài khoản.'), '<dl class="invite-facts"><dt>' + T('Hồ sơ chuyên gia') + '</dt><dd><b>' + escapeHTML(r.expert.name) + '</b><span>' + escapeHTML(r.expert.org) + '</span></dd>' + inviteAccount() + '</dl><p class="invite-note">' + T('Nếu bạn không phải người có tên trong hồ sơ, đừng nhận lời mời này.') + '</p><p class="form-error" role="alert" hidden></p><div class="invite-actions">' + btn(T('Nhận bằng tài khoản này'), 'acceptInvite') + change + '</div><p class="field-note">' + T('Lời mời có hiệu lực đến ngày {date}.', {date: until}) + '</p>'));
+  } catch (e) {
+    if (e.code === 'invite_link') return invalid();
+    if (e.code === 'already_expert') return show(inviteView(T('Tài khoản này đã là chuyên gia'), errorText(e.code), signedAs() + '<div class="invite-actions">' + change + '</div>'));
+    if (e.code === 'staff_account' || e.code === 'demo_locked') return show(inviteView(T('Cần dùng tài khoản khác'), errorText(e.code === 'demo_locked' ? 'demo_invite' : e.code), signedAs() + '<div class="invite-actions">' + change + '</div>'));
+    if (!e.code) console.error(e);
+    show(inviteView(T('Chưa mở được lời mời'), errorText(e.code || 'server'), '<div class="invite-actions">' + btn(T('Thử lại'), 'retryInvite') + '</div>'));
+  }
+}
+async function acceptInvite(button) {
+  const box = document.getElementById('invite'), error = box.querySelector('.form-error'); button.disabled = true; error.hidden = true;
+  try { const {user} = await api('POST', '/expert-invites/accept', {token: sessionStorage.getItem(INVITE_KEY), user: account.id}); account = user; sessionStorage.removeItem(INVITE_KEY); box.innerHTML = inviteDone(); box.querySelector('a').focus(); }
+  catch (e) {
+    if (['account_changed', 'signed_out'].includes(e.code)) return location.reload();
+    if (['offline', 'too_many', 'server'].includes(e.code) || !e.code) { error.textContent = e.code === 'offline' ? T('Chưa kết nối được máy chủ. Hãy thử lại.') : errorText(e.code || 'server'); error.hidden = false; button.disabled = false; } else showInvite();
+  }
+}
+const inviteTo = page => { sessionStorage.setItem(NEXT_KEY, INVITE_PAGE); go(page); };
+
 /* ---------- Màn hình ---------- */
 const errorText = code => code === 'too_many' ? T('Bạn đã thử quá nhiều lần. Hãy đợi khoảng {n} phút rồi thử lại.', {n: waitMinutes}) : T({
   email: 'Email chưa đúng định dạng, ví dụ ten@truong.edu.vn.', email_taken: 'Email này đã có tài khoản. Bạn hãy đăng nhập hoặc đặt lại mật khẩu.', name: 'Hãy nhập họ và tên, từ 2 ký tự.',
   password_length: 'Mật khẩu cần từ 8 ký tự.', password_weak: 'Mật khẩu này quá dễ đoán. Hãy chọn một cụm từ dài hơn, chỉ bạn biết.', password_match: 'Hai lần nhập mật khẩu chưa giống nhau.', password_wrong: 'Mật khẩu hiện tại chưa đúng.',
   consent: 'Cần đồng ý để chúng tôi tạo và lưu tài khoản của bạn.', login: 'Email hoặc mật khẩu chưa đúng.',
-  reset_link: 'Liên kết đã hết hạn hoặc đã được dùng. Hãy yêu cầu liên kết mới.', offline: 'Chưa kết nối được máy chủ. Nội dung bạn nhập vẫn còn, hãy thử lại.', too_large: 'Dữ liệu quá lớn nên chưa lưu được vào tài khoản. Hãy rút ngắn nội dung.', busy: 'Máy chủ đang bận. Hãy thử lại sau vài giây.', demo_locked: 'Tài khoản xem thử không lưu được dữ liệu, không đổi được thông tin, mật khẩu và không xóa được.', signed_out: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.'
+  reset_link: 'Liên kết đã hết hạn hoặc đã được dùng. Hãy yêu cầu liên kết mới.', offline: 'Chưa kết nối được máy chủ. Nội dung bạn nhập vẫn còn, hãy thử lại.', too_large: 'Dữ liệu quá lớn nên chưa lưu được vào tài khoản. Hãy rút ngắn nội dung.', busy: 'Máy chủ đang bận. Hãy thử lại sau vài giây.', demo_locked: 'Tài khoản xem thử không lưu được dữ liệu, không đổi được thông tin, mật khẩu và không xóa được.', signed_out: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',
+  staff_account: 'Tài khoản cán bộ không nhận được lời mời chuyên gia, để người quản lý không vừa quản lý vừa chấm.', demo_invite: 'Tài khoản xem thử dùng chung nên không nhận được lời mời chuyên gia.', already_expert: 'Mỗi tài khoản chỉ liên kết với một hồ sơ chuyên gia. Lời mời này dành cho hồ sơ khác.'
 }[code] || 'Có lỗi ở máy chủ. Hãy thử lại sau ít phút.');
 const errorField = {email: 'email', email_taken: 'email', name: 'name', password_length: 'password', password_weak: 'password', password_match: 'again', password_wrong: 'current', consent: 'consent'};
 function input(name, label, o = {}) {
@@ -214,7 +257,8 @@ async function showDemo() {
 const link = (label, r) => '<a href="#' + r + '">' + label + '</a>';
 function renderAccountPage(page, param) {
   if (!accountsReady) return '<div class="auth-wait" role="status">' + T('Đang tải…') + '</div>';
-  if (account && page === 'login' && param === 'admin') return account.staff ? heading(T('Trang quản trị'), T('Tài khoản của bạn có quyền vào trang này.'), '<a class="primary link-button" href="admin.html">' + T('Mở trang quản trị') + '</a>')
+  if (page === INVITE_PAGE) { takeInvite(); setTimeout(showInvite); return '<div class="auth-page invite-page"><section class="auth-form" id="invite"><p role="status">' + T('Đang tải…') + '</p></section></div>'; }
+  if (account && page === 'login' && param === 'admin') return account.expert ? '<div class="auth-page invite-page"><section class="auth-form">' + inviteDone() + '</section></div>' : account.staff ? heading(T('Trang quản trị'), T('Tài khoản của bạn có quyền vào trang này.'), '<a class="primary link-button" href="admin.html">' + T('Mở trang quản trị') + '</a>')
     : heading(T('Bạn chưa có quyền quản trị'), T('Trang này dành cho ban tổ chức. Nếu bạn thuộc ban tổ chức, hãy nhờ người vận hành cấp quyền cho {email}.', {email: escapeHTML(account.email)}), routeButton(T('Về trang chủ'), 'home', 'secondary'));
   if (account && page !== 'reset') return renderAccount();
   if (page === 'register') return authShell(T('Tạo tài khoản'), T('Tham gia cộng đồng đổi mới sáng tạo Nghệ An, nơi mỗi người đều có cơ hội phát triển ý tưởng, đóng góp tri thức và kiến tạo giá trị mới.'),
@@ -224,7 +268,7 @@ function renderAccountPage(page, param) {
   if (page === 'forgot') return authShell(T('Quên mật khẩu'), T('Nhập email bạn đã đăng ký để yêu cầu liên kết đặt lại mật khẩu.'), '<form id="forgot-form" novalidate>' + input('email', T('Email'), {type: 'email', auto: 'username'}) + formError + '<button class="primary w100" type="submit">' + T('Gửi yêu cầu') + '</button></form>', link(T('Quay lại đăng nhập'), 'login'));
   if (page === 'reset') return authShell(T('Đặt lại mật khẩu'), T('Chọn mật khẩu mới. Các thiết bị khác sẽ được đăng xuất.'), '<form id="reset-form" novalidate data-token="' + escapeHTML(param || '') + '">' + input('password', T('Mật khẩu mới'), {type: 'password', auto: 'new-password', hint: T('Tối thiểu 8 ký tự')}) + input('again', T('Nhập lại mật khẩu mới'), {type: 'password', auto: 'new-password'}) + formError + '<button class="primary w100" type="submit">' + T('Đổi mật khẩu') + '</button></form>', link(T('Yêu cầu liên kết mới'), 'forgot'));
   if (param === 'admin') setTimeout(showDemo);
-  return authShell(T('Đăng nhập'), param === 'admin' ? T('Trang quản trị cần tài khoản được cấp quyền.') : sessionStorage.getItem(NEXT_KEY) ? T('Đăng nhập để gửi hồ sơ. Bản nháp của bạn vẫn còn nguyên.') : T('Tiếp tục với những ý tưởng bạn đang phát triển.'),
+  return authShell(T('Đăng nhập'), param === 'admin' ? T('Trang quản trị cần tài khoản được cấp quyền.') : sessionStorage.getItem(NEXT_KEY) === INVITE_PAGE ? T('Đăng nhập để nhận lời mời thẩm định.') : sessionStorage.getItem(NEXT_KEY) ? T('Đăng nhập để gửi hồ sơ. Bản nháp của bạn vẫn còn nguyên.') : T('Tiếp tục với những ý tưởng bạn đang phát triển.'),
     (param === 'admin' ? '<section class="demo-login" id="demo-login" hidden></section>' : '') + '<form id="login-form" novalidate data-next="' + escapeHTML(param || '') + '">' + input('email', T('Email'), {type: 'email', auto: 'username'}) + input('password', T('Mật khẩu'), {type: 'password', auto: 'current-password'}) + '<p class="forgot">' + link(T('Quên mật khẩu?'), 'forgot') + '</p>' + formError + '<button class="primary w100" type="submit">' + T('Đăng nhập') + '</button></form>',
     T('Chưa có tài khoản?') + ' ' + link(T('Đăng ký miễn phí'), 'register'));
 }
@@ -233,10 +277,10 @@ function renderAccount() {
   return heading(T('Tài khoản'), escapeHTML(account.email), btn(T('Đăng xuất'), 'logout', 'secondary'))
     + '<div class="account-grid"><div><section class="panel"><h2>' + T('Hồ sơ cá nhân') + '</h2><form id="account-form" novalidate>' + input('name', T('Họ và tên'), {value: account.name, auto: 'name', max: 80}) + roleSelect(account.role) + input('org', T('Trường hoặc đơn vị (không bắt buộc)'), {value: account.org, auto: 'organization', optional: true, max: 120}) + formError + '<button class="primary" type="submit">' + T('Lưu hồ sơ') + '</button></form></section>'
     + '<section class="panel"><h2>' + T('Đổi mật khẩu') + '</h2><p>' + T('Các thiết bị khác sẽ được đăng xuất.') + '</p><form id="password-form" novalidate><input type="text" name="username" autocomplete="username" value="' + escapeHTML(account.email) + '" hidden>' + input('current', T('Mật khẩu hiện tại'), {type: 'password', auto: 'current-password'}) + input('password', T('Mật khẩu mới'), {type: 'password', auto: 'new-password', hint: T('Tối thiểu 8 ký tự')}) + formError + '<button class="secondary" type="submit">' + T('Đổi mật khẩu') + '</button></form></section></div>'
-    + '<div><section class="panel"><h2>' + T('Cấp {n}', {n: x.level}) + ' · ' + x.rank + '</h2><div class="xp-line"><b>' + fmt(x.xp) + ' XP</b><span>' + T('Còn {n} XP để lên cấp', {n: fmt(x.next - x.xp)}) + '</span></div><div class="xp-track"><i style="width:' + x.within / 250 * 100 + '%"></i></div>' + (account.staff ? '<a class="source-link" href="admin.html">' + T('Mở trang quản trị') + '</a>' : '') + '</section>'
+    + '<div><section class="panel"><h2>' + T('Cấp {n}', {n: x.level}) + ' · ' + x.rank + '</h2><div class="xp-line"><b>' + fmt(x.xp) + ' XP</b><span>' + T('Còn {n} XP để lên cấp', {n: fmt(x.next - x.xp)}) + '</span></div><div class="xp-track"><i style="width:' + x.within / 250 * 100 + '%"></i></div>' + (account.staff ? '<a class="source-link" href="admin.html">' + T('Mở trang quản trị') + '</a>' : account.expert ? '<a class="source-link" href="admin.html">' + T('Mở trang thẩm định') + '</a>' : '') + '</section>'
     + '<section class="panel"><h2>' + T('Xóa tài khoản') + '</h2><p>' + T('Xóa vĩnh viễn tài khoản, ý tưởng và hồ sơ của bạn trên máy chủ. Không thể khôi phục. Hồ sơ đã có kết quả thẩm định chỉ giữ lại mã, các mốc thời gian, điểm chấm, số văn bản và kết quả, không còn tên và nội dung của bạn. Bài toán bạn đề xuất đã công bố vẫn giữ phần nội dung công khai, không còn đơn vị và liên hệ. Bản sao lưu trên máy chủ còn giữ dữ liệu cũ thêm một thời gian.') + '</p>' + btn(T('Xóa tài khoản'), 'askDelete', 'secondary danger') + '</section></div></div>';
 }
-const deleteModal = () => showModal('<h2>' + T('Xóa tài khoản {email}?', {email: escapeHTML(account.email)}) + '</h2><p>' + T('Toàn bộ ý tưởng và hồ sơ trên máy chủ sẽ mất và không thể khôi phục. Hồ sơ đã có kết quả thẩm định chỉ giữ lại mã, các mốc thời gian, điểm chấm, số văn bản và kết quả, không còn tên và nội dung của bạn. Bài toán bạn đề xuất đã công bố vẫn giữ phần nội dung công khai, không còn đơn vị và liên hệ. Bản sao lưu trên máy chủ còn giữ dữ liệu cũ thêm một thời gian. Nhập mật khẩu để xác nhận.') + '</p><form id="delete-form" novalidate>' + input('current', T('Mật khẩu hiện tại'), {type: 'password', auto: 'current-password', prefix: 'delete-'}) + formError + '<div class="sticky-action">' + btn(T('Giữ tài khoản'), 'close', 'secondary', 'type="button"') + '<button class="primary danger" type="submit">' + T('Xóa vĩnh viễn') + '</button></div></form>');
+const deleteModal = () => showModal('<h2>' + T('Xóa tài khoản {email}?', {email: escapeHTML(account.email)}) + '</h2><p>' + T('Toàn bộ ý tưởng và hồ sơ trên máy chủ sẽ mất và không thể khôi phục. Hồ sơ đã có kết quả thẩm định chỉ giữ lại mã, các mốc thời gian, điểm chấm, số văn bản và kết quả, không còn tên và nội dung của bạn. Bài toán bạn đề xuất đã công bố vẫn giữ phần nội dung công khai, không còn đơn vị và liên hệ. Bản sao lưu trên máy chủ còn giữ dữ liệu cũ thêm một thời gian. Nhập mật khẩu để xác nhận.') + '</p>' + (account.expert ? '<p>' + T('Bạn sẽ mất quyền thẩm định. Phiếu đánh giá đã gửi vẫn được giữ lại, bản nháp bị xóa.') + '</p>' : '') + '<form id="delete-form" novalidate>' + input('current', T('Mật khẩu hiện tại'), {type: 'password', auto: 'current-password', prefix: 'delete-'}) + formError + '<div class="sticky-action">' + btn(T('Giữ tài khoản'), 'close', 'secondary', 'type="button"') + '<button class="primary danger" type="submit">' + T('Xóa vĩnh viễn') + '</button></div></form>');
 
 /* ---------- Thao tác ---------- */
 function requireAccount() {
@@ -252,19 +296,20 @@ async function signedIn(user, message) {
   notify(drafts ? T('Đã đưa {n} ý tưởng nháp trên máy này vào tài khoản.', {n: drafts}) : message);
   go(next || 'home');
 }
-async function logout() {
-  await pushState();
+let leaveTo = 'home';
+async function logout(to = 'home') {
+  leaveTo = to; await pushState();
   if (account?.demo) return endSession(T('Đã đăng xuất. Bản nháp vẫn nằm trên máy này.'));
   if (isDirty()) { showModal('<h2>' + T('Có nội dung chưa lưu') + '</h2><p>' + errorText(syncError || 'server') + '</p><p>' + T('Nếu vẫn đăng xuất, phần chưa lưu sẽ nằm lại trên máy này và được đưa vào tài khoản khi bạn đăng nhập lại tại đây. Trên máy dùng chung, người khác có thể xem được phần này.') + '</p><div class="sticky-action">' + btn(T('Ở lại'), 'close', 'secondary') + btn(T('Vẫn đăng xuất'), 'forceLogout') + '</div>'); return; }
   await endSession(T('Đã đăng xuất. Dữ liệu của bạn không còn trên máy này.'));
 }
 async function endSession(message) {
   try { await api('POST', '/logout', {}); } catch (e) { notify(errorText(e.code)); return; }
-  closeModal(); dropAccount(); go('home'); notify(message);
+  closeModal(); dropAccount(); go(leaveTo); notify(message);
 }
 const accountForms = {
   'register-form': async v => signedIn((await api('POST', '/register', {...v, consent: v.consent === 'on', lang: LANG})).user, T('Chào mừng bạn đến với InnovationWorks.')),
-  'login-form': async (v, form) => { const {user} = await api('POST', '/login', v); if (form.dataset.next === 'admin' && user.staff) { await enter(user); location.href = 'admin.html'; return; } if (form.dataset.next === 'admin') { await enter(user); accountsDown = false; render(); return; } await signedIn(user, T('Chào {name}, mừng bạn quay lại.', {name: user.name})); },
+  'login-form': async (v, form) => { const {user} = await api('POST', '/login', v); if (form.dataset.next === 'admin' && (user.staff || user.expert)) { await enter(user); location.href = 'admin.html'; return; } if (form.dataset.next === 'admin') { await enter(user); accountsDown = false; render(); return; } await signedIn(user, T('Chào {name}, mừng bạn quay lại.', {name: user.name})); },
   'forgot-form': async (v, form) => { if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email.trim())) throw {code: 'email'}; await api('POST', '/forgot', v); form.outerHTML = '<div class="notice" role="status">' + T('Đã ghi nhận yêu cầu. Nếu email này có tài khoản, ban tổ chức sẽ gửi liên kết đặt lại mật khẩu cho bạn. Ở bản thử nghiệm, việc này được làm thủ công nên cần chờ một thời gian.') + '</div>'; },
   'reset-form': async (v, form) => { if (v.password !== v.again) throw {code: 'password_match'}; const {user} = await api('POST', '/reset', {token: form.dataset.token, password: v.password}); await signedIn(user, T('Đã đổi mật khẩu.')); },
   'account-form': async v => { account = (await api('PATCH', '/me', {...v, lang: LANG, user: account.id})).user; state.profile = {name: account.name, role: account.role, org: account.org, email: account.email}; save(); notify(T('Đã lưu hồ sơ.')); },
@@ -294,5 +339,10 @@ document.addEventListener('click', e => {
   if (el.dataset.action === 'logout') logout();
   else if (el.dataset.action === 'forceLogout') endSession(T('Đã đăng xuất. Phần chưa lưu vẫn nằm trên máy này.'));
   else if (el.dataset.action === 'askDelete') deleteModal();
+  else if (el.dataset.action === 'acceptInvite') acceptInvite(el);
+  else if (el.dataset.action === 'switchAccount') logout(INVITE_PAGE);
+  else if (el.dataset.action === 'inviteLogin') inviteTo('login');
+  else if (el.dataset.action === 'inviteRegister') inviteTo('register');
+  else if (el.dataset.action === 'retryInvite') showInvite();
   else if (el.dataset.action === 'showPassword') { const i = el.previousElementSibling, show = i.type === 'password'; i.type = show ? 'text' : 'password'; el.textContent = T(show ? 'Ẩn' : 'Hiện'); el.setAttribute('aria-pressed', String(show)); }
 });

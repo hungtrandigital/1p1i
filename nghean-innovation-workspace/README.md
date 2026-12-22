@@ -105,11 +105,12 @@ Nối với trang quản trị:
 - Nhật ký trong kho chỉ được thêm: máy chủ giữ nguyên dòng cũ, ghi giờ (`at`) và tài khoản (`account`, `by`) cho dòng mới. Mã hồ sơ, bài toán phải riêng, không đổi chủ và không trùng mã đã có trong nhật ký; sai thì trả 400 `state`.
 - `GET /api/my-results` (tác giả): mã, trạng thái, yêu cầu bổ sung, kết quả của hồ sơ và bài toán của chính mình, và `refused` là các mục chưa nhận được. Không có lý do, ghi chú, liên hệ, phiếu, tên chuyên gia, nhật ký.
 - Khi tác giả xóa tài khoản, hồ sơ chưa có kết quả bị bỏ; hồ sơ đã có kết quả chỉ giữ mã, mốc xử lý, điểm chấm, số văn bản và kết quả; hồ sơ đang mở lại thì được kết thúc. Bài toán đã công bố giữ phần công khai, bỏ đơn vị, liên hệ và phản hồi. Cán bộ xóa tài khoản thì nhật ký bỏ tên. Bản sao lưu cũ vẫn còn dữ liệu cho tới khi bị xóa. Quy tắc nằm ở `settle` và `forget` trong `server/admin-state.js`.
+- Tài khoản chuyên gia: cán bộ mời theo từng hồ sơ chuyên gia, liên kết dùng một lần trong 7 ngày. Chuyên gia chỉ đọc hồ sơ được giao và chỉ ghi phiếu của mình; cán bộ không sửa được phiếu đó. Đường dẫn, mã lỗi và quyền: `server/EXPERT-API.md`.
 - Nội dung hồ sơ nằm ở bảng `submissions`; kho của ban tổ chức có thể chỉ giữ tham chiếu.
 
 **Phải làm trước khi dùng thật:**
 
-- Phân quyền sửa hồ sơ và phiếu ở máy chủ: hiện mọi tài khoản có quyền quản trị đều sửa được, máy chủ chỉ bảo vệ nhật ký (làm cùng phần tài khoản chuyên gia).
+- Phân quyền giữa các vai trò cán bộ ở máy chủ: mọi tài khoản có quyền quản trị vẫn sửa được hồ sơ và ghi thay chuyên gia chưa có tài khoản. Máy chủ chỉ bảo vệ nhật ký và phiếu của chuyên gia đã liên kết.
 - Xác minh email khi đăng ký: hiện một địa chỉ IP tạo được 200 tài khoản mỗi giờ, và hạn mức hồ sơ tính theo từng tài khoản.
 - Phân trang `GET /api/submissions?after=`: hiện trả hết phần còn lại trong một lần.
 - Thời hạn giữ bản sao lưu: bản sao lưu cũ còn nội dung của tài khoản đã xóa cho tới khi bị xóa.
