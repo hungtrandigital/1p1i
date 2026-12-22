@@ -1,0 +1,115 @@
+# Backend mới: hai tiến trình và PostgreSQL. Chạy qua server.sh, không gõ docker compose tay.
+# Giá trị ${...} nằm trong .env, mật khẩu trong secrets/, biến thêm của từng tiến trình trong config/.
+name: ${PROJECT:?}
+
+x-common: &common
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: {driver: json-file, options: {max-size: 10m, max-file: "5"}}
+
+x-app: &app
+  <<: *common
+  image: ${IMAGE:?}
+  pull_policy: never
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  mem_limit: 512m
+  memswap_limit: 512m
+  cpus: 1
+  pids_limit: 200
+  stop_grace_period: 30s # tiến trình tự dừng êm trong tối đa 25 giây
+  depends_on: {db: {condition: service_healthy}}
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+    interval: 10s
+    timeout: 5s
+    retries: 3
+    start_period: 30s
+
+services:
+  db:
+    <<: *common
+    image: postgres:18.7-alpine@sha256:5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d
+    user: postgres
+    env_file: [secrets/db.env]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: innovationworks
+      POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=vi --encoding=UTF8
+    # Lỗi của PostgreSQL kèm giá trị của dòng và câu lệnh: không ghi hai phần đó vào log.
+    command: [postgres, -c, max_connections=60, -c, shared_buffers=256MB, -c, log_error_verbosity=terse, -c, log_min_error_statement=panic]
+    tmpfs: ["/tmp:size=64m,mode=1777", "/var/run/postgresql:size=1m,mode=1777"]
+    shm_size: 128m
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: 2
+    pids_limit: 200
+    stop_grace_period: 60s
+    volumes:
+      - db:/var/lib/postgresql
+      - ./bootstrap.sh:/docker-entrypoint-initdb.d/bootstrap.sh:ro
+    # Không có ports: chỉ các container ở hai mạng nội bộ dưới đây nối được.
+    networks: [portal-db, staff-db]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -q -h 127.0.0.1 -U postgres -d innovationworks"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  portal:
+    <<: *app
+    env_file: [secrets/portal.env, {path: config/portal.env, required: false}]
+    environment: {APP: portal, HOST: 0.0.0.0, PORT: "8080", TRUST_PROXY: "1", FILES_DIR: /data/files, PORTAL_URL: "${PORTAL_URL:?}"}
+    ports: ["127.0.0.1:${PORTAL_PORT:?}:8080"]
+    volumes: [files:/data/files]
+    networks: [portal-db, portal-web]
+
+  staff:
+    <<: *app
+    env_file: [secrets/staff.env, {path: config/staff.env, required: false}]
+    environment: {APP: staff, HOST: 0.0.0.0, PORT: "8080", TRUST_PROXY: "1", FILES_DIR: /data/files, STAFF_URL: "${STAFF_URL:?}"}
+    ports: ["127.0.0.1:${STAFF_PORT:?}:8080"]
+    # Hộp thư thử của gói email; chỉ tiến trình cán bộ chạy việc nền nên cổng không thấy thư mục này.
+    volumes: [files:/data/files, outbox:/data/outbox]
+    networks: [staff-db, staff-web]
+
+  # Lệnh chạy một lần bằng tài khoản chủ bảng: migration, dữ liệu mẫu, tạo cán bộ đầu tiên. Không tự khởi động.
+  tool:
+    <<: *app
+    profiles: [tool]
+    restart: "no"
+    env_file: [secrets/owner.env, {path: config/tool.env, required: false}]
+    environment: {FILES_DIR: /data/files, PORTAL_URL: "${PORTAL_URL:?}", STAFF_URL: "${STAFF_URL:?}", SAMPLE_ACCOUNTS_FILE: /private/sample-accounts.txt}
+    volumes: [files:/data/files, ./private:/private]
+    networks: [staff-db]
+    healthcheck: {disable: true}
+
+  # Quét virus. Bật bằng `server.sh scan on` khi gói tệp gọi tới clamav:3310.
+  clamav:
+    image: clamav/clamav:stable@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
+    profiles: [scan]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "5"}}
+    mem_limit: 3g # nạp lại bộ mẫu cần gần gấp đôi lúc thường
+    memswap_limit: 3g
+    cpus: 1
+    pids_limit: 200
+    volumes: [clamav:/var/lib/clamav]
+    networks: [staff-web]
+
+# external: `docker compose down -v` không xóa được dữ liệu. Tên thật nằm trong .env vì mỗi lần khôi phục dùng volume mới.
+volumes:
+  db: {external: true, name: "${DB_VOLUME:?}"}
+  files: {external: true, name: "${FILES_VOLUME:?}"}
+  outbox: {external: true, name: "${PROJECT}-outbox"}
+  clamav: {external: true, name: "${PROJECT}-clamav"}
+
+# Khai dải mạng nhỏ vì máy chủ gần hết dải mặc định của Docker. Cổng và quản trị không nối thẳng được với nhau.
+networks:
+  portal-db: {internal: true, ipam: {config: [{subnet: "${NET:?}.0/28"}]}}
+  staff-db: {internal: true, ipam: {config: [{subnet: "${NET}.16/28"}]}}
+  portal-web: {ipam: {config: [{subnet: "${NET}.32/28"}]}}
+  staff-web: {ipam: {config: [{subnet: "${NET}.48/28"}]}}
