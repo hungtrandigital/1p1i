@@ -238,7 +238,7 @@ async function copyInvite() {
 }
 /* Quyền vừa bị gỡ: bỏ mọi dữ liệu hồ sơ khỏi trang. Chữ đang gõ là của chuyên gia nên đưa ra để họ sao lại. */
 function lockOut() {
-  const kept = [$('.rescue')?.value, ...draftText(unsent())].filter(Boolean).join('\n\n');
+  const kept = [$('.rescue')?.value, ...draftText(parked.concat(takeDrafts(pageForms().concat(dialogForms()))))].filter(Boolean).join('\n\n');
   parked = []; db = shown = undefined; remote = null;
   if ($('#dialog').open) $('#dialog').close(); $('#dialog').innerHTML = '';
   $('#nav').innerHTML = ''; $('.poc').textContent = ''; document.title = 'Quản trị InnovationWorks';
