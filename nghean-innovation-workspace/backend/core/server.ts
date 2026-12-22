@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import type {Readable} from 'node:stream';
 import Fastify, {LogController, type FastifyReply, type FastifyRequest} from 'fastify';
-import {scopeOf, type Role, type Scope} from '../contracts/permissions.ts';
+import {widest, type Scope} from '../contracts/permissions.ts';
 import type {Input, Output, Route, Routes} from '../contracts/route.ts';
 import type {Actor} from './actor.ts';
 import type {Config} from './config.ts';
@@ -28,7 +28,7 @@ export function createServer<R extends Routes, Tx>(deps: Deps<Tx>, routes: R, ha
   const {config} = deps;
   const app = Fastify({
     logger: deps.log === false ? false : {level: config.logLevel, base: {app: config.app}, ...(deps.log && {stream: deps.log})},
-    logController: new LogController({disableRequestLogging: true}), trustProxy: config.trustProxy, bodyLimit: 1024 * 1024, genReqId: () => randomUUID(), requestIdHeader: false,
+    logController: new LogController({disableRequestLogging: true}), trustProxy: (_address, hop) => hop < config.proxies, bodyLimit: 1024 * 1024, genReqId: () => randomUUID(), requestIdHeader: false,
     routerOptions: {ignoreTrailingSlash: false},
   });
   app.decorateRequest('actor', null); app.decorateRequest('scope', null);
@@ -83,10 +83,14 @@ export function createServer<R extends Routes, Tx>(deps: Deps<Tx>, routes: R, ha
   }
   async function authorize(req: FastifyRequest, route: Route) {
     if (route.access === 'public') return;
-    const actor = req.actor = await deps.authenticate(req.headers.cookie), role: Role = actor?.role ?? 'visitor';
+    const actor = req.actor = await deps.authenticate(req.headers.cookie);
+    /* Tab cũ còn mở sau khi trình duyệt đổi tài khoản: dừng trước khi đọc hay ghi nhầm người. */
+    const shown = req.headers['x-account'];
+    if (actor && shown !== undefined && shown !== actor.accountId) throw new Problem('account_changed');
+    if (actor && shown === undefined && req.method !== 'GET') throw new Problem('invalid_request', {fields: [{path: 'headers/x-account', code: 'required'}]});
     if (route.access === 'pre_mfa') { if (!actor) throw new Problem('unauthenticated'); return; }
     if (actor && !actor.verified) throw new Problem('mfa_required');
-    req.scope = scopeOf(role, route.access);
+    req.scope = widest(actor?.roles ?? ['visitor'], route.access);
     if (!req.scope) throw new Problem(actor ? 'forbidden' : 'unauthenticated');
   }
   return app;

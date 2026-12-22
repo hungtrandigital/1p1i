@@ -37,32 +37,37 @@ export const PROBLEM_TRANSITIONS = table<ProblemState>()({
 
 const LIVE = ['received', 'review', 'supplement', 'eligible', 'evaluating', 'decided', 'followup'] as const;
 export const CASE_TRANSITIONS = table<CaseState>()({
+  'case.discard_draft': {from: ['draft'], to: null, effects: 'xóa hẳn hồ sơ chưa từng gửi, bản soạn, thành viên và tệp'},
+  'member.manage': {from: ['draft', 'received', 'supplement'], to: null, needs: 'không gỡ người đứng tên'},
+  'member.offer_lead': {from: ['draft', ...LIVE], to: null, needs: 'thành viên đã nhận lời mời'},
+  'member.accept_lead': {from: ['draft', ...LIVE], to: null, needs: 'đang được mời đứng tên', effects: 'người đứng tên cũ thành thành viên'},
   'case.edit_draft': {from: ['draft', 'received', 'supplement'], to: null, effects: 'chỉ sửa bản đang soạn, không đụng bản đã gửi'},
   /* Nơi đến tùy trạng thái, xem SUBMIT_TO. */
-  'case.submit': {from: ['draft', 'received', 'supplement'], to: null, needs: 'đủ ô bắt buộc, tệp đã quét sạch', effects: 'khóa thành phiên bản n+1; lần đầu thì cấp mã'},
+  'case.submit': {from: ['draft', 'received', 'supplement'], to: null, needs: 'đủ ô bắt buộc, tệp đã quét sạch; lần đầu thì bài toán phải đang nhận hồ sơ và còn hạn', effects: 'khóa thành phiên bản n+1; lần đầu thì cấp mã'},
   'case.withdraw': {from: ['received', 'review', 'supplement', 'eligible', 'evaluating'], to: 'closed', needs: 'vòng hiện tại chưa có biên bản', effects: 'vòng thành void, phân công chưa nộp thành withdrawn'},
   'case.add_direct_version': {from: ['supplement'], to: 'review', needs: 'hồ sơ nộp trực tiếp, nội dung có thay đổi'},
   'case.start_review': {from: ['received'], to: 'review'},
   'case.classify': {from: ['review'], to: null, needs: 'đủ sáu chiều'},
-  'case.mark_similar': {from: ['review'], to: null},
   'case.set_handler': {from: LIVE, to: null, needs: 'cán bộ đang hoạt động, xem được hồ sơ'},
   'case.extend_due': {from: ['received', 'review', 'supplement', 'eligible', 'evaluating'], to: null, needs: '1 đến 30 ngày, lý do'},
   'case.transfer_unit': {from: ['received', 'review', 'supplement', 'eligible'], to: null, needs: 'lý do'},
   'case.request_supplement': {from: ['review', 'evaluating'], to: 'supplement', needs: 'nội dung yêu cầu; vòng hiện tại chưa có biên bản', effects: 'đang thẩm định thì vòng thành void, phân công chưa nộp thành withdrawn'},
   'case.mark_eligible': {from: ['review'], to: 'eligible', needs: 'đủ ô bắt buộc, đã phân loại'},
   'assignment.create': {from: ['eligible', 'evaluating'], to: 'evaluating', needs: 'chưa có biên bản; đủ số chuyên gia tối thiểu; không ai là tác giả, thành viên hay từng khai xung đột', effects: 'lần đầu mở vòng mới, khóa phiên bản hồ sơ và bộ quy tắc'},
-  'decision.create': {from: ['evaluating'], to: 'decided', needs: 'biên bản đang có hiệu lực; người ký khác người lập biên bản', effects: 'vòng thành decided'},
+  'decision.create': {from: ['evaluating'], to: 'decided', needs: 'biên bản đang có hiệu lực; người ký chưa từng lập biên bản cho hồ sơ này', effects: 'vòng thành decided'},
+  'decision.correct': {from: ['decided', 'followup'], to: null, needs: 'lý do; không đổi được kết quả, muốn đổi thì mở lại hồ sơ', effects: 'thêm một dòng quyết định trỏ về dòng cũ'},
   'record.add': {from: ['decided', 'followup'], to: null},
   'record.add_recognition': {from: ['decided', 'followup'], to: null, needs: 'kết quả chấp thuận, chưa có quyết định công nhận'},
   'follow.start': {from: ['decided'], to: 'followup', needs: 'kết quả khác "Không chấp thuận"'},
   'follow.add': {from: ['followup'], to: null},
-  'case.close': {from: LIVE, to: 'closed', needs: 'lý do', effects: 'vòng chưa quyết định thành void'},
+  'case.close': {from: LIVE, to: 'closed', needs: 'lý do', effects: 'vòng chưa quyết định thành void, phân công chưa nộp thành withdrawn; chuyên gia chỉ còn xem phiếu của mình'},
   'case.reopen': {from: ['decided', 'closed'], to: 'review', needs: 'lý do; chưa có quyết định công nhận; nội dung chưa bị xóa', effects: 'vòng cũ giữ nguyên; bài toán đang thử nghiệm bằng hồ sơ này trở về published'},
 });
 export const SUBMIT_TO: Partial<Record<CaseState, CaseState>> = {draft: 'received', received: 'received', supplement: 'review'};
 
 export const ROUND_TRANSITIONS = table<RoundState>()({
-  'minutes.create': {from: ['open'], to: 'minuted', needs: 'đủ số phiếu tối thiểu, mọi phân công còn hiệu lực đã nộp'},
+  'minutes.create': {from: ['open'], to: 'minuted', needs: 'đủ số phiếu tối thiểu (kể cả phiếu giấy, không kể phiếu bị loại), mọi phân công còn hiệu lực đã nộp; người lập chưa từng quyết định hồ sơ này'},
+  'review.exclude': {from: ['open'], to: null, needs: 'lý do', effects: 'phiếu giữ nguyên, thêm dòng loại; không phân công lại người này cho hồ sơ'},
   'minutes.return': {from: ['minuted'], to: 'open', needs: 'lý do', effects: 'biên bản cũ giữ nguyên, ghi thêm lần trả lại'},
   'decision.create': {from: ['minuted'], to: 'decided', needs: 'lý do'},
 });

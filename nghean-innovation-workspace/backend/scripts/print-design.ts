@@ -16,3 +16,7 @@ machine('Hồ sơ', S.CASE_STATES, S.CASE_TRANSITIONS);
 machine('Vòng thẩm định', S.ROUND_STATES, S.ROUND_TRANSITIONS);
 machine('Phân công', S.ASSIGNMENT_STATES, S.ASSIGNMENT_TRANSITIONS);
 console.log(out.join('\n'));
+const g = (x: import('../db/grants.ts').Grant | null) => !x ? '–' : [x.r && 'đọc', x.i && 'thêm', x.u === true ? 'sửa' : x.u && 'sửa (' + x.u.join(', ') + ')', x.d && 'xóa'].filter(Boolean).join(', ');
+const {TABLES, VIEWS, FUNCTIONS} = await import('../db/grants.ts');
+console.log(['', '**Quyền bảng**: S sửa được, T chỉ thêm, C chữ tự do', '', ...head(['Bảng', 'Loại', '`iw_portal`', '`iw_staff`']), ...Object.entries(TABLES).map(([t, x]) => line(['`' + t + '`', x.kind, g(x.portal), g(x.staff)])), '',
+  ...head(['View, hàm', 'Bên gọi được', 'Việc']), ...Object.entries({...VIEWS, ...FUNCTIONS}).map(([n, x]) => line(['`' + n + '`', [x.portal && 'cổng', x.staff && 'cán bộ'].filter(Boolean).join(', '), x.what]))].join('\n'));
