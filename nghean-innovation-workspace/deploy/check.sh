@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# So trang thật với bản vừa đưa lên. staging.sh gọi file này; chạy riêng thì dùng deploy/staging.sh --check.
-#   deploy/check.sh <thư mục dist đã đóng ?v=> <số phiên bản> <địa chỉ cổng> [địa chỉ quản trị] [địa chỉ cổng cũ]
+# So trang thật với bản vừa đưa lên. deploy.sh gọi file này; chạy riêng thì dùng deploy.sh <môi trường> --check.
+#   deploy/check.sh <thư mục dist đã đóng ?v=> <số phiên bản> <địa chỉ cổng> [địa chỉ quản trị]
 # Không có địa chỉ quản trị: trang admin nằm chung với cổng.
 set -euo pipefail
-dist=$1; v=$2; SITE=$3; STAFF=${4:-}; OLD=${5:-}
+dist=$1; v=$2; SITE=$3; STAFF=${4:-}
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
 same() {   # same <địa chỉ> <file>: trả 200 và đúng nội dung
@@ -18,10 +18,6 @@ sent() {   # sent <địa chỉ> <đường dẫn> <đích>: khách bị chuyể
 code() {   # code <địa chỉ> <đường dẫn> <mã>
   local got; got=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "$1/$2?v=$v") || got=000
   [ "$got" = "$3" ] || { echo "Sai: $1/$2 phải trả $3 ($got)"; return 1; }
-}
-moved() {   # moved <đường dẫn>: địa chỉ cũ chuyển sang đúng đường dẫn đó ở cổng, giữ cả chuỗi truy vấn. Phải là 302: trình duyệt nhớ 301 nên khó quay về
-  local got; got=$(curl -s -m 30 --path-as-is -o /dev/null -w '%{http_code} %{redirect_url}' "$OLD/$1?v=$v&thu=1") || got=000
-  [ "$got" = "302 $SITE/$1?v=$v&thu=1" ] || { echo "Sai: $OLD/$1 phải chuyển 302 sang $SITE/$1 ($got)"; return 1; }
 }
 portal() {
   case $1 in
@@ -40,7 +36,7 @@ staff() {
   esac
 }
 healthz() { curl -sf -m 30 "$1/healthz" >/dev/null || { echo "Sai: $1/healthz"; return 1; }; }
-export -f same sent code moved portal staff; export tmp SITE STAFF OLD v
+export -f same sent code portal staff; export tmp SITE STAFF v
 
 cd "$dist"; bad=0
 each() { find . -type f -printf '%P\0' | xargs -0 -P 6 -I{} bash -c "$1"' "$1"' _ {}; }
@@ -59,13 +55,5 @@ if [ -n "$STAFF" ]; then
   # API của cán bộ chỉ có ở địa chỉ quản trị, khung tài khoản xem thử cũng vậy.
   code "$SITE" api/admin-state 404 || bad=1; code "$STAFF" api/admin-state 401 || bad=1
   case $(curl -s -m 30 "$SITE/api/demo-login") in *'"email"'*) false;; esac || { echo "Sai: khung tài khoản xem thử còn hiện ở $SITE"; bad=1; }
-fi
-
-if [ -n "$OLD" ]; then
-  each moved || bad=1
-  healthz "$OLD" || bad=1
-  moved "" || bad=1
-  moved /example.com/x || bad=1   # //example.com/x không được thành chuyển hướng ra ngoài
-  code "$OLD" api/me 421 || bad=1
 fi
 exit $bad

@@ -1,29 +1,31 @@
 #!/usr/bin/env bash
-# Đưa một commit trên origin/main lên staging. Chạy từ worktree bất kỳ của repo.
-#   deploy/staging.sh                        commit mới nhất của origin/main
-#   deploy/staging.sh <commit>               một commit cụ thể đã nằm trên origin/main
-#   deploy/staging.sh --rollback <commit>    quay về commit cũ hơn bản đang chạy
-#   deploy/staging.sh --check [TÊN=giá trị]  chỉ so trang thật với bản đang chạy, không đổi gì
-#   deploy/staging.sh --try [TÊN=giá trị]    sau khi sửa .env, trước docker compose up -d: mở thử máy chủ trong container tạm
-# TÊN là SITE_URL, STAFF_URL hoặc OLD_SITE_URL, ghi được nhiều cái. Giá trị thật phải đúng như vậy; STAFF_URL= nghĩa là phải trống.
+# Đưa một commit trên origin/main lên một môi trường. Chạy từ worktree bất kỳ của repo.
+#   deploy/deploy.sh dev                        commit mới nhất của origin/main
+#   deploy/deploy.sh dev <commit>               một commit cụ thể đã nằm trên origin/main
+#   deploy/deploy.sh dev --rollback <commit>    quay về commit cũ hơn bản đang chạy
+#   deploy/deploy.sh dev --check                chỉ so trang thật với bản đang chạy, không đổi gì
+#   deploy/deploy.sh dev --try                  sau khi sửa .env, trước docker compose up -d: mở thử máy chủ trong container tạm
+# stg là bản cho bên ĐMST xem: chỉ deploy khi chủ dự án yêu cầu.
 # Máy chạy lệnh cần: git config staging.ssh <user@host>
 set -euo pipefail
-self=$(cd "$(dirname "$0")" && pwd)/staging.sh
+self=$(cd "$(dirname "$0")" && pwd)/deploy.sh
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.autocrlf GIT_CONFIG_VALUE_0=false
 
-APP=apps/1p1ip
+# Địa chỉ đúng của từng môi trường. .env trên máy chủ phải khớp, không khớp thì script dừng.
+case ${1:-} in
+  dev) APP=apps/1p1i-dev; SITE=https://dev-1p1i.prismate.online;  STAFF=https://dev-admin-1p1i.prismate.online;;
+  stg) APP=apps/1p1ip;    SITE=https://stg-1p1ip.prismate.online; STAFF=;;
+  *) echo "Ghi rõ môi trường: deploy.sh dev hoặc deploy.sh stg"; exit 1;;
+esac
+name=$1; shift
 WEB=nghean-innovation-workspace
 
 rollback=0; only=0; try=0
 case ${1:-} in --rollback) rollback=1; shift;; --check) only=1; shift;; --try) try=1; shift;; esac
-expect=()
-if [ $((only + try)) = 1 ]; then
-  for e in "$@"; do case $e in SITE_URL=*|STAFF_URL=*|OLD_SITE_URL=*) expect+=("$e");; *) echo "Không hiểu '$e'. Ghi dạng STAFF_URL=https://ten-mien."; exit 1;; esac; done
-fi
 cd "$(git rev-parse --show-toplevel)"
 host=$(git config staging.ssh) || { echo "Thiếu cấu hình: git config staging.ssh <user@host>"; exit 1; }
 remote_try() { ssh -o BatchMode=yes "$host" "bash -s -- $(printf '%q ' "$@")" < "$(dirname "$self")/try.sh"; }
-if [ $try = 1 ]; then remote_try "$APP" . "${expect[@]}"; exit; fi
+if [ $try = 1 ]; then remote_try "$APP" . "$SITE" "$STAFF"; exit; fi
 git fetch -q origin main
 live=$(ssh -o BatchMode=yes "$host" "cat $APP/DEPLOYED 2>/dev/null | cut -d' ' -f1" || true)
 if [ $only = 1 ]; then [ -n "$live" ] || { echo "Không đọc được bản đang chạy."; exit 1; }; set -- "$live"; fi
@@ -49,22 +51,18 @@ grep -rlE --include='*.html' --include='*.js' --include='*.css' '\?v=[A-Za-z0-9.
 # Cloudflare giữ .js và .css không có ?v= tới 4 giờ, nên trang mới có thể chạy với file cũ.
 if grep -rnoE --include='*.html' '(src|href)="[^":?#]+\.(js|css)"' dist; then echo "Các liên kết trên thiếu ?v=, thêm ?v=1 rồi chạy lại."; exit 1; fi
 
-# Ba địa chỉ, đọc từ container đang chạy. STAFF_URL trống: trang admin nằm chung với cổng. OLD_SITE_URL trống: không có địa chỉ cũ.
-urls() {
-  local got; got=$(ssh -o BatchMode=yes "$host" "cd $APP && docker compose exec -T web sh -c 'echo \"\$SITE_URL|\$STAFF_URL|\$OLD_SITE_URL\"'" </dev/null 2>/dev/null | tr -d '\r') || true
-  IFS='|' read -r SITE_URL STAFF_URL OLD_SITE_URL <<<"$got" || true
-}
+# Địa chỉ mà container đang chạy thật sự nhận.
+urls() { ssh -o BatchMode=yes "$host" "cd $APP && docker compose exec -T web sh -c 'echo \"\$SITE_URL \$STAFF_URL\"'" </dev/null 2>/dev/null | tr -d '\r' || true; }
 # Khung tài khoản xem thử đang bật thì sau khi deploy phải còn. Chỉ xem có email hay không, không in nội dung.
 demo() { curl -s -m 30 "$1/api/demo-login" | grep -q '"email"' && echo bật || echo tắt; }
-urls; was=$SITE_URL; demo_before=; [ -z "$was" ] || demo_before=$(demo "${STAFF_URL:-$SITE_URL}")
+demo_before=$(demo "${STAFF:-$SITE}")
 
 if [ $only = 0 ]; then
-echo "== Chép lên máy chủ"
+echo "== Chép lên máy chủ ($name)"
 stage=$(tar cf - dist server -C deploy compose.yaml | ssh -o BatchMode=yes "$host" "cd $APP && s=\$(mktemp -d ./stage.XXXXXX) && tar xmf - -C \$s && chmod -R u=rwX,go=rX \$s && echo \$s")
 case $stage in ./stage.*) ;; *) echo "Thư mục tạm lạ: $stage"; exit 1;; esac
 # .env sai hoặc bản mới hỏng thì dừng ở đây, trang đang chạy không bị đụng tới.
-# Lượt deploy không được đổi địa chỉ cổng: compose.yaml cũ ghi cứng SITE_URL, .env có thể đã sửa mà chưa kiểm.
-remote_try "$APP" "$stage" ${was:+"SITE_URL=$was"} || { ssh -o BatchMode=yes "$host" "cd $APP && rm -rf $stage"; echo "Đã dừng, chưa đổi gì trên trang thật."; exit 1; }
+remote_try "$APP" "$stage" "$SITE" "$STAFF" || { ssh -o BatchMode=yes "$host" "cd $APP && rm -rf $stage"; echo "Đã dừng, chưa đổi gì trên trang thật."; exit 1; }
 ssh -o BatchMode=yes "$host" bash -s -- "$APP" "$stage" "$sha" <<'R'
 set -euo pipefail
 cd "$1"; stage=$2; sha=$3
@@ -98,18 +96,9 @@ echo "Sao lưu: ~/$1/$b"; [ $restart = 1 ] && echo "Đã khởi động lại m�
 R
 fi
 
-urls
-[ -n "$SITE_URL" ] || { echo "Không đọc được địa chỉ cổng từ container. Xem docker compose ps."; exit 1; }
-# Lùi về bản chưa hiểu một biến thì biến đó không có tác dụng, dù còn đặt.
-for k in STAFF_URL OLD_SITE_URL; do
-  if [ -n "${!k}" ] && ! grep -q "$k" server/server.js; then echo "Bản $v chưa hiểu $k, bỏ qua giá trị ${!k}."; printf -v "$k" ''; fi
-done
-for e in "${expect[@]}"; do
-  k=${e%%=*}; [ "${!k}" = "${e#*=}" ] && continue
-  echo "Sai: $k đang chạy là '${!k:-trống}', mong đợi '${e#*=}'. Kiểm tra .env, rồi docker compose up -d (restart không nạp lại .env)."; exit 1
-done
-where=$SITE_URL${STAFF_URL:+, quản trị $STAFF_URL}${OLD_SITE_URL:+, địa chỉ cũ $OLD_SITE_URL}
+got=$(urls); [ "$got" = "$SITE $STAFF" ] || { echo "Sai: container đang nhận địa chỉ '$got', phải là '$SITE $STAFF'. Kiểm tra .env, rồi docker compose up -d (restart không nạp lại .env)."; exit 1; }
+where="$name, $SITE${STAFF:+ và $STAFF}"
 echo "== Kiểm tra trang thật: $where"
-bad=0; bash "$(dirname "$self")/check.sh" dist "$v" "$SITE_URL" "$STAFF_URL" "$OLD_SITE_URL" || bad=1
-[ -z "$demo_before" ] || [ "$(demo "${STAFF_URL:-$SITE_URL}")" = "$demo_before" ] || { echo "Sai: khung tài khoản xem thử trước đó $demo_before, giờ không còn như vậy. Xem ~/$APP/.env."; bad=1; }
+bad=0; bash "$(dirname "$self")/check.sh" dist "$v" "$SITE" "$STAFF" || bad=1
+[ "$(demo "${STAFF:-$SITE}")" = "$demo_before" ] || { echo "Sai: khung tài khoản xem thử trước đó $demo_before, giờ không còn như vậy. Xem ~/$APP/.env."; bad=1; }
 [ $bad = 0 ] && echo "Xong: $v đang chạy trên $where" || { echo "Trang thật chưa khớp với $v."; exit 1; }
