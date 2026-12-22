@@ -113,3 +113,10 @@ body[data-account=in] .sign-in,body[data-account=in] .sign-up,body:not([data-acc
 .wallet-lots{list-style:none;margin:0 0 14px;padding:0}.wallet-lots li{padding:7px 0;font-size:15px}.wallet-invite{display:grid;gap:14px;margin:4px 0 24px}.wallet-invite p{margin:0}.wallet-invite div{display:flex;gap:10px;flex-wrap:wrap}
 .wallet h3{margin:26px 0 10px}
 [aria-disabled=true]{opacity:.6;cursor:progress}
+
+/* Đoạn giới thiệu dài ở trang chủ */
+.home-wrap>.home-section>.section-head,.journey-zone .home-wrap>.section-head{align-items:flex-end;gap:32px}.home-wrap>.home-section>.section-head p,.journey-zone .home-wrap>.section-head p{max-width:54ch;font-size:clamp(16px,1.2vw,17px);line-height:1.65;margin-top:10px;text-wrap:balance}
+@media(max-width:730px){.home-wrap>.home-section>.section-head{display:block}.home-wrap>.home-section>.section-head>.text-button{max-width:none;white-space:nowrap;margin-top:12px;font-size:14px}}
+/* Bảng vàng: kết quả đã công bố */
+.honours{list-style:none;margin:0;padding:0}.honours li{padding:16px 0;border-top:1px solid #69907b60}.honours li:last-child{padding-bottom:0}.honours span{display:block;font-size:14px;color:#f2df99}.honours b{display:block;font-size:18px;line-height:1.35;color:#fff;margin:3px 0}.honours p{font-size:15px;line-height:1.5;color:#b5cfc0}.honours a{color:#d7edc8;text-decoration:underline;text-underline-offset:3px}
+.regional-content h2{text-wrap:balance}.regional-content p{text-wrap:pretty}
