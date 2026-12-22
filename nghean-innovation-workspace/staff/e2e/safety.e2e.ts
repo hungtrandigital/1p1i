@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import {another, api, expect, login, newCase, openCase, setHidden, test} from './help.ts';
+import {another, api, expect, login, newCase, openCase, readyCase, setHidden, test} from './help.ts';
 
 const ask = async (page: Page, text: string) => { await page.getByRole('button', {name: 'Yêu cầu bổ sung'}).click(); await page.getByRole('dialog').getByLabel('Nội dung tác giả').fill(text); };
 const TEXT = 'Bổ sung số liệu về giờ chạy máy.';
@@ -87,4 +87,21 @@ test('không tải được danh sách cán bộ: vẫn hiện đúng người p
 test('rời trang khi đang nhập hồ sơ mới thì không bị kéo trở lại; email sai báo đúng ô', async ({page}) => {
   await login(page, 'dieuphoi', '/#new-case'); await page.getByRole('textbox', {name: 'Tác giả hoặc nhóm'}).fill('Tổ Thử'); await page.getByRole('textbox', {name: 'Tên sáng kiến', exact: true}).fill('Hồ sơ gửi chậm'); await page.getByLabel('Email liên hệ').fill('abc'); const go = page.getByRole('button', {name: 'Tiếp nhận hồ sơ'}); await go.click(); await expect(page.getByLabel('Email liên hệ')).toBeFocused(); await expect(page.getByText('Email chưa đúng')).toBeVisible(); await page.getByLabel('Email liên hệ').fill('');
   await page.route('**/api/v1/cases', async r => { if (r.request().method() !== 'POST') return r.fallback(); await new Promise(f => setTimeout(f, 900)); return r.fallback(); }); await go.click(); await page.locator('.back').click(); await expect(page.locator('#toast')).toContainText('Đã tiếp nhận'); await expect(page).toHaveURL(/#cases$/);
+});
+test('biên bản đổi trong lúc đang quyết định: báo rõ và phải xác nhận lại', async ({page, browser}) => {
+  await login(page, 'haivaitro'); const c = await readyCase(page, browser), round = async () => (await api(page, 'GET', `/cases/${c.id}/rounds`)).items[0], write = async (recommend: string) => { const r = await round(); await api(page, 'POST', `/rounds/${r.id}/minutes`, {version: r.version, summary: 'Tổng hợp ý kiến của hai chuyên gia.', recommend}); }; await write('approved');
+  const boss = await another(browser, 'thamquyen'); await openCase(boss, c.id); await boss.getByRole('combobox', {name: 'Kết quả', exact: true}).selectOption('approved'); await boss.getByLabel('Căn cứ quyết định').fill('Thống nhất với biên bản thẩm định.'); const sign = boss.getByRole('checkbox', {name: /xác nhận quyết định này/}); await sign.check();
+  const r = await round(); await api(page, 'POST', `/rounds/${r.id}/return-minutes`, {version: r.version, reason: 'Cần viết lại phần tổng hợp.'}); await write('rejected');
+  await boss.getByRole('button', {name: 'Ghi nhận kết quả'}).click(); await expect(boss.locator('#do-decide').getByRole('alert')).toContainText('biên bản có thể đã đổi'); await expect(sign).not.toBeChecked(); await expect(boss.getByLabel('Căn cứ quyết định')).toHaveValue('Thống nhất với biên bản thẩm định.'); await boss.context().close();
+});
+test('gặp xung đột mà chưa có gì mới: thay đổi đến sau vẫn được báo, không gộp lặng lẽ', async ({page, browser}) => {
+  await login(page, 'dieuphoi'); const c = await newCase(page, 'review'); await openCase(page, c.id); await ask(page, TEXT); const box = page.getByRole('dialog'), send = box.getByRole('button', {name: 'Gửi yêu cầu'});
+  await page.route('**/request-supplement', r => r.fulfill({status: 409, json: {code: 'state_conflict', message: 'Hồ sơ đang ở bước khác.', requestId: 'x', fields: []}})); await send.click(); await expect(box.getByRole('alert')).toBeVisible(); await page.unroute('**/request-supplement');
+  const other = await another(browser, 'haivaitro'); await api(other, 'POST', `/cases/${c.id}/set-handler`, {version: c.version, handlerId: null, urgent: true}); await other.context().close(); await setHidden(page, true); await setHidden(page, false); await expect(page.getByText('Ưu tiên', {exact: true})).toBeVisible();
+  await send.click(); await expect(box.getByRole('alert')).toContainText('Trang đã lấy bản mới'); await send.click(); await expect(box).toHaveCount(0);
+});
+test('tải tệp lên bị treo thì hủy được', async ({page}) => {
+  await login(page, 'dieuphoi'); const c = await newCase(page, 'eligible'); await api(page, 'POST', `/cases/${c.id}/assignments`, {version: c.version, roundVersion: null, expertIds: ['019b0000-0003-7000-8000-000000000001', '019b0000-0003-7000-8000-000000000002']}); await openCase(page, c.id); await page.route('**/files?**', () => {});
+  await page.getByRole('button', {name: /Đính kèm phiếu giấy của PGS/}).click(); const box = page.getByRole('dialog'); await box.getByLabel(/Bản quét phiếu/).setInputFiles({name: 'phieu.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 mau')}); await box.getByRole('checkbox').check(); await box.getByRole('button', {name: 'Lưu phiếu giấy'}).click();
+  await box.getByRole('button', {name: 'Hủy tải lên'}).click(); await expect(box).toHaveCount(0); await expect(page.locator('#toast')).toContainText('Đã hủy tải tệp');
 });

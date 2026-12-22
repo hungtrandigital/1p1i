@@ -7,7 +7,7 @@ import type {Route} from '../rules/route.ts';
 import {draftBody, finalBody, gaps, resume, SCORES, Sheet, total, unfinished, type Criterion, type Task} from '../rules/sheet.ts';
 import {explain, prepare, unsure} from '../rules/submit.ts';
 import type {Pending, Values} from '../rules/drafts.ts';
-import {Brand, Cover, Failed, hush, Lines, More, SignOut, toast, Toast, useTitle} from '../ui/bits.tsx';
+import {Brand, Cover, Failed, hush, Lines, More, SignOut, Toast, useTitle} from '../ui/bits.tsx';
 import {CommandForm, Rescue} from '../ui/form.tsx';
 import {asError, useLoad, useMe, usePages, type Loaded} from '../ui/hooks.ts';
 import {save} from './save.ts';
@@ -44,7 +44,7 @@ function WorkPage({straight}: {straight: boolean}) {
 
 function ReviewPage({id, step}: {id: string; step: string}) {
   const load = useLoad<Task>('my:' + id, signal => api.get('/my/assignments/{id}', {params: {id}, signal})), t = load.data, own = load.error?.code === 'own_case', card = useLoad(own ? 'my-card:' + id : null, signal => api.get('/my/assignments', {query: {limit: 100}, signal}));
-  if (own) { const c = card.data?.items.find(x => x.id === id); return card.error ? <Failed error={card.error} retry={() => void card.reload()} what="Chưa tải được việc này." /> : !c ? <p className="loading" role="status">Đang tải…</p> : open(c) ? <Conflict id={id} version={c.version} own reload={card.reload} /> : <Over text="Bạn đã báo không chấm hồ sơ này." />; }
+  if (own) { const c = card.data?.items.find(x => x.id === id); return card.error ? <Failed error={card.error} retry={() => void card.reload()} what="Chưa tải được việc này." /> : !card.data ? <p className="loading" role="status">Đang tải…</p> : c && open(c) ? <Conflict id={id} version={c.version} own reload={card.reload} /> : <Over text="Bạn đã báo không chấm hồ sơ này." />; }
   if (load.error && (!t || load.error.code === 'not_found')) return load.error.code === 'not_found' ? <><Rescue scope={id} actions={[]} /><Over text="Hồ sơ này không còn giao cho bạn." /></> : <Screen title="Chưa mở được hồ sơ"><Failed error={load.error} retry={() => void load.reload()} what="" /></Screen>;
   if (!t) return <p className="loading" role="status">Đang mở hồ sơ…</p>;
   if (t.review) return <Done t={t} />;
@@ -58,7 +58,7 @@ const Over = ({text}: {text: string}) => <Screen title={text}><p>Bạn không c�
 function Ask({t, load}: {t: Task; load: Loaded<Task>}) {
   return <Screen title={t.title ?? 'Hồ sơ ' + t.code}><p>Tác giả: <b>{t.author?.name ?? 'Không ghi'}</b>{t.author?.org && <>, {t.author.org}</>}</p>{deadline(t)}
     <section className="panel"><h2>Bạn có quen biết hoặc liên quan tới tác giả không?</h2><p>Ví dụ: người nhà, đồng nghiệp cùng nhóm, hoặc có lợi ích chung trong sáng kiến này.</p>
-      <CommandForm command={{id: t.id + ':accept', scope: t.id, action: 'assignment.accept', title: 'Nhận chấm', submit: 'Không, tôi chấm được', said: 'Cảm ơn bạn. Mời đọc hồ sơ.', version: t.version, send: (_, {version, key}) => api.post('/my/assignments/{id}/accept', {params: {id: t.id}, body: {version, noConflict: true}, key}), done: x => load.put(x), stale: load.reload}} />
+      <CommandForm command={{id: t.id + ':accept', scope: t.id, action: 'assignment.accept', title: 'Nhận chấm', submit: 'Không, tôi chấm được', said: '', version: t.version, send: (_, {version, key}) => api.post('/my/assignments/{id}/accept', {params: {id: t.id}, body: {version, noConflict: true}, key}), done: x => load.put(x), stale: load.reload}} />
       <a className="btn secondary" href={`#review/${t.id}/conflict`}>Có, tôi không chấm hồ sơ này</a></section></Screen>;
 }
 function Conflict({id, version, own = false, back, reload}: {id: string; version: number; own?: boolean; back?: string; reload(): Promise<boolean>}) {
@@ -118,7 +118,7 @@ function Check({t, load, sheet, values, state, to}: {t: Task; load: Loaded<Task>
       if (!await sheet.flush()) { setError('Chưa nộp được vì mất kết nối. Phiếu vẫn còn ở đây, hãy thử lại sau.'); return; }
       const now = sheet.snapshot().values, sent = last.current = prepare(last.current, now, {version: sheet.version}, () => crypto.randomUUID());
       const done = await api.post('/my/assignments/{id}/submit', {params: {id: t.id}, body: {version: sent.at.version!, ...finalBody(sent.values, t.criteria)}, key: sent.key});
-      if (session.account === who) { drafts.drop('sheet:' + t.id); load.put(done); toast('Đã nộp phiếu.'); scrollTo(0, 0); }
+      if (session.account === who) { drafts.drop('sheet:' + t.id); load.put(done); scrollTo(0, 0); }
     } catch (x) {
       const e = asError(x); if (session.account !== who) return; if (!unsure(e.code)) { last.current = null; await load.reload(); }
       setError(e.code === 'offline' ? 'Chưa rõ phiếu đã tới nơi chưa vì mất kết nối. Hãy bấm Nộp phiếu lần nữa, phiếu không bị nộp hai lần.' : e.code === 'version_conflict' ? 'Phiếu vừa được sửa ở nơi khác. Hãy xem lại rồi nộp.' : explain(e).general);
@@ -126,7 +126,7 @@ function Check({t, load, sheet, values, state, to}: {t: Task; load: Loaded<Task>
   }
   return <Screen title="Xem lại trước khi nộp" name={t.title ?? ''}>{left.length > 0 ? <section className="notice" role="status"><b>Còn {left.length} câu chưa xong</b><ul className="plain">{left.map(x => <li key={x.step}><button type="button" className="link" onClick={() => to(x.step)}>{x.label}</button></li>)}</ul></section> : <p className="lead">Điểm tổng: <b>{num(total(values, t.criteria))}/100</b></p>}
     <section className="panel"><Answers criteria={t.criteria} values={values} edit={to} /></section>
-    {left.length === 0 && <form className="panel" noValidate onSubmit={submit} inert={busy} aria-busy={busy}><label className="check"><input type="checkbox" checked={sure} onChange={e => setSure(e.target.checked)} /> Tôi đã xem lại. Nộp rồi thì không sửa được nữa.</label>{error && <p className="error" role="alert">{error}</p>}{state}<div className="row"><button className="btn primary">{busy ? 'Đang nộp…' : 'Nộp phiếu'}</button></div></form>}</Screen>;
+    {left.length === 0 && <form className="panel" noValidate onSubmit={submit} inert={busy} aria-busy={busy}><label className="check"><input type="checkbox" checked={sure} onChange={e => { setSure(e.target.checked); setError(''); }} /> Tôi đã xem lại. Nộp rồi thì không sửa được nữa.</label>{error && <p className="error" role="alert">{error}</p>}{state}<div className="row"><button className="btn primary">{busy ? 'Đang nộp…' : 'Nộp phiếu'}</button></div></form>}</Screen>;
 }
 function Done({t}: {t: Task}) {
   const r = t.review!, values = {...Object.fromEntries(r.scores.flatMap(s => [['d.' + s.criterion, String(s.score)], ['r.' + s.criterion, s.reason ?? '']])), recommend: r.recommend ?? '', comment: r.comment ?? ''};

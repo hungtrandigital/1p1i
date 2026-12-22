@@ -2,14 +2,16 @@ import {useEffect, useId, useRef, useState, type FormEvent, type ReactNode} from
 import type {ApiError} from '../api/client.ts';
 import {drafts, session} from '../app.ts';
 import {FIELD_LABELS} from '../rules/cases.ts';
-import {draftText, orphans, rebase, same, sameSeen, type Pending, type Seen, type Values} from '../rules/drafts.ts';
+import {draftText, orphans, rebase, same, type Pending, type Seen, type Values} from '../rules/drafts.ts';
 import {check, explain, prepare, unsure, type Rule} from '../rules/submit.ts';
 import {Dialog, settle, toast} from './bits.tsx';
 import {asError, useDrafts} from './hooks.ts';
 
 export type Option = {value: string; label: string; note?: ReactNode};
 export type Field = {name: string; label: string; kind?: 'text' | 'area' | 'number' | 'date' | 'email' | 'select' | 'checks' | 'agree'; options?: Option[]; blank?: string; hint?: string; rule?: Rule; empty?: string; optional?: boolean};
-type Sent = {version: number; round: number | null; key: string; file: File | null};
+type Sent = {version: number; round: number | null; key: string; file: File | null;
+  /* Bước đang chạy dừng được (tải tệp lên) thì đưa cách dừng; null là không dừng được nữa. */
+  stoppable(stop: (() => void) | null): void};
 export type Command<T> = {
   /* Chữ đang gõ được nhớ theo id; scope là bản ghi chứa ô nhập. */
   id: string; scope: string; action: string; title: string; submit: string;
@@ -21,33 +23,28 @@ export type Command<T> = {
   /* Chạy xong trước khi biểu mẫu mở lại, để không bấm tiếp trên dữ liệu cũ. `here`: biểu mẫu còn trên màn hình. */
   done(result: T, here: boolean): Promise<unknown> | void;
   /* Lấy bản mới sau khi máy chủ báo bản đang xem đã cũ. */
-  stale?(): Promise<boolean>; said?: string;
+  stale?(): Promise<boolean>; staleNote?: string; said?: string;
 };
 const STALE = ['version_conflict', 'state_conflict', 'not_found', 'idempotency_mismatch'];
 
-export function CommandForm<T>({command: c, tone = 'primary', dialog = false, pairs = false, cancel, busy, children}: {command: Command<T>; pairs?: boolean; tone?: 'primary' | 'secondary' | 'quiet'; dialog?: boolean; cancel?(): void; busy?(on: boolean): void; children?: ReactNode}) {
+export function CommandForm<T>({command: c, tone = 'primary', dialog = false, pairs = false, cancel, busy, children}: {command: Command<T>; pairs?: boolean; tone?: 'primary' | 'secondary' | 'quiet'; dialog?: boolean; cancel?(): void; busy?(on: boolean, stop?: (() => void) | null): void; children?: ReactNode}) {
   const fields = c.fields ?? [], initial = c.initial ?? {}, uid = useId(), form = useRef<HTMLFormElement>(null), loose = useRef<Pending | null>(null), picker = useRef<HTMLInputElement>(null);
-  useDrafts(); const draft = drafts.get(c.id), values = draft?.values ?? initial, at: Seen = {version: c.version ?? null, round: c.round ?? null}, here = useRef(false);
+  useDrafts(); const draft = drafts.get(c.id), values = draft?.values ?? initial, at: Seen = {version: c.version ?? null, round: c.round ?? null}, here = useRef(false), latest = useRef(c), stopped = useRef(false); latest.current = c;
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const [errors, setErrors] = useState<Record<string, string>>({}), [saving, setSaving] = useState(false);
   const named = (keys: string[]) => keys.map(k => fields.find(f => f.name === k)?.label).filter(Boolean).join(', ');
   useEffect(() => {
     const d = drafts.get(c.id); if (!d || d.pending) return;
-    /* Bản mới đã về sau khi máy chủ báo bản cũ. */
-    if (d.stale && !sameSeen(d.at, at)) {
-      const {values, base, taken, clash} = rebase(d, initial);
-      drafts.set(c.id, {...d, values, base, at, stale: false, note: [d.note, taken.length && `Đã cập nhật theo bản mới: ${named(taken)}.`, clash.length && `Người khác cũng vừa sửa: ${named(clash)}. Đang giữ phần bạn nhập, gửi sẽ thay phần của họ.`].filter(Boolean).join(' ')}); return;
-    }
     /* Lựa chọn không còn trong danh sách thì không bỏ chọn được, nên phải tự bỏ và nói rõ. */
     for (const f of fields) if (f.kind === 'checks' && f.options) {
       const on = (d.values[f.name] ?? '').split(',').filter(Boolean), left = on.filter(v => f.options!.some(o => o.value === v));
       if (left.length < on.length) { drafts.set(c.id, {...d, values: {...d.values, [f.name]: left.join()}, note: [d.note, 'Một lựa chọn không còn trong danh sách nên đã được bỏ.'].filter(Boolean).join(' ')}); return; }
     }
   });
-  const store = (v: Values, pending: Pending | null, note?: string) => drafts.set(c.id, {stale: false, note, scope: c.scope, action: c.action, title: c.title, dialog, labels: Object.fromEntries(fields.filter(f => f.kind !== 'checks' && f.kind !== 'agree' && f.kind !== 'select').map(f => [f.name, f.label])), values: v, base: drafts.get(c.id)?.base ?? initial, at: drafts.get(c.id)?.at ?? at, pending});
+  const store = (v: Values, pending: Pending | null, note?: string) => drafts.set(c.id, {note, scope: c.scope, action: c.action, title: c.title, dialog, labels: Object.fromEntries(fields.filter(f => f.kind !== 'checks' && f.kind !== 'agree' && f.kind !== 'select').map(f => [f.name, f.label])), values: v, base: drafts.get(c.id)?.base ?? initial, at: drafts.get(c.id)?.at ?? at, pending});
   const change = (name: string, value: string) => {
     const v = {...values, [name]: value}, d = drafts.get(c.id); setErrors(({[name]: _, ...rest}) => rest);
-    if (same(v, initial) && !d?.pending && !d?.note) drafts.drop(c.id); else { store(v, d?.pending ?? null, d?.note); if (d?.stale) drafts.set(c.id, {...drafts.get(c.id)!, stale: true}); }
+    if (same(v, initial) && !d?.pending && !d?.note) drafts.drop(c.id); else store(v, d?.pending ?? null, d?.note);
   };
   async function submit(e: FormEvent) {
     e.preventDefault(); if (saving || c.blocked) return; const who = session.account;
@@ -58,24 +55,31 @@ export function CommandForm<T>({command: c, tone = 'primary', dialog = false, pa
     /* Tệp là một phần của lần gửi: đổi tệp thì phải là khóa mới. */
     const d = drafts.get(c.id), sent = prepare(d?.pending ?? loose.current, file ? {...values, '#file': [file.name, file.size, file.lastModified].join()} : values, d?.at ?? at, () => crypto.randomUUID());
     if (fields.length) store(values, sent); else loose.current = sent;
-    setSaving(true); busy?.(true);
+    setSaving(true); busy?.(true); stopped.current = false;
     try {
-      const result = await c.send(trimmed(values), {version: sent.at.version ?? 0, round: sent.at.round ?? null, key: sent.key, file});
+      const result = await c.send(trimmed(values), {version: sent.at.version ?? 0, round: sent.at.round ?? null, key: sent.key, file, stoppable: stop => busy?.(true, stop && (() => { stopped.current = true; stop(); }))});
       /* Trong lúc chờ, tab đã sang người khác: chữ của họ không được đụng tới. */
       if (session.account !== who) return;
-      loose.current = null; drafts.drop(c.id); toast(c.said ?? 'Đã lưu.'); await c.done(result, here.current); settle();
-    } catch (x) { if (session.account === who) await failed(asError(x)); } finally { setSaving(false); busy?.(false); }
+      loose.current = null; drafts.drop(c.id); if (c.said !== '') toast(c.said ?? 'Đã lưu.'); await c.done(result, here.current); settle();
+    } catch (x) { if (session.account === who && !stopped.current) await failed(asError(x)); } finally { setSaving(false); busy?.(false); }
   }
   async function failed(error: ApiError) {
     if (['unauthenticated', 'account_changed', 'mfa_required'].includes(error.code)) return; // trang đã khóa; lần gửi vẫn nằm trong Drafts
     const keep = unsure(error.code); if (!keep) loose.current = null;
-    let message: string, stale = false;
+    let message: string, fresh = false;
     const why = explain(error, [...fields.map(f => f.name), 'file'], FIELD_LABELS);
     if (STALE.includes(error.code) && c.stale) {
-      const fresh = stale = await c.stale();
+      fresh = await c.stale();
       message = why.general + (fresh ? ' Trang đã lấy bản mới' + (fields.length ? ', phần bạn gõ vẫn còn. Xem lại rồi gửi.' : '.') : '');
     } else message = why.general + (keep && fields.length && error.code !== 'too_many' ? ' Phần bạn gõ vẫn còn.' : '');
-    const now = drafts.get(c.id); if (now) drafts.set(c.id, {...now, stale, pending: keep ? now.pending : null, note: message});
+    let now = drafts.get(c.id);
+    /* Gộp ngay với bản vừa tải, đúng một lần. Biểu mẫu đã rời màn hình thì để nguyên version cũ, lần gửi sau sẽ lại được báo. */
+    if (now && fresh && here.current) {
+      const n = latest.current, {values, base, taken, clash} = rebase(now, n.initial ?? {}), signs = fields.filter(f => f.kind === 'agree' && values[f.name]); for (const f of signs) values[f.name] = '';
+      now = {...now, values, base, at: {version: n.version ?? null, round: n.round ?? null}};
+      message = [message, taken.length && `Đã cập nhật theo bản mới: ${named(taken)}.`, clash.length && `Người khác cũng vừa sửa: ${named(clash)}. Đang giữ phần bạn nhập, gửi sẽ thay phần của họ.`, c.staleNote, signs.length && 'Hãy đánh dấu xác nhận lại.'].filter(Boolean).join(' ');
+    }
+    if (now) drafts.set(c.id, {...now, pending: keep ? now.pending : null, note: message});
     setErrors(why.fields); if (!fields.length || !here.current) toast(message, true);
     requestAnimationFrame(() => { const first = Object.keys(why.fields)[0]; (first ? form.current?.querySelector<HTMLElement>(`[name="${first}"]`) : form.current?.querySelector<HTMLElement>('[type=submit]'))?.focus(); });
   }
@@ -103,8 +107,8 @@ const trimmed = (v: Values) => Object.fromEntries(Object.entries(v).map(([k, x])
 
 /* Hộp thoại chứa một biểu mẫu. Đóng khi đang có chữ thì hỏi lại, vì phím Esc rất dễ bấm nhầm. */
 export function CommandDialog<T>({command, wide, close}: {command: Command<T>; wide?: boolean; close(): void}) {
-  const saving = useRef(false), leave = () => { if (saving.current) { toast('Đang lưu, chờ một chút.'); return; } const d = drafts.get(command.id); if (d && (d.pending || !same(d.values, d.base)) && !confirm('Bỏ phần đang nhập trong hộp thoại này?')) return; drafts.drop(command.id); close(); };
-  return <Dialog title={command.title} wide={wide} close={leave}><CommandForm command={{...command, done: async (r, here) => { await command.done(r, here); close(); }}} dialog cancel={leave} busy={on => { saving.current = on; }} /></Dialog>;
+  const [saving, setSaving] = useState<{stop: (() => void) | null} | null>(null), leave = () => { if (saving?.stop) { saving.stop(); drafts.drop(command.id); toast('Đã hủy tải tệp.'); close(); return; } if (saving) return; const d = drafts.get(command.id); if (d && (d.pending || !same(d.values, d.base)) && !confirm('Bỏ phần đang nhập trong hộp thoại này?')) return; drafts.drop(command.id); close(); };
+  return <Dialog title={command.title} wide={wide} close={leave}><CommandForm command={{...command, done: async (r, here) => { await command.done(r, here); close(); }}} dialog cancel={leave} busy={(on, stop = null) => setSaving(on ? {stop} : null)} />{saving && <div className="row end"><p className="muted" role="status">{saving.stop ? 'Tệp lớn có thể mất vài phút.' : 'Đang lưu, chờ một chút.'}</p>{saving.stop && <button type="button" className="btn secondary" onClick={leave}>Hủy tải lên</button>}</div>}</Dialog>;
 }
 
 /* Chữ không còn chỗ gửi vì bản ghi đã sang bước khác: để người dùng chép lại, không tự bỏ. */

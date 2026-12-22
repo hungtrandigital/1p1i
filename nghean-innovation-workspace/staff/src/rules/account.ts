@@ -2,10 +2,10 @@
 export const loginFor = (e: {phone: string | null; email: string | null}) => e.phone ?? e.email ?? '';
 export const inviteText = (x: {name: string; address: string; login: string; password: string}) => `Kính gửi ${x.name},
 
-Ban tổ chức gửi bạn tài khoản để chấm hồ sơ sáng kiến.
+Ban tổ chức gửi Ông/Bà tài khoản để chấm hồ sơ sáng kiến.
 
 Trang đăng nhập: ${x.address}
 Tên đăng nhập: ${x.login}
 Mật khẩu: ${x.password}
 
-Bạn mở trang, nhập hai dòng trên là thấy hồ sơ được giao, không phải đăng ký. Dùng điện thoại hay máy tính đều được. Xin giữ riêng tin nhắn này. Quên mật khẩu hoặc cần giúp, bạn trả lời tin nhắn này.`;
+Ông/Bà mở trang, nhập tên đăng nhập và mật khẩu ở trên là thấy hồ sơ được giao, không phải đăng ký. Dùng điện thoại hay máy tính đều được. Xin giữ riêng tin nhắn này. Nếu quên mật khẩu hoặc cần giúp, xin trả lời tin nhắn này.`;

@@ -16,7 +16,7 @@ export function CasePage({id}: {id: string}) {
   const handlers = useLoad(can('case.set_handler') ? 'handlers' : null, signal => api.get('/handlers', {signal})), units = useLoad('units', signal => api.get('/units', {signal}));
   const [tab, setTab] = useState<Tab | null>(null), [open, setOpen] = useState<string | null>(() => drafts.of(id).find(([, d]) => d.dialog)?.[0] ?? null), [turn, setTurn] = useState(0);
   const around = useCallback(async () => { setTurn(n => n + 1); return (await Promise.all([rounds.reload(), minutes.reload()])).every(Boolean); }, [rounds.reload, minutes.reload]);
-  const reload = useCallback(async () => { const ok = await load.reload(); await around(); return ok; }, [load.reload, around]);
+  const reload = useCallback(async () => { const ok = await load.reload(), rest = await around(); return ok && rest; }, [load.reload, around]);
   const status = c?.status; useEffect(() => { setTab(null); }, [status]);
   /* Mất quyền xem giữa chừng thì không để lại nội dung cũ trên màn hình. */
   if (!c || (load.error && ['not_found', 'forbidden', 'own_case'].includes(load.error.code))) return load.error ? <Refused error={load.error} retry={() => void load.reload()}><Rescue scope={id} actions={[]} /></Refused> : <><a className="back" href="#cases">Hồ sơ sáng kiến</a><p className="loading" role="status">Đang tải hồ sơ…</p></>;
@@ -30,7 +30,7 @@ export function CasePage({id}: {id: string}) {
   const dialogs = [...Object.values(x), ...(rc && round ? [rc.returnMinutes, rc.correct, ...round.assignments.flatMap(a => [rc.withdraw(a.id, a.expert.name), rc.paper(a.id, a.expert.name)])] : [])] as Command<unknown>[], opened = dialogs.find(d => d.id === open && actions.includes(d.action)) ?? null;
   const button = (cmd: Command<CaseDetail> | Command<{id: string}>, tone: 'primary' | 'secondary' | 'quiet' = 'secondary', label = cmd.title) => may(cmd) && <button key={cmd.id} type="button" className={'btn ' + tone} onClick={() => setOpen(cmd.id)}>{label}</button>;
   const returned = minutes.data?.items[0]?.returned?.reason ?? null, missing = c.missing.length > 0;
-  const to = goal(c, round), jump = () => { setTab(to!.tab); requestAnimationFrame(() => requestAnimationFrame(() => { const box = document.getElementById(to!.id); box?.scrollIntoView({block: 'start'}); box?.focus({preventScroll: true}); })); };
+  const to = rounds.data ? goal(c, round) : null, jump = () => { setTab(to!.tab); requestAnimationFrame(() => requestAnimationFrame(() => { const box = document.getElementById(to!.id); box?.scrollIntoView({block: 'start'}); box?.focus({preventScroll: true}); })); };
   const now: ReactNode[] = [
     to && <button key="to" type="button" className="btn primary" onClick={jump}>{to.label}</button>,
     may(x.startReview) && <CommandForm key="start" command={x.startReview} />, may(x.markEligible) && !missing && c.classes && <CommandForm key="eligible" command={x.markEligible} />, button(x.addVersion, 'primary'),

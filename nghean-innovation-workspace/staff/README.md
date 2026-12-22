@@ -2,7 +2,7 @@
 
 Giao diện mới, dùng API của [../backend](../backend/README.md). Trang quản trị trong `../dist/` vẫn là trang đang chạy trên staging và không bị thay đổi.
 
-Bước 1 đã có: đăng nhập hai lớp, phiên, đăng xuất, danh sách hồ sơ, nhập hồ sơ trực tiếp và một hồ sơ đi hết từ tiếp nhận tới theo dõi sau kết quả. Chưa có: nhận lời mời và đặt lại mật khẩu, màn hình chuyên gia, bài toán, danh sách chuyên gia, đơn vị, tài khoản, cài đặt, báo cáo, thông báo, nhật ký hệ thống.
+Bước 1 đã có: đăng nhập hai lớp, phiên, đăng xuất, danh sách hồ sơ, nhập hồ sơ trực tiếp và một hồ sơ đi hết từ tiếp nhận tới theo dõi sau kết quả. Bước 2 đã có: trang riêng cho chuyên gia, danh sách chuyên gia, tạo tài khoản và cấp lại mật khẩu. Chưa có: nhận lời mời và tự đặt lại mật khẩu, bài toán, đơn vị, tài khoản, cài đặt, báo cáo, thông báo, nhật ký hệ thống.
 
 Cần Node 24.12 trở lên.
 
@@ -36,4 +36,6 @@ Tên tệp test là `*.spec.ts` và `*.e2e.ts`, không phải `*.test.ts`, vì `
 - **Rời tab** thì che ngay, quay lại phải hỏi được `/me` mới hiện. Đăng xuất thì mọi tab bỏ dữ liệu.
 - **Người khác sửa trước**: tải bản mới, ô chưa đụng tới thì theo bản mới, ô cả hai cùng sửa thì giữ chữ đang gõ và nói rõ. Không bao giờ lặng lẽ gửi theo version mới nhất.
 - **Ai được làm gì** do máy chủ trả lời. Trang không tự chặn người lập biên bản quyết định; quy tắc đó là một cài đặt ở máy chủ.
+- **Trang chuyên gia** (`src/pages/work.tsx`) dành cho người ít dùng web: mỗi màn hình một việc, chữ to, không thanh điều hướng, một việc thì vào thẳng. Phiếu tự lưu lên máy chủ (`src/rules/sheet.ts`), nên đổi máy vẫn vào đúng câu đang dở. Thêm gì vào đây thì phải bớt được việc cho họ.
+- **Mật khẩu cấp cho chuyên gia** chỉ nằm trong hộp thoại đang mở, không vào `Drafts` và không ghi xuống máy. Đóng là hết, chỉ cấp lại được. Mất câu trả lời khi tạo thì cũng phải cấp lại.
 - **CSP** dự định nằm trong `vite.config.ts`: không script hay kiểu dáng chèn trong trang, không gọi ra ngoài. `npm run preview` và Playwright chạy với bộ này. Máy chủ thật cần gửi cùng bộ header.

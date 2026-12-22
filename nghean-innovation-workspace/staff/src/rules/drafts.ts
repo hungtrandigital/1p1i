@@ -11,8 +11,8 @@ export type Draft = {
   values: Values;
   /* Giá trị và version của bản đang hiện lúc bắt đầu gõ, để biết ô nào người dùng đã sửa. */
   base: Values; at: Seen; pending: Pending | null;
-  /* Máy chủ báo bản này đã cũ: gộp với bản mới ngay khi có. `note` là lời giải thích, nằm ở đây để không mất khi biểu mẫu vẽ lại. */
-  stale?: boolean; note?: string;
+  /* Lời giải thích cho người đang gõ, nằm ở đây để không mất khi biểu mẫu vẽ lại. */
+  note?: string;
 };
 export class Drafts {
   #all = new Map<string, Draft>(); #owner: string | null = null; #listeners = new Set<() => void>(); #count = 0;
@@ -31,7 +31,6 @@ export class Drafts {
 const trimmed = (v: Values) => JSON.stringify(Object.entries(v).map(([k, x]) => [k, x.trim()]).filter(([, x]) => x).sort(([a], [b]) => a! < b! ? -1 : 1));
 export const same = (a: Values, b: Values) => trimmed(a) === trimmed(b);
 const text = (v: Values, k: string) => (v[k] ?? '').trim();
-export const sameSeen = (a: Seen, b: Seen) => a.version === b.version && (a.round ?? null) === (b.round ?? null);
 /* Gộp phần đang gõ vào bản vừa tải. Ô người dùng chưa đụng tới thì theo bản mới, để không ghi đè việc của người khác mà không hay.
    taken: ô vừa đổi theo bản mới. clash: ô cả hai cùng sửa, giữ chữ của người đang gõ nhưng phải báo. */
 export function rebase(d: Pick<Draft, 'values' | 'base'>, fresh: Values) {

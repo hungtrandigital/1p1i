@@ -1,3 +1,4 @@
+import {flushSync} from 'react-dom';
 import {useCallback, useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {ApiError} from '../api/client.ts';
 import {drafts, session} from '../app.ts';
@@ -21,7 +22,7 @@ export function useLoad<T>(key: string | null, load: (signal: AbortSignal) => Pr
   const reload = useCallback(async () => {
     running.current?.abort(); if (key === null) return true;
     const mine = running.current = new AbortController(); setState(s => s.key === key ? {...s, loading: true} : {key, data: null, error: null, loading: true});
-    try { const data = await latest.current(mine.signal); if (mine.signal.aborted) return false; setState({key, data, error: null, loading: false}); return true; }
+    try { const data = await latest.current(mine.signal); if (mine.signal.aborted) return false; /* Vẽ xong mới báo đã tải, để nơi gọi thấy đúng bản mới. */ flushSync(() => setState({key, data, error: null, loading: false})); return true; }
     catch (e) { if (mine.signal.aborted) return false; setState(s => ({...s, error: asError(e), loading: false})); return false; }
   }, [key]);
   useEffect(() => { void reload(); return () => running.current?.abort(); }, [reload, seen]);
@@ -44,7 +45,7 @@ export function usePages<T extends {id: string}>(key: string | null, load: (page
     try {
       const p = await load({limit: step, cursor: from.nextCursor});
       /* Danh sách đã đổi trong lúc chờ (đổi bộ lọc, tải lại) thì bỏ trang này. */
-      if (now.current === from) { const seen = new Set(from.items.map(x => x.id)); put({items: [...from.items, ...p.items.filter(x => !seen.has(x.id))], nextCursor: p.nextCursor}); }
+      if (now.current === from) { const seen = new Set(from.items.map(x => x.id)); /* Vẽ xong hàng mới rồi mới trả về, để nơi gọi đưa được con trỏ tới đó. */ flushSync(() => put({items: [...from.items, ...p.items.filter(x => !seen.has(x.id))], nextCursor: p.nextCursor})); }
       setMore({busy: false, error: null});
     } catch (e) { const error = asError(e); setMore({busy: false, error}); if (error.code === 'cursor_invalid') { count.current = 0; await reload(); setMore({busy: false, error: null}); } }
   };

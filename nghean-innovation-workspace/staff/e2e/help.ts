@@ -14,7 +14,7 @@ const LOGIN: Record<string, string> = {chuyengia2: '0912 000 002', chuyengia3: '
 export async function login(page: Page, name: string, path = '/') {
   await page.goto(path); await page.getByLabel('Tên đăng nhập').fill(LOGIN[name] ?? name + '@example.test'); await page.locator('#password').fill('mat-khau-thu'); await page.getByRole('button', {name: 'Đăng nhập'}).click();
   if (!name.startsWith('chuyengia')) { await page.getByLabel('Mã sáu số').fill('123456'); await page.getByRole('button', {name: 'Xác nhận'}).click(); }
-  await expect(page.locator('.layout')).toBeVisible();
+  await expect(page.locator(name.startsWith('chuyengia') ? '.easy' : '.layout')).toBeVisible();
 }
 /* Người khác, ở trình duyệt khác. */
 export async function another(browser: Browser, name: string) { const c = await browser.newContext(), p = await c.newPage(); await login(p, name); return p; }
