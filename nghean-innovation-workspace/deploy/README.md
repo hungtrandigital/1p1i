@@ -95,6 +95,8 @@ docker compose start web
 
 Kiểm tra `/healthz` và đăng nhập thử. Báo mọi cán bộ tải lại trang quản trị đang mở: trang chưa tải lại có thể vẫn hiện nội dung hồ sơ trước lúc khôi phục. Chưa xóa `data/before-restore-*` cho tới khi chắc chắn không cần nữa.
 
+Nếu `docker logs 1p1ip-web-1` có dòng "Kho của ban tổ chức bị hỏng, chưa dọn được" thì cần khôi phục từ bản sao lưu. Trong lúc chờ, cổng vẫn chạy và vẫn nhận hồ sơ, nhưng trang quản trị không tải được kho và người dùng không xóa được tài khoản. Hồ sơ gửi sau bản sao lưu sẽ mất khi khôi phục, nên hỏi chủ dự án trước.
+
 ### Đã diễn tập ngày 22/12/2026
 
 - Tự trả bản cũ: đưa một máy chủ cố ý hỏng vào thư mục và container tạm. Script trả lại bản cũ, tài khoản cũ đăng nhập được.
