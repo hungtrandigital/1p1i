@@ -77,12 +77,21 @@ Không có bước build. Môi trường dev: cổng `https://dev-1p1i.prismate.
 | `PORTAL_URL` / `STAFF_URL` | có | có | địa chỉ công khai, `https`, không có `/` cuối; `Host` và `Origin` phải đúng địa chỉ này |
 | `PORTAL_DATABASE_URL` / `STAFF_DATABASE_URL` | có | có | mỗi tiến trình chỉ nhận chuỗi kết nối của mình |
 | `HOST`, `PORT` | có | có | mặc định `127.0.0.1`, 8201 và 8202; trong container đặt `HOST=0.0.0.0` |
-| `TRUST_PROXY` | có | có | số proxy đứng trước, sau một tunnel là 1; mặc định 0 |
+| `TRUST_PROXY` | có | có | số địa chỉ cuối trong `X-Forwarded-For` do proxy của mình ghi, 0 đến 5, mặc định 0. Xem ngay dưới bảng |
 | `FILES_DIR` | có | có | **cùng một** thư mục bền cho cả hai, ghi được: cổng ghi tệp, cán bộ xóa tệp |
 | `APP_ENV` | dev | dev | chỉ đặt `dev` ở môi trường thử; staging và bản chính thức để trống |
 | `STAFF_MFA` | | tùy | mặc định `required`. `off` bỏ bước hai lớp, **chỉ dev** |
 | `MAIL_MODE`, `OUTBOX_DIR` | | tùy | mặc định `none`: thư nằm chờ trong hàng đợi. `outbox`: ghi thư ra thư mục, **chỉ dev**; mặc định `var/outbox` |
 | `LOG_LEVEL` | tùy | tùy | mặc định `info`; log là JSON, một dòng mỗi yêu cầu |
+
+**`TRUST_PROXY` đếm phần tử, không đếm số lớp.** Mọi địa chỉ đứng trước số phần tử đó là do khách tự ghi được nên bị bỏ qua. Đi qua Cloudflare, cloudflared, nginx rồi tiến trình:
+
+| nginx gửi vào tiến trình | `TRUST_PROXY` |
+|---|---|
+| chỉ một địa chỉ thật, ghi đè phần khách gửi (nên dùng) | 1 |
+| nối thêm địa chỉ của cloudflared vào sau (`$proxy_add_x_forwarded_for`) | 2 |
+
+Đặt cao hơn thực tế thì khách giả được địa chỉ và né giới hạn thử sai. Đặt thấp hơn thì mọi người mang chung địa chỉ của proxy và khóa lẫn nhau. Tiến trình chỉ được nhận kết nối từ proxy: ai gọi thẳng vào cổng của nó cũng giả được.
 
 `OWNER_DATABASE_URL` chỉ đưa cho lệnh migration và dữ liệu mẫu, không đưa cho hai tiến trình.
 

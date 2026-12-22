@@ -21,7 +21,7 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
   const local = /^(localhost|127\.0\.0\.1|.+\.localhost)$/.test(url.hostname);
   if (url.origin !== raw || (url.protocol !== 'https:' && !(url.protocol === 'http:' && local))) throw new Error(name + ' phải có dạng https://ten-mien, không có / cuối');
   const port = Number(env.PORT || (app === 'portal' ? 8201 : 8202)); if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('PORT không hợp lệ');
-  /* Số proxy đứng trước, ví dụ 1 khi sau một tunnel. Chỉ tin đúng số đó: phần đầu X-Forwarded-For do người gọi tự ghi được. */
+  /* Số địa chỉ cuối trong X-Forwarded-For do proxy của mình ghi, xem README. Phần đứng trước do người gọi tự ghi được. */
   const proxies = Number(env.TRUST_PROXY || 0); if (!Number.isInteger(proxies) || proxies < 0 || proxies > 5) throw new Error('TRUST_PROXY phải là số proxy đứng trước');
   const pick = <T extends string>(key: string, values: readonly T[], normal: T, trial: T): T => {
     const v = (env[key] || normal) as T; if (!values.includes(v)) throw new Error(`${key} phải là ${values.join(' hoặc ')}`);
