@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.bat text eol=crlf
 *.cmd text eol=crlf
+# Hai nhánh cùng thêm dòng thì giữ cả hai khi merge hoặc rebase.
+8-governance/changelog.md merge=union
