@@ -42,13 +42,15 @@ export function CommandForm<T>({command: c, tone = 'primary', dialog = false, pa
   useEffect(() => { if (!saving && aim.current) { form.current?.querySelector<HTMLElement>(aim.current)?.focus(); aim.current = null; } }, [saving]);
   const named = (keys: string[]) => keys.map(k => fields.find(f => f.name === k)?.label).filter(Boolean).join(', ');
   useEffect(() => {
-    const d = drafts.get(c.id); if (!d || d.pending || saving) return;
+    const d = drafts.get(c.id); if (!d || saving) return;
     /* Thứ đang được ký vừa đổi, hoặc giờ mới tải được: dấu xác nhận cũ không còn đúng. Bỏ dấu và nói rõ, chữ đã gõ thì giữ.
        So cả version: danh sách phiếu mới có thể tới trước version mới của vòng, nên chỉ so căn cứ thì giữ lại version cũ. */
-    if (c.basis?.length && (d.at.basis?.join() !== c.basis.join() || d.at.version !== at.version)) {
+    /* Lần gửi chưa rõ kết quả cũng bỏ khi version đã đổi: nếu nó đã chạy thì lệnh này không còn hiện, hoặc biên bản đó đã bị trả lại; nếu chưa thì máy chủ chắc chắn từ chối. */
+    if (c.basis?.length && (d.at.version !== at.version || (!d.pending && d.at.basis?.join() !== c.basis.join()))) {
       const signs = fields.filter(f => f.kind === 'agree' && d.values[f.name]), had = !!d.at.basis?.length;
-      drafts.set(c.id, {...d, at, note: signs.length ? [c.staleNote, 'Hãy đánh dấu xác nhận lại.'].filter(Boolean).join(' ') : d.note ?? (had ? c.staleNote : undefined), values: {...d.values, ...Object.fromEntries(signs.map(f => [f.name, '']))}}); return;
+      drafts.set(c.id, {...d, at, pending: null, note: signs.length ? [c.staleNote, 'Hãy đánh dấu xác nhận lại.'].filter(Boolean).join(' ') : (d.pending ? undefined : d.note) ?? (had ? c.staleNote : undefined), values: {...d.values, ...Object.fromEntries(signs.map(f => [f.name, '']))}}); return;
     }
+    if (d.pending) return;
     /* Lựa chọn không còn trong danh sách thì không bỏ chọn được, nên phải tự bỏ và nói rõ. */
     for (const f of fields) if (f.kind === 'checks' && f.options) {
       const on = (d.values[f.name] ?? '').split(',').filter(Boolean), left = on.filter(v => f.options!.some(o => o.value === v));
