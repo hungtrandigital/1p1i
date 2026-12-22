@@ -19,7 +19,15 @@ export async function login(page: Page, name: string, path = '/') {
 /* Người khác, ở trình duyệt khác. */
 export async function another(browser: Browser, name: string) { const c = await browser.newContext(), p = await c.newPage(); await login(p, name); return p; }
 type Any = any; // eslint-disable-line -- câu trả lời thô, chỉ dùng để dựng tình huống
-export const api = (page: Page, method: string, path: string, body?: unknown): Promise<Any> => page.evaluate(async ([method, path, body]) => {
+/* Lệnh ký phải kèm thứ người ký đang thấy. Ở đây chỉ dựng tình huống nên lấy bản mới nhất. */
+export async function api(page: Page, method: string, path: string, body?: Any): Promise<Any> {
+  const [, round, what] = /^\/rounds\/([^/]+)\/(minutes|return-minutes|decision)$/.exec(path) ?? [], [, task] = /^\/my\/assignments\/([^/]+)\/submit$/.exec(path) ?? [];
+  if (method !== 'POST') return raw(page, method, path, body);
+  if (what === 'minutes') body = {reviewIds: (await raw(page, 'GET', `/rounds/${round}/reviews`)).items.filter((r: Any) => !r.excluded).map((r: Any) => r.id), ...body}; else if (what) body = {minutesId: (await raw(page, 'GET', `/rounds/${round}/minutes`)).items[0].id, ...body};
+  if (task) { const {caseVersion, rulesId} = await raw(page, 'GET', '/my/assignments/' + task); body = {caseVersion, rulesId, ...body}; }
+  return raw(page, method, path, body);
+}
+const raw = (page: Page, method: string, path: string, body?: unknown): Promise<Any> => page.evaluate(async ([method, path, body]) => {
   const me = await (await fetch('/api/v1/me')).json() as {id: string}, r = await fetch('/api/v1' + path, {method, headers: {'X-Account': me.id, ...(body !== undefined && {'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID()})}, ...(body !== undefined && {body: JSON.stringify(body)})}), t = await r.text();
   if (!r.ok) throw new Error(path + ' ' + r.status + ' ' + t); return t ? JSON.parse(t) : null;
 }, [method, path, body] as [string, string, unknown]);

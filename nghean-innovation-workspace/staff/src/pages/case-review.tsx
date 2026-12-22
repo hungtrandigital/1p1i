@@ -13,6 +13,9 @@ import {save} from './save.ts';
 type Minutes = Schemas['Minutes']; type Written = Loaded<{items: Minutes[]; version: number}>; type Marks = Loaded<{items: Schemas['Review'][]; average: number | null; spread: number | null; version: number}>; type Me = {id: string; name: string}; type Ask = (c: Command<never>) => void;
 const Outcome = ({value}: {value: keyof typeof OUTCOME}) => <Tag tone={OUTCOME_TONE[value]}>{OUTCOME[value]}</Tag>;
 
+/* Biên bản đang có hiệu lực: bản mới nhất, chưa bị trả lại. */
+export const standing = (list: Minutes[] | undefined) => list?.[0] && !list[0].returned ? list[0] : null;
+
 export function Evaluate({c, rounds, minutes, read, reload, ask, me, turn}: {c: CaseDetail; rounds: Loaded<{items: Round[]}>; minutes: Written; read: boolean; reload(): Promise<boolean>; ask: Ask; me: Me; turn: number}) {
   const can = useCan(), current = rounds.data?.items.find(r => r.id === c.round?.id) ?? null;
   /* Người chỉ có quyền quyết định xem phiếu sau khi có biên bản; máy chủ trả 404 nếu hỏi sớm hơn. */
@@ -55,7 +58,7 @@ function Reviews({c, r, reload, see, list}: {c: CaseDetail; r: Round; reload(): 
     {target && r.actions.includes('review.exclude') && <CommandDialog command={x.exclude(target.id, target.expert.name)} close={() => setDrop(null)} />}</section>;
 }
 function MinutesPanel({c, r, minutes, read, marks, reload, ask, me}: {c: CaseDetail; r: Round; minutes: Written; read: boolean; marks: Marks; reload(): Promise<boolean>; ask: Ask; me: Me}) {
-  const x = roundCommands(c, r, {reload}, me.name, {minutes: read, reviews: !marks.error && marks.data?.version === r.version}), /* Biên bản của version cũ không được hiện như bản hiện tại. */ list = minutes.data?.version === r.version ? minutes.data.items : [], [last, ...older] = list, live = last && !last.returned ? last : null, decide = r.actions.includes('decision.create');
+  const /* Biên bản của version cũ không được hiện như bản hiện tại. */ list = minutes.data?.version === r.version ? minutes.data.items : [], older = list.slice(1), live = standing(list), x = roundCommands(c, r, {reload}, me.name, {minutes: read ? live?.id ?? null : null, reviews: !marks.error && marks.data?.version === r.version ? marks.data.items.filter(v => !v.excluded).map(v => v.id) : null}), decide = r.actions.includes('decision.create');
   return <>{minutes.error ? <section className="panel"><Failed error={minutes.error} retry={() => void minutes.reload()} what={'Chưa tải được biên bản mới nhất.' + (decide ? ' Cần xem biên bản rồi mới quyết định được.' : '')} /></section> : !read && r.state === 'minuted' && <section className="panel"><p className="loading" role="status">Đang tải biên bản…</p></section>}
     {live && <section className="panel"><h2>Biên bản thẩm định</h2><MinutesView m={live} />{r.actions.includes('minutes.return') && !decide && read && <div className="row gap"><button type="button" className="btn secondary" onClick={() => ask(x.returnMinutes as Command<never>)}>Trả lại biên bản</button></div>}</section>}
     {(live ? older : list).length > 0 && <details className="panel"><summary>Biên bản đã trả lại ({(live ? older : list).length})</summary>{(live ? older : list).map(m => <MinutesView key={m.id} m={m} />)}</details>}

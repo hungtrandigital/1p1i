@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {ApiError} from '../src/api/client.ts';
 import {Drafts, draftText, orphans, rebase, same, type Draft} from '../src/rules/drafts.ts';
-import {check, explain, prepare, unsure} from '../src/rules/submit.ts';
+import {check, explain, prepare, signOn, unsure} from '../src/rules/submit.ts';
 
 const draft = (action: string, values = {reason: 'Đang gõ'}): Draft => ({scope: 'hs1', action, title: 'T', dialog: false, labels: {reason: 'Lý do'}, values, base: {}, at: {version: 1}, pending: null});
 test('chữ đang gõ thuộc về một tài khoản', () => {
@@ -41,4 +41,7 @@ test('lỗi máy chủ về đúng ô, phần còn lại thành một câu', () 
   assert.equal(explain(e([{path: 'content/outcome', code: 'required'}, {path: 'classes', code: 'required'}]), [], {outcome: 'Mục tiêu'}).general, 'Mục tiêu: còn thiếu. Hồ sơ chưa được phân loại.');
   assert.match(explain(e([{path: 'actor', code: 'same_person'}]), ['reason']).general, /cán bộ khác/); assert.equal(explain(e([])).general, 'Chưa đủ điều kiện.'); assert.deepEqual(explain(e([{path: 'body/author/email', code: 'format'}]), ['author', 'email']).fields, {email: 'Chưa đúng định dạng.'}); assert.deepEqual(explain(e([{path: 'body/author/name', code: 'required'}]), ['author']).fields, {author: 'Hãy điền mục này.'}); assert.deepEqual(explain(e([{path: 'body', code: 'empty'}]), ['file']).fields, {file: 'Tệp trống.'}); assert.match(explain(e([{path: 'body/content', code: 'unchanged'}]), ['title']).general, /chưa có thay đổi/);
   assert.match(explain(e([], 'internal')).general, /ma-1/);
+});
+test('ký theo thứ đã đọc: chưa hiện lúc gõ thì lấy bản đang hiện, đã đọc rồi thì giữ đúng bản đó', () => {
+  const shown = {version: 5, basis: ['b']}; assert.deepEqual(signOn(undefined, shown), shown); assert.deepEqual(signOn({version: 4, basis: []}, shown), {version: 4, basis: ['b']}); assert.deepEqual(signOn({version: 4, basis: ['a']}, shown), {version: 4, basis: ['a']});
 });

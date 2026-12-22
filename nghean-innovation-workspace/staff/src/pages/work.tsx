@@ -54,7 +54,7 @@ function ReviewPage({id, step}: {id: string; step: string}) {
   const old = load.error && <Failed error={load.error} retry={() => void load.reload()} what="Chưa cập nhật được hồ sơ này." />;
   return <>{old}{page()}</>;
   function page() { if (!t) return null;
-  if (step === 'conflict') return <Conflict id={id} version={t.version} reload={load.reload} back={'#review/' + id} />;
+  if (step === 'conflict') return <Conflict id={id} version={t.version} reload={load.reload} back={`#review/${id}/read`} />;
   if (t.state === 'pending') return <Ask t={t} load={load} />;
   return <Marking t={t} load={load} step={step} />; }
 }
@@ -121,7 +121,7 @@ const Answers = ({criteria, values, edit}: {criteria: Criterion[]; values: Value
   <section><h3>Ý kiến chung</h3><p><b>{values.recommend ? OUTCOME[values.recommend as keyof typeof OUTCOME] : 'Chưa chọn'}</b>{values.comment && <><br /><Lines text={values.comment} /></>}</p>{edit && <button type="button" className="link" onClick={() => edit('result')}>Sửa<span className="sr"> ý kiến chung</span></button>}</section></div>;
 
 function Check({t, load, sheet, values, state, choice, to}: {t: Task; load: Loaded<Task>; sheet: Sheet; values: Values; state: ReactNode; choice: ReactNode; to(step: string): void}) {
-  const left = unfinished(values, t.criteria), [busy, setBusy] = useState(false), /* Xác nhận gắn với đúng nội dung đang hiện: phiếu đổi, kể cả từ máy khác, thì phải xác nhận lại. */ [agreed, setAgreed] = useState<Values | null>(null), sure = !!agreed && same(agreed, values), [error, setError] = useState(''), last = useRef<Pending | null>(null);
+  const left = unfinished(values, t.criteria), [busy, setBusy] = useState(false), /* Xác nhận gắn với đúng nội dung đang hiện: phiếu đổi, kể cả từ máy khác, thì phải xác nhận lại. */ [agreed, setAgreed] = useState<{values: Values; basis: string} | null>(null), basis = [String(t.caseVersion), t.rulesId], sure = !!agreed && agreed.basis === basis.join() && same(agreed.values, values), [error, setError] = useState(''), last = useRef<Pending | null>(null);
   async function submit(e: FormEvent) {
     e.preventDefault(); if (busy) return; const who = session.account; if (!sure) { setError('Hãy đánh dấu ô xác nhận trước khi nộp.'); (e.currentTarget as HTMLFormElement).querySelector('input')?.focus(); return; }
     setBusy(true); setError('');
@@ -129,17 +129,17 @@ function Check({t, load, sheet, values, state, choice, to}: {t: Task; load: Load
       if (!await sheet.flush()) { if (session.account !== who) return; const {status, problem} = sheet.snapshot(); setError(status === 'clash' ? 'Phiếu vừa được sửa ở nơi khác. Hãy chọn câu trả lời ở đầu trang rồi nộp.' : problem ? 'Chưa nộp được. ' + problem : 'Chưa nộp được vì mất kết nối. Phiếu vẫn còn ở đây, hãy thử lại sau.'); return; }
       const now = sheet.snapshot().values; if (session.account !== who) return;
       if (!same(now, values)) { setAgreed(null); setError('Phiếu vừa được sửa ở nơi khác nên nội dung đã đổi. Hãy xem lại phần ở trên, đánh dấu lại rồi nộp.'); return; }
-      const sent = last.current = prepare(last.current, now, {version: sheet.version}, () => crypto.randomUUID());
-      const done = await api.post('/my/assignments/{id}/submit', {params: {id: t.id}, body: {version: sent.at.version!, ...finalBody(sent.values, t.criteria)}, key: sent.key});
+      const sent = last.current = prepare(last.current, now, {version: sheet.version, basis}, () => crypto.randomUUID());
+      const done = await api.post('/my/assignments/{id}/submit', {params: {id: t.id}, body: {version: sent.at.version!, caseVersion: Number(sent.at.basis![0]), rulesId: sent.at.basis![1]!, ...finalBody(sent.values, t.criteria)}, key: sent.key});
       if (session.account === who) { drafts.drop('sheet:' + t.id); load.put(done); scrollTo(0, 0); }
     } catch (x) {
-      const e = asError(x); if (session.account !== who) return; if (!unsure(e.code)) { last.current = null; await load.reload(); }
-      setError(e.code === 'offline' ? 'Chưa rõ phiếu đã tới nơi chưa vì mất kết nối. Hãy bấm Nộp phiếu lần nữa, phiếu không bị nộp hai lần.' : e.code === 'version_conflict' ? 'Phiếu vừa được sửa ở nơi khác. Hãy xem lại rồi nộp.' : explain(e).general);
+      const e = asError(x); if (session.account !== who) return; if (!unsure(e.code)) { last.current = null; if (e.code === 'version_conflict') setAgreed(null); await load.reload(); }
+      setError(e.code === 'offline' ? 'Chưa rõ phiếu đã tới nơi chưa vì mất kết nối. Hãy bấm Nộp phiếu lần nữa, phiếu không bị nộp hai lần.' : e.code === 'version_conflict' ? 'Hồ sơ hoặc phiếu vừa có thay đổi. Hãy xem lại, đánh dấu lại rồi nộp.' : explain(e).general);
     } finally { setBusy(false); }
   }
   return <Screen title="Xem lại trước khi nộp" name={t.title ?? ''}><div inert={busy}>{choice}{left.length > 0 ? <section className="notice" role="status"><b>Còn {left.length} câu chưa xong</b><ul className="plain">{left.map(x => <li key={x.step}><button type="button" className="link" onClick={() => to(x.step)}>{x.label}</button></li>)}</ul></section> : <p className="lead">Điểm tổng: <b>{num(total(values, t.criteria))}/100</b></p>}
     <section className="panel"><Answers criteria={t.criteria} values={values} edit={to} /></section>
-    {left.length === 0 && !choice && <form className="panel" noValidate onSubmit={submit} inert={busy} aria-busy={busy}><label className="check"><input type="checkbox" checked={sure} onChange={e => { setAgreed(e.target.checked ? values : null); setError(''); }} /> Tôi đã xem lại. Nộp rồi thì không sửa được nữa.</label>{error && <p className="error" role="alert">{error}</p>}{state}<div className="row"><button className="btn primary">{busy ? 'Đang nộp…' : 'Nộp phiếu'}</button></div></form>}</div></Screen>;
+    {left.length === 0 && !choice && <form className="panel" noValidate onSubmit={submit} inert={busy} aria-busy={busy}><label className="check"><input type="checkbox" checked={sure} onChange={e => { setAgreed(e.target.checked ? {values, basis: basis.join()} : null); setError(''); }} /> Tôi đã xem lại. Nộp rồi thì không sửa được nữa.</label>{error && <p className="error" role="alert">{error}</p>}{state}<div className="row"><button className="btn primary">{busy ? 'Đang nộp…' : 'Nộp phiếu'}</button></div></form>}</div></Screen>;
 }
 function Done({t}: {t: Task}) {
   const r = t.review!, values = {...Object.fromEntries(r.scores.flatMap(s => [['d.' + s.criterion, String(s.score)], ['r.' + s.criterion, s.reason ?? '']])), recommend: r.recommend ?? '', comment: r.comment ?? ''};

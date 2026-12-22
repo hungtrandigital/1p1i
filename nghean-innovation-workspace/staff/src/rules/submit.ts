@@ -5,6 +5,8 @@ import {same, type Pending, type Seen, type Values} from './drafts.ts';
 const UNSURE: ErrorCode[] = ['offline', 'internal', 'unavailable', 'idempotency_in_progress', 'too_many', 'unauthenticated', 'mfa_required', 'account_changed'];
 export const unsure = (code: ErrorCode) => UNSURE.includes(code);
 /* Bấm lại mà không sửa gì thì gửi đúng khóa và version cũ; đã sửa chữ thì là lần gửi mới. */
+/* Chữ gõ lúc phần cần đọc chưa hiện thì lấy phần đang hiện. Đã đọc bản nào rồi thì giữ đúng bản đó, để máy chủ báo nếu đã đổi. */
+export const signOn = (typed: Seen | undefined, shown: Seen): Seen => !typed ? shown : typed.basis?.length ? typed : {...typed, basis: shown.basis};
 export const prepare = (last: Pending | null, values: Values, at: Seen, newKey: () => string): Pending =>
   last && same(last.values, values) ? last : {key: newKey(), values: {...values}, at: {...at}};
 

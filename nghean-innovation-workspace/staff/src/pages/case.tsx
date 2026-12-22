@@ -7,7 +7,7 @@ import {CommandDialog, CommandForm, Rescue, type Command} from '../ui/form.tsx';
 import {asError, useAgain, useCan, useLoad, useMe, usePages} from '../ui/hooks.ts';
 import {caseCommands, roundCommands, type Lookup} from './case-commands.ts';
 import {save} from './save.ts';
-import {Evaluate, Result} from './case-review.tsx';
+import {Evaluate, Result, standing} from './case-review.tsx';
 
 export function CasePage({id}: {id: string}) {
   const can = useCan(), me = useMe(), at = {id}, load = useLoad<CaseDetail>('case:' + id, signal => api.get('/cases/{id}', {params: at, signal})), c = load.data;
@@ -25,7 +25,7 @@ export function CasePage({id}: {id: string}) {
 
   const look: Lookup = {handlers: handlers.data?.items.map(h => ({value: h.id, label: h.name})) ?? null, units: units.data?.items.map(u => ({value: u.id, label: u.name})) ?? null,
     handlersNote: handlers.error && <Failed error={handlers.error} retry={() => void handlers.reload()} what="Chưa tải được danh sách cán bộ." />, unitsNote: units.error && <Failed error={units.error} retry={() => void units.reload()} what="Chưa tải được danh sách đơn vị." />};
-  const x = caseCommands(c, {changed: async d => { load.put(d); await around(); }, reload}, look), may = (cmd: {action: string}) => c.actions.includes(cmd.action), rc = round && roundCommands(c, round, {reload}, me.name, {minutes: read, reviews: true});
+  const x = caseCommands(c, {changed: async d => { load.put(d); await around(); }, reload}, look), may = (cmd: {action: string}) => c.actions.includes(cmd.action), rc = round && roundCommands(c, round, {reload}, me.name, {minutes: standing(read ? minutes.data?.items : undefined)?.id ?? null, reviews: null});
   /* Bảng bước của hồ sơ cũng có `decision.create`, nhưng quyết định được hay không là theo vòng. */
   const actions = [...c.actions.filter(a => a !== 'decision.create'), ...(round?.actions ?? []), ...(can('note.add') ? ['note.add'] : [])], ask = (cmd: Command<never>) => setOpen(cmd.id);
   /* Hộp thoại đang mở mà hồ sơ đã sang bước khác thì đóng lại; chữ trong đó hiện ở phần "chưa gửi được". */

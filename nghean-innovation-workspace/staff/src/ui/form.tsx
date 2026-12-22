@@ -3,13 +3,13 @@ import type {ApiError} from '../api/client.ts';
 import {drafts, session} from '../app.ts';
 import {FIELD_LABELS} from '../rules/cases.ts';
 import {draftText, orphans, rebase, same, type Pending, type Seen, type Values} from '../rules/drafts.ts';
-import {check, explain, prepare, unsure, type Rule} from '../rules/submit.ts';
+import {check, explain, prepare, signOn, unsure, type Rule} from '../rules/submit.ts';
 import {Dialog, settle, toast} from './bits.tsx';
 import {asError, useDrafts} from './hooks.ts';
 
 export type Option = {value: string; label: string; note?: ReactNode};
 export type Field = {name: string; label: string; kind?: 'text' | 'area' | 'number' | 'date' | 'email' | 'select' | 'checks' | 'agree'; options?: Option[]; blank?: string; hint?: string; rule?: Rule; empty?: string; optional?: boolean};
-type Sent = {version: number; round: number | null; key: string; file: File | null;
+type Sent = {version: number; round: number | null; basis: string[]; key: string; file: File | null;
   /* Bị ngắt khi người dùng hủy, hoặc khi tab không còn là của người đã bấm gửi. Lệnh nhiều bước phải kiểm trước mỗi bước, vì bước sau gửi bằng tài khoản đang mở lúc đó. */
   signal: AbortSignal;
   /* Bước đang chạy (tải tệp lên) có cho người dùng hủy không. */
@@ -17,7 +17,7 @@ type Sent = {version: number; round: number | null; key: string; file: File | nu
 export type Command<T> = {
   /* Chữ đang gõ được nhớ theo id; scope là bản ghi chứa ô nhập. */
   id: string; scope: string; action: string; title: string; submit: string;
-  version?: number; round?: number | null; fields?: Field[]; initial?: Values; note?: ReactNode;
+  version?: number; round?: number | null; /* Mã của thứ đang hiện mà lệnh này dựa vào. */ basis?: string[]; fields?: Field[]; initial?: Values; note?: ReactNode;
   /* Thứ biểu mẫu cần còn chưa tải được: chưa cho gửi. */
   blocked?: boolean;
   file?: {label: string; accept: string; hint: string};
@@ -35,7 +35,7 @@ const STALE = ['version_conflict', 'state_conflict', 'not_found', 'idempotency_m
 
 export function CommandForm<T>({command: c, tone = 'primary', dialog = false, pairs = false, cancel, busy, children}: {command: Command<T>; pairs?: boolean; tone?: 'primary' | 'secondary' | 'quiet'; dialog?: boolean; cancel?(): void; busy?(on: boolean, stop?: (() => void) | null): void; children?: ReactNode}) {
   const fields = c.fields ?? [], initial = c.initial ?? {}, uid = useId(), form = useRef<HTMLFormElement>(null), loose = useRef<Pending | null>(null), picker = useRef<HTMLInputElement>(null);
-  useDrafts(); const draft = drafts.get(c.id), values = draft?.values ?? initial, at: Seen = {version: c.version ?? null, round: c.round ?? null}, here = useRef(false), latest = useRef(c), aim = useRef<string | null>(null); latest.current = c;
+  useDrafts(); const draft = drafts.get(c.id), values = draft?.values ?? initial, at: Seen = {version: c.version ?? null, round: c.round ?? null, basis: c.basis}, here = useRef(false), latest = useRef(c), aim = useRef<string | null>(null); latest.current = c;
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const [errors, setErrors] = useState<Record<string, string>>({}), [saving, setSaving] = useState(false);
   /* Đang gửi thì biểu mẫu bị khóa, nên chỉ đặt con trỏ khi đã mở lại. */
@@ -63,12 +63,12 @@ export function CommandForm<T>({command: c, tone = 'primary', dialog = false, pa
     setErrors(bad); if (draft?.note) drafts.set(c.id, {...draft, note: undefined});
     if (Object.keys(bad).length) { form.current?.querySelector<HTMLElement>(Object.keys(bad).map(n => `[name="${n}"]`).join())?.focus(); return; }
     /* Tệp là một phần của lần gửi: đổi tệp thì phải là khóa mới. */
-    const d = drafts.get(c.id), sent = prepare(d?.pending ?? loose.current, file ? {...values, '#file': [file.name, file.size, file.lastModified].join()} : values, d?.at ?? at, () => crypto.randomUUID());
+    const d = drafts.get(c.id), sent = prepare(d?.pending ?? loose.current, file ? {...values, '#file': [file.name, file.size, file.lastModified].join()} : values, signOn(d?.at, at), () => crypto.randomUUID());
     if (fields.length) store(values, sent); else loose.current = sent;
     setSaving(true); busy?.(true);
     const stop = new AbortController(), off = session.subscribe(() => { if (session.account !== who) stop.abort(); });
     try {
-      const result = await c.send(trimmed(values), {version: sent.at.version ?? 0, round: sent.at.round ?? null, key: sent.key, file, signal: stop.signal, stoppable: on => busy?.(true, on ? () => stop.abort() : null)});
+      const result = await c.send(trimmed(values), {version: sent.at.version ?? 0, round: sent.at.round ?? null, basis: sent.at.basis ?? [], key: sent.key, file, signal: stop.signal, stoppable: on => busy?.(true, on ? () => stop.abort() : null)});
       /* Trong lúc chờ, tab đã sang người khác: chữ của họ không được đụng tới. */
       if (session.account !== who) return;
       loose.current = null; drafts.drop(c.id); if (c.said !== '') toast(c.said ?? 'Đã lưu.'); await c.done(result, here.current); settle();
@@ -88,7 +88,7 @@ export function CommandForm<T>({command: c, tone = 'primary', dialog = false, pa
     if (now && fresh && here.current) {
       const n = latest.current, {values, base, taken, clash} = rebase(now, n.initial ?? {}), signs = fields.filter(f => f.kind === 'agree' && values[f.name]); for (const f of signs) values[f.name] = '';
       const moved = n.seen && now.seen !== undefined && now.seen !== n.seen.value ? n.seen.note : '';
-      now = {...now, values, base, seen: n.seen?.value, at: {version: n.version ?? null, round: n.round ?? null}};
+      now = {...now, values, base, seen: n.seen?.value, at: {version: n.version ?? null, round: n.round ?? null, basis: n.basis}};
       message = [message, taken.length && `Đã cập nhật theo bản mới: ${named(taken)}.`, clash.length && `Người khác vừa sửa ${clash.map(k => theirs(n.fields ?? [], k, base[k])).filter(Boolean).join('; ')}. Đang giữ phần vừa nhập ở đây, gửi sẽ thay phần của họ.`, moved, c.staleNote, signs.length && 'Hãy đánh dấu xác nhận lại.'].filter(Boolean).join(' ');
     }
     if (now) drafts.set(c.id, {...now, pending: keep ? now.pending : null, note: message});

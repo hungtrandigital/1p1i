@@ -13,8 +13,8 @@ import {useCan, useLater, useLoad, usePages} from '../ui/hooks.ts';
 
 type Expert = Schemas['Expert']; type Made = {login: string; password: string | null; expert: Expert}; type Sector = Expert['sectors'][number];
 /* Người ngoài trung tâm không được xem liên hệ và tài khoản: máy chủ để trống thì trang không hiện, không nói là “Chưa có”. */
-const accountTag = (a: Expert['account'] | null) => a && <Tag tone={ACCOUNT[a][1]}>{ACCOUNT[a][0]}</Tag>;
-const ACCOUNT: Record<Expert['account'], [string, Tone]> = {none: ['Chưa có tài khoản', 'amber'], invited: ['Đã gửi lời mời', 'blue'], expired: ['Lời mời hết hạn', 'amber'], linked: ['Đang dùng', 'green'], suspended: ['Đang khóa', 'red']};
+const accountTag = (a: Expert['account']) => a && <Tag tone={ACCOUNT[a][1]}>{ACCOUNT[a][0]}</Tag>;
+const ACCOUNT: Record<NonNullable<Expert['account']>, [string, Tone]> = {none: ['Chưa có tài khoản', 'amber'], invited: ['Đã gửi lời mời', 'blue'], expired: ['Lời mời hết hạn', 'amber'], linked: ['Đang dùng', 'green'], suspended: ['Đang khóa', 'red']};
 const sectorOptions = Object.entries(DIMS.sector.items).map(([value, label]) => ({value, label}));
 const fields = (twin: boolean): Field[] => [{name: 'name', label: 'Họ tên, học hàm, học vị', rule: {required: true}}, {name: 'phone', label: 'Số điện thoại', rule: {like: 'phone'}}, {name: 'email', label: 'Email', kind: 'email', rule: {like: 'email'}}, {name: 'title', label: 'Chức danh'}, {name: 'org', label: 'Đơn vị'}, {name: 'field', label: 'Chuyên môn'}, {name: 'sectors', label: 'Lĩnh vực chấm được', kind: 'checks', options: sectorOptions, rule: {required: true}},
   ...(twin ? [{name: 'twin', label: 'Đây là người khác, chỉ trùng tên và đơn vị', kind: 'agree', rule: {required: true}} as const] : [])];
