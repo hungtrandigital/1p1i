@@ -3,7 +3,7 @@ import type {ApiError} from '../api/client.ts';
 import {drafts, session} from '../app.ts';
 import {FIELD_LABELS} from '../rules/cases.ts';
 import {draftText, orphans, rebase, same, type Pending, type Seen, type Values} from '../rules/drafts.ts';
-import {check, explain, prepare, signOn, unsure, type Rule} from '../rules/submit.ts';
+import {check, explain, oneLine, prepare, signOn, unsure, type Rule} from '../rules/submit.ts';
 import {Dialog, settle, toast} from './bits.tsx';
 import {asError, useDrafts} from './hooks.ts';
 
@@ -106,7 +106,7 @@ export function CommandForm<T>({command: c, tone = 'primary', dialog = false, pa
       : <div key={f.name} className="field"><label htmlFor={uid + f.name}>{f.label}{(f.optional ?? (!f.rule?.required && f.kind !== 'select')) && <span className="muted"> (tùy chọn)</span>}</label>
         {f.kind === 'area' ? <textarea id={uid + f.name} {...wires(f)} value={values[f.name] ?? ''} onChange={e => change(f.name, e.target.value)} />
           : f.kind === 'select' ? <select id={uid + f.name} {...wires(f)} value={values[f.name] ?? ''} onChange={e => change(f.name, e.target.value)}>{f.blank !== undefined && <option value="">{f.blank}</option>}{f.options?.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
-          : <input id={uid + f.name} {...wires(f)} type={f.kind === 'number' ? 'text' : f.kind ?? 'text'} inputMode={f.kind === 'number' ? 'numeric' : undefined} autoComplete="off" value={values[f.name] ?? ''} onChange={e => change(f.name, e.target.value)} />}
+          : <input id={uid + f.name} {...wires(f)} type={f.kind === 'number' ? 'text' : f.kind ?? 'text'} inputMode={f.kind === 'number' ? 'numeric' : undefined} autoComplete="off" value={values[f.name] ?? ''} onChange={e => change(f.name, oneLine(e.target.value))} />}
         {f.hint && <small className="hint" id={uid + f.name + '-hint'}>{f.hint}</small>}{error(f.name)}</div>)}
     {c.file && <div className="field"><label htmlFor={uid + 'file'}>{c.file.label}</label><input type="file" id={uid + 'file'} ref={picker} accept={c.file.accept} {...wires({name: 'file', hint: c.file.hint})} onChange={() => setErrors(({file: _, ...rest}) => rest)} /><small className="hint" id={uid + 'file-hint'}>{c.file.hint}</small>{error('file')}</div>}
     {draft?.note && fields.length > 0 && <p className="error" role="alert">{draft.note}</p>}

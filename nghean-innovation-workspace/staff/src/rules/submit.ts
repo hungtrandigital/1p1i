@@ -15,6 +15,8 @@ const MESSAGE: Record<string, string> = {
   required: 'Hãy điền mục này.', minLength: 'Cần viết rõ hơn, ít nhất 10 ký tự.', maxLength: 'Nội dung quá dài.', format: 'Chưa đúng định dạng.', enum: 'Hãy chọn một mục.', pattern: 'Hãy điền mục này.', unchanged: 'Nội dung chưa có thay đổi nào.',
   too_few: 'Chưa đủ số lượng tối thiểu.', not_available: 'Lựa chọn này không còn dùng được. Hãy chọn lại.', closed: 'Bài toán này không còn nhận hồ sơ.', empty: 'Tệp trống.', not_found: 'Không tìm thấy mục đã chọn.', minimum: 'Số quá nhỏ.', maximum: 'Số quá lớn.',
 };
+/* Ô một dòng: chữ dán từ bảng tính hay Word hay kèm tab, xuống dòng hoặc ký tự ẩn mà máy chủ không nhận. */
+export const oneLine = (v: string) => v.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
 export function check(rule: Rule, value: string): string | null {
   const v = value.trim();
   if (!v) return rule.required ? MESSAGE.required! : null;
