@@ -36,10 +36,11 @@ function browser(srv, hostname = 'localhost') {
       const p = JSON.parse(body); if (p.user !== srv.me.id) return out(409, {error: 'account_changed'}); if (p.rev !== srv.rev) return out(409, {error: 'state_conflict'});
       srv.state = p.state; srv.puts++; srv.rev++; if (srv.loseReply) { srv.loseReply = false; srv.down = srv.downAfter || 0; throw new Error('mất phản hồi'); } return out(200, {rev: srv.rev});
     }
+    const mine = srv.expert && await srv.expert(key, body && JSON.parse(body)); if (mine) { if (mine.cut) throw new Error('mất phản hồi'); return out(...mine); }
     return out(404, {error: 'not_found'});
   };
   const localStorage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k)};
-  const api = vm.runInNewContext(source + ';({get db(){return db},get remote(){return remote},connect,pull,change,execute,findCase,findProblem,findActor,outdated,aiFindings,MOVED,CRITERIA,DIMS,loadStore,bulk:globalThis.bulk})', {console, TextEncoder, localStorage, fetch, location: {protocol: 'https:', hostname}});
+  const api = vm.runInNewContext(source + ';({get db(){return db},get remote(){return remote},connect,pull,change,execute,findCase,findProblem,findActor,outdated,aiFindings,MOVED,manage,accountState,hasAccount,sheetKey,standIn,verify,serial,drop(){remote=null;db=undefined},expertTasks,CRITERIA,DIMS,loadStore,bulk:globalThis.bulk})', {console, TextEncoder, setTimeout, localStorage, fetch, location: {protocol: 'https:', hostname}});
   /* Như trang thật: base là kho lúc người dùng nhìn thấy trang. */
   const run = (who, cmd, id, p, base = api.db, op) => api.change(() => api.outdated(base, cmd, id) ? api.MOVED : api.execute(cmd, id, p, api.findActor(who)), op, JSON.stringify(p));
   return {api, store, run};
@@ -106,7 +107,7 @@ test('mất mạng khi lưu: báo lỗi và trả dữ liệu về như cũ', as
   assert.equal(a.api.findCase('p-u1-x1').status, 'received');
   srv.fail = () => ({status: 401});
   assert.match((await a.run('coord', 'startReview', 'p-u1-x1')).error, /Đăng nhập lại/);
-  srv.fail = null;
+  srv.fail = null; await a.api.connect();
   assert.equal((await a.run('coord', 'startReview', 'p-u1-x1')).error, undefined);
 });
 
@@ -364,4 +365,102 @@ test('máy chủ khôi phục bản sao lưu cũ: trang đang mở bỏ nội du
   v(2, 'ĐÃ MẤT'); await a.api.pull(); assert.equal(a.api.findCase('p-u1-x1').versions.length, 2);
   Object.assign(srv, saved); srv.submissions = [from('u1', [idea({submission: {...idea().submission, data: {title: 'BẢN1'}}})])];
   await a.api.pull(); assert.deepEqual(copy(a.api.findCase('p-u1-x1').versions.map(x => x.data.title)), ['BẢN1']); assert.equal(JSON.stringify(srv.state).includes('"n":2'), false);
+});
+
+/* ---------- Tài khoản chuyên gia ---------- */
+const SHEET = api => ({recommend: 'approved', comment: '', ...Object.fromEntries(api.CRITERIA.flatMap(k => [['s_' + k.id, '4'], ['r_' + k.id, 'Căn cứ đủ dài để hợp lệ']]))});
+/* Máy chủ giả cho một chuyên gia: hồ sơ x1 được giao, trả đúng những ô có trong hợp đồng. */
+const expertServer = (over = {}) => {
+  const srv = fakeServer(), calls = [], a = {expert: 'ex3', state: 'pending', at: '2026-12-20T00:00:00.000Z'}, cs = {id: 'p-u1-x1', code: 'SK-1', source: 'portal', problemId: '', status: 'evaluating', statusAt: '2026-12-20T00:00:00.000Z', extraDays: 0, author: {name: 'Tác giả', org: 'Trường'}, cls: {sector: 'Giáo dục'},
+    evalSetup: {weights: {fit: 20, impact: 20, novelty: 20, feasible: 20, scale: 20}, version: 1}, versions: [{n: 1, at: '2026-12-19T00:00:00.000Z', data: {title: 'HỒ SƠ', problem: 'P'}}], assignments: [a], rounds: [], ...over};
+  srv.me = {id: 'e1', name: 'Chuyên gia', staff: false, expert: 'ex3'}; srv.calls = calls; srv.own = {rev: 1, cs, a, person: {id: 'ex3', role: 'expert', status: 'active', name: 'Chuyên gia', title: '', org: '', field: '', sectors: ['Giáo dục'], email: ''}};
+  const state = () => ({user: 'e1', expert: 'ex3', rev: srv.own.rev, state: {v: 2, experts: [srv.own.person], config: {weights: cs.evalSetup.weights, sla: {evaluating: 10}, ai: false}, cases: srv.own.gone ? [] : [cs], problems: [], log: [], ops: []}});
+  srv.expert = (key, p) => {
+    calls.push(key + (p ? ' ' + p.name : '')); if (srv.refuse) return srv.refuse;
+    if (key === 'GET /api/expert/state') return [200, state()]; if (key !== 'POST /api/expert/action') return null;
+    srv.sent = p; if (p.user !== 'e1') return [409, {error: 'account_changed'}]; let at;
+    if (p.name === 'acceptReview') a.state = 'accepted';
+    if (p.name === 'saveDraft') { a.draft = p.payload; at = a.draftAt = 'GIỜ MÁY CHỦ'; }
+    if (p.name === 'submitReview') { if (a.state !== 'submitted') srv.written = (srv.written || 0) + 1; a.state = 'submitted'; a.review = {scores: Object.fromEntries(Object.keys(cs.evalSetup.weights).map(k => [k, {score: 4, reason: p.payload['r_' + k]}])), recommend: 'approved', comment: '', at: '2026-12-22T00:00:00.000Z'}; srv.own.rev++; }
+    if (srv.loseReply) { srv.loseReply--; return {cut: true}; }
+    const {rev, state: own} = state(); return [200, {at, rev, state: own}]; // đúng hợp đồng: phản hồi thao tác không kèm user, expert
+  };
+  return srv;
+};
+test('chuyên gia: chỉ gọi API chuyên gia, không có vai trò cán bộ, đi hết luồng chấm', async () => {
+  const srv = expertServer(), keys = []; srv.fail = k => { keys.push(k); return null; }; const t = browser(srv, 'portal.example.test'), {api} = t; t.store.set('innovationworks-admin-v1', JSON.stringify({v: 2, cases: []}));
+  await api.connect(); assert.equal(api.findActor('coord'), undefined); assert.equal(api.findActor('ex1'), undefined); assert.equal(api.expertTasks('ex3').length, 1);
+  assert.ok((await t.run('coord', 'closeCase', 'p-u1-x1', {kind: 'done', reason: 'Lý do đủ dài để đóng'})).error);
+  const c = () => api.findCase('p-u1-x1'), sheet = () => api.sheetKey(c(), c().assignments[0]);
+  assert.ok((await t.run('ex3', 'acceptReview', c().id, {sheet: 'cũ'})).error); assert.equal((await t.run('ex3', 'acceptReview', c().id, {sheet: sheet()})).error, undefined);
+  const saved = await t.run('ex3', 'saveDraft', c().id, {...SHEET(api), sheet: sheet(), base: ''}); assert.equal(saved.at, 'GIỜ MÁY CHỦ'); assert.equal(c().assignments[0].draftAt, 'GIỜ MÁY CHỦ');
+  const n = srv.calls.length, bad = await t.run('ex3', 'submitReview', c().id, {...SHEET(api), r_fit: '', sheet: sheet()}); assert.equal(bad.at, 'r_fit'); assert.equal(srv.calls.length, n, 'phiếu thiếu không gửi lên máy chủ');
+  assert.equal((await t.run('ex3', 'submitReview', c().id, {...SHEET(api), sheet: sheet(), base: 'GIỜ MÁY CHỦ'})).error, undefined); assert.equal(c().assignments[0].state, 'submitted');
+  assert.deepEqual([...new Set(keys)].sort(), ['GET /api/expert/state', 'GET /api/me', 'POST /api/expert/action']); assert.deepEqual([...t.store.keys()], ['innovationworks-admin-v1'], 'không ghi gì vào trình duyệt');
+});
+test('chuyên gia: mất phản hồi thì tự gửi lại một lần, vẫn chỉ một phiếu; mất cả hai lần thì báo chưa rõ', async () => {
+  const srv = expertServer(), t = browser(srv), id = 'p-u1-x1'; srv.own.a.state = 'accepted'; await t.api.connect(); const p = () => ({...SHEET(t.api), sheet: srv.own.a.at + '|1'});
+  srv.loseReply = 1; assert.equal((await t.run('ex3', 'saveDraft', id, p())).error, undefined);
+  srv.loseReply = 2; const r = await t.run('ex3', 'submitReview', id, p()); assert.equal(r.unsure, true); assert.equal((await t.run('ex3', 'submitReview', id, p())).error, undefined); assert.equal(srv.written, 1);
+});
+test('chuyên gia: máy chủ từ chối thì báo đúng lý do và tải lại; bị gỡ quyền giữa phiên thì đánh dấu để khóa trang', async () => {
+  const srv = expertServer(), t = browser(srv), id = 'p-u1-x1'; srv.own.a.state = 'accepted'; await t.api.connect(); const p = {...SHEET(t.api)}, real = srv.expert, say = async (status, error, more) => { srv.expert = (k, b) => k.startsWith('POST') ? [status, {error, ...more}] : real(k, b); return t.run('ex3', 'submitReview', id, p); };
+  assert.equal((await say(409, 'draft_newer')).newer, true); assert.equal((await say(400, 'sheet', {field: 'r_impact'})).at, 'r_impact'); assert.match((await say(403, 'own_case')).error, /tác giả/); assert.equal(t.api.remote.out, undefined);
+  srv.own.gone = true; assert.match((await say(404, 'case')).error, /không còn được giao/); assert.equal(t.api.findCase(id), undefined);
+  srv.expert = () => [403, {error: 'expert_only'}]; await assert.rejects(t.api.serial(t.api.pull)); assert.equal(t.api.remote.out, 'gone');
+});
+test('chuyên gia là tác giả hồ sơ: không xác nhận được, vẫn khai báo xung đột được', async () => {
+  const srv = expertServer({own: true}), t = browser(srv); await t.api.connect(); assert.match((await t.run('ex3', 'acceptReview', 'p-u1-x1', {})).error, /tác giả/); assert.equal((await t.run('ex3', 'recuse', 'p-u1-x1', {reason: 'Tôi là tác giả của hồ sơ'})).error, undefined); assert.equal(srv.sent.name, 'recuse');
+});
+test('cán bộ: trạng thái lời mời, tạo và gỡ; máy chủ không có danh sách tài khoản thì trang vẫn dùng được', async () => {
+  const soon = new Date(Date.now() + 864e5).toISOString(), srv = fakeServer(samples), by = {}; let list = [];
+  srv.expert = (key, p) => { if (key === 'GET /api/expert-accounts') return [200, {accounts: list}]; by[key] = p; if (key === 'POST /api/expert-invites') { list = [{expert: p.expert, account: null, invite: {state: 'pending', expiresAt: soon}}]; srv.rev++; return [200, {token: 'MÃ', expiresAt: soon}]; } if (key === 'POST /api/expert-accounts/unlink') { list = [{expert: p.expert, account: null, invite: null, unlinkedAt: soon}]; srv.rev++; return [200, {ok: true}]; } };
+  const a = browser(srv); await a.api.connect(); assert.equal(a.api.accountState('ex1'), 'none');
+  const r = await a.api.manage('/expert-invites', 'ex1'); assert.equal(r.token, 'MÃ'); assert.deepEqual(copy(by['POST /api/expert-invites']), {user: 's1', expert: 'ex1'}); assert.equal(a.api.accountState('ex1'), 'pending'); assert.equal(JSON.stringify([a.api.db, [...a.api.remote.accounts]]).includes('MÃ'), false);
+  assert.equal(a.api.accountState('ex1', Date.parse(soon) + 1), 'expired'); list = [{expert: 'ex1', account: {name: 'A', email: 'a'}, invite: null}, {expert: 'ex2', account: null, invite: {state: 'revoked', expiresAt: soon}}]; assert.equal((await a.api.pull()).changed, true);
+  assert.deepEqual([a.api.accountState('ex1'), a.api.hasAccount('ex1'), a.api.accountState('ex2')], ['linked', true, 'revoked']); await a.api.manage('/expert-accounts/unlink', 'ex1'); assert.equal(a.api.accountState('ex1'), 'unlinked');
+  srv.expert = null; await a.api.pull(); assert.equal(a.api.remote.accounts, null); assert.equal((await a.run('coord', 'addNote', 'm1', {note: 'Vẫn làm việc được'})).error, undefined); assert.equal(a.api.remote.expert, undefined);
+});
+test('phiếu cán bộ nhập thay: chỉ đánh dấu khi dùng kho chung và phiếu không do tài khoản chuyên gia gửi', async () => {
+  const sheet = {state: 'submitted'}, t = browser(fakeServer(samples)); await t.api.connect();
+  assert.deepEqual([t.api.standIn(sheet), t.api.standIn({...sheet, via: 'account'}), t.api.standIn({state: 'accepted'})], [true, false, false]);
+  const bare = fakeServer(); bare.fail = () => ({status: 404}); const local = browser(bare, 'localhost'); await local.api.connect(); assert.equal(local.api.remote, null); assert.equal(local.api.standIn(sheet), false);
+});
+test('chuyên gia: lý do tạm ngừng tối đa 500 ký tự, đổi quá nhiều lần thì được báo rõ', async () => {
+  const srv = expertServer(), t = browser(srv); await t.api.connect(); const n = srv.calls.length;
+  assert.match((await t.run('ex3', 'pauseExpert', 'ex3', {reason: 'x'.repeat(501)})).error, /500/); assert.equal(srv.calls.length, n);
+  srv.refuse = [429, {error: 'too_many'}]; assert.match((await t.run('ex3', 'pauseExpert', 'ex3', {reason: 'Đi công tác hai tuần'})).error, /một giờ/);
+});
+test('người khác lưu chen năm lần liên tiếp: thao tác vẫn được lưu, không phải bấm lại', async () => {
+  const srv = fakeServer(samples), t = browser(srv); await t.api.connect(); let left = 5; srv.fail = k => { if (k === 'PUT /api/admin-state' && left) { left--; srv.rev++; } return null; };
+  assert.equal((await t.run('coord', 'addNote', 'm1', {note: 'Ghi chú lúc đông người'})).error, undefined); assert.equal(left, 0);
+});
+/* Trang phải bỏ dữ liệu khi trình duyệt không còn đúng người đã mở nó. */
+const watch = async (srv, change) => { const t = browser(srv); await t.api.connect(); change(srv); return t.api; };
+const refuseAll = (srv, status, error) => { srv.expert = k => k.includes('/expert/') ? [status, {error}] : null; };
+test('chuyên gia: đăng xuất, đổi người và mất quyền được phân biệt đúng', async () => {
+  let a = await watch(expertServer(), s => { s.me = null; }); await a.verify(); assert.equal(a.remote.out, 'ended');
+  a = await watch(expertServer(), s => { s.me = null; refuseAll(s, 401, 'auth'); }); await a.serial(a.pull).catch(() => {}); assert.equal(a.remote.out, 'ended');
+  // Người dùng thường đăng nhập sau: máy chủ cũng trả expert_only, nhưng không phải chuyên gia cũ mất quyền.
+  a = await watch(expertServer(), s => { s.me = {id: 'u9', name: 'Khác', staff: false}; refuseAll(s, 403, 'expert_only'); }); await a.serial(a.pull).catch(() => {}); assert.equal(a.remote.out, 'switched');
+  a = await watch(expertServer(), s => { const real = s.expert; s.me = {id: 'e2', staff: false, expert: 'ex4'}; s.expert = async (k, p) => { const r = await real(k, p); return r?.[1].user ? [200, {...r[1], user: 'e2'}] : r; }; });
+  await assert.rejects(a.serial(a.pull)); assert.equal(a.remote.out, 'switched');
+  a = await watch(expertServer(), s => { s.me = {...s.me, expert: undefined}; refuseAll(s, 403, 'expert_only'); }); await a.verify(); assert.equal(a.remote.out, 'gone');
+});
+test('cán bộ: đăng xuất và đổi người cũng được nhận ra; bị từ chối một thao tác thì trang vẫn mở', async () => {
+  let a = await watch(fakeServer(samples), s => { s.me = null; }); await a.verify(); assert.equal(a.remote.out, 'ended');
+  a = await watch(fakeServer(samples), s => { s.me = {id: 's9', name: 'Cán bộ khác', staff: true}; }); await a.verify(); assert.equal(a.remote.out, 'switched');
+  a = await watch(fakeServer(samples), s => { s.me = {...s.me, staff: false}; }); await a.verify(); assert.equal(a.remote.out, 'gone');
+  a = await watch(fakeServer(samples), s => { s.fail = k => k.startsWith('PUT') && {status: 403}; });
+  assert.ok((await a.change(() => a.execute('addNote', 'm1', {note: 'Bị từ chối một lần'}, a.findActor('coord')), 'op', '')).error); assert.equal(a.remote.out, undefined);
+});
+test('mất mạng không làm khóa trang, trừ khi trang được mở lại bằng nút Back', async () => {
+  const srv = expertServer(), a = await watch(srv, s => { s.fail = () => ({}); }); await a.verify(); assert.equal(a.remote.out, undefined); await a.verify(true); assert.equal(a.remote.out, 'ended');
+});
+test('hai lượt kiểm phiên sát nhau, trang khóa ngay sau lượt đầu: lượt sau và việc đang chờ không chạy trên phiên đã bỏ', async () => {
+  for (const strict of [false, true]) {
+    const srv = fakeServer(samples), a = await watch(srv, s => { s.me = null; }), keys = []; srv.fail = k => { keys.push(k); return null; };
+    const first = a.verify(strict).then(() => { assert.equal(a.remote.out, 'ended'); a.drop(); }), second = a.verify(true), save = a.change(() => a.execute('addNote', 'm1', {note: 'Đang chờ lưu'}, a.findActor('coord')), 'op', '');
+    await first; await second; assert.match((await save).error, /Đăng nhập lại/); assert.deepEqual(keys, ['GET /api/me']);
+  }
 });
