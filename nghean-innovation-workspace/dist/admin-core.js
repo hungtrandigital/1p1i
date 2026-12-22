@@ -245,12 +245,14 @@ async function request(method, path, body) {
   try { return await res.json(); } catch (e) { throw fail(0); }
 }
 const switched = e => e.code === 'account_changed';
-const explain = e => switched(e) ? 'Trình duyệt đã chuyển sang tài khoản khác. Tải lại trang rồi làm tiếp.' : ({0: 'Mất kết nối với máy chủ.', 401: 'Phiên đăng nhập đã hết. Đăng nhập lại ở cổng rồi mở lại trang này.', 403: 'Tài khoản này không có quyền vào trang quản trị.', 409: 'Nhiều người đang lưu cùng lúc. Thử lại sau ít giây.', 413: 'Kho dữ liệu đã đầy. Báo người vận hành.'})[e.status] || 'Máy chủ chưa xử lý được yêu cầu.';
+const explain = e => switched(e) ? 'Trình duyệt đã chuyển sang tài khoản khác. Tải lại trang rồi làm tiếp.' : ({0: 'Mất kết nối với máy chủ.', 401: 'Phiên đăng nhập đã hết. Đăng nhập lại ở cổng rồi mở lại trang này.', 404: 'Máy chủ chưa sẵn sàng cho trang quản trị. Báo người vận hành.', 403: 'Tài khoản này không có quyền vào trang quản trị.', 409: 'Nhiều người đang lưu cùng lúc. Thử lại sau ít giây.', 413: 'Kho dữ liệu đã đầy. Báo người vận hành.'})[e.status] || 'Máy chủ chưa xử lý được yêu cầu.';
 const serial = job => (queue = queue.then(job, job));
+/* Kho trong trình duyệt chỉ dùng trên máy phát triển. Trên trang thật, thiếu máy chủ là lỗi. */
+const isLocal = () => location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname || '');
 async function connect() {
   if (location.protocol === 'file:') return loadStore();
   let me;
-  try { me = await request('GET', '/me'); } catch (e) { if (e.status === 404) return loadStore(); throw e; }
+  try { me = await request('GET', '/me'); } catch (e) { if (e.status === 404 && isLocal()) return loadStore(); throw e; }
   if (!me.user) throw fail(401);
   if (!me.user.staff) throw fail(403);
   remote = {rev: 0, user: me.user.id, account: me.user.name || me.user.email, warning: ''};
@@ -298,24 +300,27 @@ const targetIn = (store, name, id) => { const on = COMMANDS[name]?.on; return on
 /* base là kho lúc người dùng nhìn thấy trang: mục đang sửa đã khác thì dừng, để không duyệt hay ghi đè thứ họ chưa xem. */
 /* Ghi chú nội bộ chỉ thêm vào cuối, không đổi thứ người dùng đang duyệt. */
 const face = x => JSON.stringify(x, (k, v) => k === 'notes' ? undefined : v);
-const outdated = (base, name, id) => !!remote && !INDEPENDENT.includes(name) && face(targetIn(base, name, id)) !== face(targetIn(db, name, id));
+const differs = (base, name, id) => !!remote && face(targetIn(base, name, id)) !== face(targetIn(db, name, id));
+const outdated = (base, name, id) => !INDEPENDENT.includes(name) && differs(base, name, id);
 const MOVED = {error: 'Người khác hoặc tác giả vừa thay đổi mục này. Bạn cần xem bản mới trước khi làm tiếp.', moved: true};
 /* Chạy thao tác rồi lưu. Người khác vừa lưu trước: tải bản mới và chạy lại đúng thao tác đó, không ghi đè.
-   op: mã của một lần gửi, lưu cùng thay đổi. Mất phản hồi rồi gửi lại thì nhận ra là đã lưu, không tạo hai lần. */
+   op: mã của một lần gửi, lưu cùng thay đổi. Mất phản hồi rồi gửi lại thì nhận ra là đã lưu, không tạo hai lần.
+   sent: nội dung của lần gửi. Lần đã lưu có nội dung khác thì trả changed, để không báo nhầm phần sửa thêm là đã lưu. */
+const mark = s => { let h = 5381; for (const ch of String(s ?? '')) h = (h * 33 ^ ch.codePointAt(0)) >>> 0; return h.toString(36); };
 const doneBefore = op => op && db.ops?.find(x => x.op === op);
-function change(run, op) {
+function change(run, op, sent) {
   if (!remote) return Promise.resolve(run());
   return serial(async () => {
     for (let i = 0; i < 4; i++) {
-      const old = doneBefore(op); if (old) return {ok: true, label: old.label, id: old.id, repeated: true};
+      const old = doneBefore(op); if (old) return {...old.result, repeated: true, changed: old.sent !== mark(sent)};
       const base = db; let r, next;
       try { db = clone(base); r = run(); next = db; } finally { db = base; }
       if (r.error) return r;
-      if (op) next.ops = [...(next.ops || []), {op, id: r.id, label: r.label}].slice(-200);
+      if (op) next.ops = [...(next.ops || []), {op, sent: mark(sent), result: r}].slice(-200);
       try { const {rev} = await request('PUT', '/admin-state', {user: remote.user, rev: remote.rev, state: next}); db = next; remote.rev = rev; return r; }
       catch (e) {
         if (switched(e)) return {error: explain(e)};
-        try { await pull(); } catch (e2) { return {error: explain(e2) + ' Chưa rõ thao tác đã được lưu chưa. Khi có kết nối, bấm lại: thao tác không bị ghi hai lần.'}; }
+        try { await pull(); } catch (e2) { return {error: explain(e2) + ' Chưa rõ thao tác đã được lưu chưa. Khi có kết nối, bấm lại: thao tác không bị ghi hai lần.', unsure: true}; }
         if (e.status !== 409 && !doneBefore(op)) return {error: explain(e) + ' Thao tác chưa được lưu, bạn có thể làm lại.'};
       }
     }
@@ -569,6 +574,7 @@ function readExpert(p, self) {
   return {data};
 }
 const canPurge = c => c.status === 'closed' && c.source !== 'sample' && !c.purged && !c.authorGone && !c.decision && !c.records.length && !(c.rounds || []).some(r => r.decision);
+const NEWER = {error: 'Tab hoặc máy khác đã lưu một bản nháp mới hơn. Mở lại hồ sơ để xem bản đó.', newer: true};
 const COMMANDS = {
   createExpert: {on: 'new', roles: ['coord'], label: 'Thêm chuyên gia', run(_, p) {
     const {data, ...stop} = readExpert(p); if (!data) return stop;
@@ -652,9 +658,10 @@ const COMMANDS = {
   saveDraft: {on: 'case', roles: ['expert'], from: ['evaluating'], label: 'Lưu nháp phiếu đánh giá', run(c, p, actor) {
     const a = assignmentOf(c, actor);
     const stop = sheetError(c, a, p, 'Chỉ lưu nháp khi đang chấm.'); if (stop) return {error: stop};
-    if (p.base !== undefined && p.base !== (a.draftAt || '')) return {error: 'Tab khác đã lưu một bản nháp mới hơn.', newer: true};
+    if (p.base !== undefined && p.base !== (a.draftAt || '')) return NEWER;
     a.draft = Object.fromEntries([...CRITERIA.flatMap(k => ['s_' + k.id, 'r_' + k.id]), 'recommend', 'comment'].map(k => [k, text(p[k])]));
     a.draftAt = new Date().toISOString();
+    return {at: a.draftAt};
   }},
   createCase: {on: 'new', roles: ['coord'], label: 'Nhập hồ sơ nộp trực tiếp', run(_, p) {
     if (text(p.title).length < 5) return {error: 'Tên sáng kiến cần ít nhất 5 ký tự.'};
@@ -727,6 +734,7 @@ const COMMANDS = {
   submitReview: {on: 'case', roles: ['expert'], from: ['evaluating'], label: 'Gửi phiếu đánh giá', run(c, p, actor) {
     const a = assignmentOf(c, actor);
     const stop = sheetError(c, a, p, 'Cần xác nhận không xung đột lợi ích trước khi chấm.'); if (stop) return {error: stop};
+    if (p.base !== undefined && p.base !== (a.draftAt || '')) return NEWER; // phiếu gửi đi không sửa được nữa
     const sheet = readSheet(p); if (sheet.error) return sheet;
     delete a.draft; delete a.draftAt; a.state = 'submitted'; a.review = {...sheet.review, at: new Date().toISOString()};
   }},
@@ -872,7 +880,7 @@ function execute(name, id, payload, actor) {
   addLog(actor.id, done?.id || 'config', done ? done.code || done.name : 'Cấu hình', k.label, result.detail);
   if (remote) for (const l of db.log.slice(logged)) if (l.actor === actor.id) l.account = remote.account;
   persist();
-  return {ok: true, label: k.label, id: done?.id};
+  return {ok: true, label: k.label, id: done?.id, ...(result.at && {at: result.at})};
 }
 
 /* Một thao tác cho nhiều hồ sơ: từng hồ sơ được kiểm riêng, hồ sơ vừa đổi so với bản đang nhìn thấy thì bỏ qua. */

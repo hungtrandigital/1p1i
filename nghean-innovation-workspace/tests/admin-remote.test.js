@@ -6,7 +6,7 @@ const copy = v => JSON.parse(JSON.stringify(v));
 
 /* Máy chủ giả theo đúng hợp đồng: rev phải khớp, lệch thì 409. */
 const fakeServer = state => ({rev: state ? 1 : 0, state: state ? copy(state) : null, submissions: [], me: {id: 's1', name: 'Cán bộ A', staff: true}, puts: 0, fail: null, before: null});
-function browser(srv) {
+function browser(srv, hostname = 'localhost') {
   const store = new Map();
   const fetch = async (url, {method, body}) => {
     const key = method + ' ' + url, out = (status, data) => ({ok: status < 400, status, headers: {get: () => 'application/json'}, json: async () => copy(data)});
@@ -23,9 +23,9 @@ function browser(srv) {
     return out(404, {error: 'not_found'});
   };
   const localStorage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k)};
-  const api = vm.runInNewContext(source + ';({get db(){return db},get remote(){return remote},connect,pull,change,execute,findCase,findProblem,findActor,outdated,aiFindings,MOVED,loadStore,bulk:globalThis.bulk})', {console, TextEncoder, localStorage, fetch, location: {protocol: 'https:'}});
+  const api = vm.runInNewContext(source + ';({get db(){return db},get remote(){return remote},connect,pull,change,execute,findCase,findProblem,findActor,outdated,aiFindings,MOVED,loadStore,bulk:globalThis.bulk})', {console, TextEncoder, localStorage, fetch, location: {protocol: 'https:', hostname}});
   /* Như trang thật: base là kho lúc người dùng nhìn thấy trang. */
-  const run = (who, cmd, id, p, base = api.db, op) => api.change(() => api.outdated(base, cmd, id) ? api.MOVED : api.execute(cmd, id, p, api.findActor(who)), op);
+  const run = (who, cmd, id, p, base = api.db, op) => api.change(() => api.outdated(base, cmd, id) ? api.MOVED : api.execute(cmd, id, p, api.findActor(who)), op, JSON.stringify(p));
   return {api, store, run};
 }
 const idea = (over = {}, data = {}) => ({id: 'x1', submitted: '22/12/2026', submission: {version: 1, at: new Date().toISOString(), author: {name: 'A', email: 'a@example.com'}, data: {title: 'T', problem: 'P', solution: 'S', challenge: 'na1', ...data}}, ...over});
@@ -259,4 +259,33 @@ test('ngày máy chủ ghi và ngày tác giả khai được phân biệt', asy
   const day = '2026-12-01T00:00:00.000Z', sub = x => idea({submission: {...idea().submission, at: day, ...x}});
   const srv = fakeServer(); srv.submissions = [from('u1', [sub({})]), from('u2', [sub({receivedAt: day})])]; const a = browser(srv); await a.api.connect();
   const v = id => a.api.findCase(id).versions[0]; assert.deepEqual([v('p-u1-x1').claimedAt, v('p-u1-x1').sentAt, v('p-u2-x1').sentAt, v('p-u2-x1').claimedAt], [day, undefined, day, undefined]);
+});
+
+/* ---------- Lỗi của lượt review vòng hai ---------- */
+test('mất phản hồi: lần gửi sau có nội dung khác thì được báo, nội dung giống thì là đã lưu', async () => {
+  const srv = fakeServer(); srv.submissions = [from('u1', [idea()])]; const a = browser(srv); await a.api.connect();
+  const note = t => a.run('coord', 'addNote', 'p-u1-x1', {note: t}, a.api.db, 'op-1');
+  assert.ok((await note('')).error); srv.loseReply = true; const r = await note('Ghi chú đủ dài để lưu');
+  assert.deepEqual([r.ok, r.repeated, r.changed], [true, true, false], 'lần gửi trống trước đó không tính');
+  assert.equal((await note('Ghi chú đã sửa thêm sau đó')).changed, true); assert.equal(srv.state.cases[0].notes.length, 1);
+});
+test('gửi phiếu cũ khi máy khác đã lưu nháp mới hơn: dừng, nháp mới còn nguyên', async () => {
+  const srv = fakeServer(samples), a = browser(srv), b = browser(srv); await a.api.connect(); await a.run('ex1', 'acceptReview', 'm6', {}); await b.api.connect();
+  const sheet = t => ({...Object.fromEntries(['fit', 'novelty', 'feasible', 'impact', 'scale'].flatMap(k => [['s_' + k, '3'], ['r_' + k, t]])), recommend: 'approved', comment: ''});
+  const first = await a.run('ex1', 'saveDraft', 'm6', {...sheet('Căn cứ bản cũ ở máy A'), base: ''}); assert.ok(first.at);
+  await new Promise(r => setTimeout(r, 5)); await b.api.pull(); assert.ok((await b.run('ex1', 'saveDraft', 'm6', {...sheet('Căn cứ bản mới ở máy B'), base: first.at})).ok);
+  const sent = await a.run('ex1', 'submitReview', 'm6', {...sheet('Căn cứ bản cũ ở máy A'), base: first.at}); assert.equal(sent.newer, true);
+  const x = srv.state.cases.find(c => c.id === 'm6').assignments.find(x => x.expert === 'ex1'); assert.deepEqual([x.state, x.draft.r_fit], ['accepted', 'Căn cứ bản mới ở máy B']);
+});
+test('mất phản hồi khi lưu nháp và khi làm hàng loạt: trả đúng kết quả của lần đã lưu', async () => {
+  const srv = fakeServer(samples), a = browser(srv); await a.api.connect(); await a.run('ex1', 'acceptReview', 'm6', {});
+  Object.assign(srv, {loseReply: true, downAfter: 2}); const p = {comment: 'x', base: ''}; assert.equal((await a.run('ex1', 'saveDraft', 'm6', p, a.api.db, 'op-d')).unsure, true);
+  const again = await a.run('ex1', 'saveDraft', 'm6', p, a.api.db, 'op-d'); assert.equal(again.at, srv.state.cases.find(c => c.id === 'm6').assignments.find(x => x.expert === 'ex1').draftAt);
+  const seen = a.api.db, all = () => a.api.change(() => a.api.bulk(seen, 'startReview', ['m1', 'm9'], {}, a.api.findActor('coord')), 'op-b', 'k');
+  Object.assign(srv, {loseReply: true, downAfter: 0}); const r = await all(); assert.deepEqual([copy(r.failed), copy(r.moved)], [['m9'], []]);
+});
+test('trên tên miền thật, thiếu máy chủ là lỗi chứ không dùng kho trình duyệt', async () => {
+  for (const fail of [() => ({status: 404}), () => ({html: true})]) {
+    const srv = fakeServer(); srv.fail = fail; const a = browser(srv, 'portal.example.test'); await assert.rejects(a.api.connect()); assert.equal(a.store.size, 0);
+  }
 });

@@ -358,6 +358,7 @@ function sheetPanel(c, a) {
   const w = c.evalSetup.weights, old = a.draft || {};
   return `<section class="panel"><div class="split"><h2 id="sheet-title" tabindex="-1">Phiếu đánh giá</h2>${askButton('recuse', c.id, 'Khai báo xung đột', 'quiet')}</div><p class="hint">Chấm từ 0 đến 5 theo nội dung hồ sơ. Căn cứ cần ít nhất ${REASON_MIN} ký tự.</p><form data-cmd="submitReview" data-id="${esc(c.id)}" data-sheet="${esc(sheetKey(c, a))}" data-saved="${esc(a.draftAt || '')}" data-had="${a.draft ? 1 : ''}" novalidate>${CRITERIA.map(k => `<fieldset class="criterion"><legend>${k.name} <span class="muted">${w[k.id]}%</span></legend><p>${k.desc}</p><div class="scale">${SCALE.map((s, i) => `<label title="${s}"><input type="radio" name="s_${k.id}" value="${i}" aria-label="${i}, ${s}" ${old['s_' + k.id] === String(i) ? 'checked' : ''}><span>${i}</span></label>`).join('')}<span class="level" data-level="${k.id}"></span></div>${area('r_' + k.id, 'Căn cứ', 'Dẫn nội dung trong hồ sơ làm căn cứ cho mức điểm', old['r_' + k.id])}</fieldset>`).join('')}${select('recommend', 'Khuyến nghị chung', Object.entries(OUTCOME), old.recommend, 'Chọn khuyến nghị')}${area('comment', 'Ý kiến khác (tùy chọn)', '', old.comment)}<p class="error" id="sheet-error" role="alert"></p><div class="sheet-bar"><p><b data-total></b><small data-saved-text></small></p><div class="row"><button type="button" class="btn secondary" data-act="draft">Lưu nháp</button><button class="btn primary">Xem lại và gửi</button></div></div></form></section>`;
 }
+const OVER = ' <button type="button" class="btn secondary" data-act="draft-over">Lưu đè bằng bản đang mở</button>';
 const sheetForm = () => $('#main form[data-cmd=submitReview]');
 const sheetData = f => ({...Object.fromEntries(new FormData(f)), sheet: f.dataset.sheet});
 const setText = (el, v) => { if (el.textContent !== v) el.textContent = v; };
@@ -373,16 +374,19 @@ function sheetStatus(f = sheetForm()) {
   setText($('[data-saved-text]'), `Xong ${s.done}/${CRITERIA.length} tiêu chí · ` + (f.dataset.unsaved ? 'Có thay đổi chưa lưu' : f.dataset.saved ? 'Đã lưu nháp ' + moment(f.dataset.saved) : f.dataset.had ? 'Đã có nháp' : 'Chưa có nháp'));
 }
 /* Lưu nháp không vẽ lại trang, để giữ chỗ đang đọc và con trỏ. over: đè lên bản nháp mới hơn của tab khác, chỉ khi người dùng bấm. */
+/* Mốc nháp mà phiếu đang mở dựa vào, kể cả lần lưu mất phản hồi nhưng thật ra đã xong. */
+const draftBase = f => doneBefore(f.dataset.draftOp)?.result.at || f.dataset.saved;
 async function saveSheet(f, over) {
-  const p = sheetData(f), id = f.dataset.id, by = actor, box = f.querySelector('.error');
-  const r = await change(() => execute('saveDraft', id, {...p, ...(over ? {} : {base: f.dataset.saved})}, by));
+  const p = sheetData(f), id = f.dataset.id, by = actor, box = f.querySelector('.error'), op = f.dataset.draftOp ||= newOp();
+  const r = await change(() => execute('saveDraft', id, {...p, ...(over ? {} : {base: f.dataset.saved})}, by), op, JSON.stringify(p));
+  if (r.ok) { f.dataset.saved = r.at; delete f.dataset.draftOp; }
+  if (r.changed) return saveSheet(f, over); // lần trước mất phản hồi nhưng đã lưu nội dung cũ
   if (r.error) {
-    box.innerHTML = esc(r.error) + (r.newer ? ' <button type="button" class="btn secondary" data-act="draft-over">Lưu đè bằng bản đang mở</button>' : '');
+    box.innerHTML = esc(r.error) + (r.newer ? OVER : '');
     toast('Chưa lưu được nháp. ' + r.error, true); return r;
   }
   box.textContent = ''; toast('Đã lưu nháp');
   if (!f.isConnected) { stale = true; catchUp(); return r; }
-  f.dataset.saved = assignmentOf(findCase(id), by).draftAt;
   for (const e of f.elements) if (e.type === 'radio') e.defaultChecked = p[e.name] === e.value; else if (e.options) for (const o of e.options) o.defaultSelected = o.value === p[e.name]; else if (e.name) e.defaultValue = p[e.name];
   if (!fieldsOf(f).some(x => x.changed)) delete f.dataset.unsaved; // có thể đã gõ thêm trong lúc lưu
   sheetStatus(f); return r;
@@ -521,6 +525,7 @@ function render() {
   $('#actor').innerHTML = [['Ban tổ chức', OFFICERS], ['Chuyên gia', db.experts]].map(([l, list]) => `<optgroup label="${l}">${options(list.map(a => [a.id, a.name + (a.status === 'paused' ? ' (tạm ngừng)' : a.field ? ' (' + a.field + ')' : '')]), actor.id)}</optgroup>`).join('');
   $('#main').innerHTML = legacyNote() + {work: viewWork, done: viewDone, me: viewMe, dashboard: viewDashboard, evaluation: viewEvaluation, experts: viewExperts, expert: () => viewExpert(id), assistant: viewAssistant, results: viewResults, cases: viewCases, case: () => viewCase(id), problems: viewProblems, problem: () => viewProblem(id), log: viewLog, config: viewConfig}[page]();
   sheetStatus();
+  unpark();
   document.title = ($('#main h1')?.textContent || 'Quản trị') + ' · Quản trị InnovationWorks';
 }
 /* render() dựng lại cả trang. Chữ đang gõ được ghép theo từng ô: ô nào người khác vừa đổi thì hiện bản mới, phần của mình đưa ra để sao lại. */
@@ -531,29 +536,46 @@ const startOf = e => isPick(e) ? e.defaultChecked : e.options ? ([...e.options].
 const nowOf = e => isPick(e) ? e.checked : e.value;
 const fieldsOf = f => [...f.elements].filter(e => e.name && e.type !== 'submit').map(e => ({name: e.name, value: e.value, pick: isPick(e), start: startOf(e), now: nowOf(e), changed: startOf(e) !== nowOf(e), label: (e.closest('.field, .check')?.querySelector('span') || e.closest('fieldset')?.querySelector('legend'))?.textContent.trim() || e.name}));
 const typing = () => pageForms().some(f => fieldsOf(f).some(x => x.changed));
-function keepDrafts(sent) {
-  const saved = pageForms().filter(f => f !== sent).map(f => ({form: f, fields: fieldsOf(f).filter(x => x.changed)})).filter(x => x.fields.length);
-  return () => saved.flatMap(({form, fields}) => {
-    const now = pageForms().find(f => sameForm(f, form)), lost = [];
-    for (const x of fields) {
-      const e = now && [...now.elements].find(y => y.name === x.name && (!x.pick || y.value === x.value));
+const takeDrafts = (forms, sent) => forms.filter(f => f !== sent).map(f => ({form: f, fields: fieldsOf(f).filter(x => x.changed)})).filter(x => x.fields.length);
+const draftText = list => list.flatMap(d => d.fields).filter(x => !x.pick || x.now).map(x => x.label + ': ' + x.value);
+function putDrafts(saved) {
+  const lost = [], missing = [];
+  for (const d of saved) {
+    const now = pageForms().find(f => sameForm(f, d.form)); if (!now) { missing.push(d); continue; }
+    for (const x of d.fields) {
+      const e = [...now.elements].find(y => y.name === x.name && (!x.pick || y.value === x.value));
       if (e && nowOf(e) === x.now) continue;
-      if (!e || startOf(e) !== x.start) { if (!x.pick || x.now) lost.push(x.label + ': ' + x.value); }
+      if (!e || startOf(e) !== x.start) lost.push(...draftText([{fields: [x]}]));
       else if (x.pick) e.checked = x.now; else e.value = x.now;
     }
-    if (now && now === sheetForm() && fieldsOf(now).some(x => x.changed)) { now.dataset.unsaved = '1'; sheetStatus(now); }
-    return lost;
-  }).join('\n\n');
+    if (now === sheetForm() && fieldsOf(now).some(x => x.changed)) { now.dataset.unsaved = '1'; sheetStatus(now); }
+  }
+  return {lost, missing};
+}
+function keepDrafts(sent) {
+  const saved = takeDrafts(pageForms(), sent);
+  return () => { const {lost, missing} = putDrafts(saved); return lost.concat(draftText(missing)).join('\n\n'); };
+}
+/* Đổi tab trong hồ sơ: cất chữ đang gõ, trả lại khi mở lại tab đó. Rời hồ sơ thì đưa phần chữ ra để sao lại. */
+let parked = [];
+function park() { const now = takeDrafts(pageForms()); parked = parked.filter(d => !now.some(x => sameForm(x.form, d.form))).concat(now); }
+function unpark() { if (!parked.length) return; const {lost, missing} = putDrafts(parked); parked = missing; showRescue(lost.join('\n\n')); }
+const dialogForms = () => $('#dialog').open ? [...document.querySelectorAll('#dialog form[data-cmd]')] : [];
+const unsent = () => parked.concat(takeDrafts(pageForms().concat(dialogForms()), sheetForm()));
+function leave() {
+  const text = [$('.rescue')?.value, ...draftText(unsent())].filter(Boolean).join('\n\n'); parked = [];
+  const sheet = keepSheet();
+  return () => { showRescue(text); sheet.then(showRescue); };
 }
 /* shown: kho lúc vẽ trang. dialogBase: bản đang hiện khi mở hộp thoại. stale: trang đang hiện dữ liệu cũ vì người dùng đang nhập. */
 let saving = false, shown, dialogBase, stale = false;
 const newOp = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
 const busy = on => { for (const x of [$('#main'), $('#dialog')]) x.inert = on; document.body.classList.toggle('saving', on); };
-async function save(run, op) {
+async function save(run, op, sent) {
   if (saving) return null;
   const focus = document.activeElement;
   saving = true; if (remote) busy(true);
-  try { return await change(run, op); }
+  try { return await change(run, op, sent); }
   catch (e) { console.error(e); return {error: 'Không thực hiện được thao tác.'}; }
   finally { saving = false; if (remote) { busy(false); if (focus?.isConnected) focus.focus(); } }
 }
@@ -565,17 +587,21 @@ function catchUp() { if (!stale || $('#dialog').open) return; if (typing()) stal
 $('#dialog').addEventListener('close', catchUp);
 async function runCommand(name, id, payload, form) {
   const by = actor, inDialog = !!form?.closest('dialog'), base = inDialog ? dialogBase : shown, sent = JSON.stringify(payload);
-  const op = form ? form.dataset.op ||= newOp() : newOp(), before = form?.dataset.sent;
-  if (form) form.dataset.sent = sent;
-  const r = await save(() => outdated(base, name, id) ? MOVED : execute(name, id, payload, by), op);
+  const op = form ? form.dataset.op ||= newOp() : newOp(); let drift;
+  const r = await save(() => {
+    drift = differs(base, name, id);
+    return outdated(base, name, id) ? MOVED : execute(name, id, name === 'submitReview' ? {...payload, base: draftBase(form)} : payload, by);
+  }, op, sent);
   if (!r) return;
-  if (r.repeated && before && before !== sent) { delete form.dataset.op; r.ok = false; r.error = 'Lần gửi trước đã được lưu với nội dung cũ. Phần bạn vừa sửa thêm chưa được lưu.'; }
+  if (r.repeated && name === 'addNote') drift = differs(base, name, id);
+  if (r.changed && form) { delete form.dataset.op; r.ok = false; r.error = 'Lần gửi trước đã được lưu với nội dung cũ. Phần bạn vừa sửa thêm chưa được lưu.'; }
   if (r.duplicate && form && !form.elements.same) form.querySelector('.error').insertAdjacentHTML('beforebegin', '<label class="check"><input type="checkbox" name="same" value="yes"> <span>Đây là người khác, vẫn lưu</span></label>');
   if (r.error) {
     if (name === 'submitReview' && $('#dialog').open) $('#dialog').close();
     if (db !== shown) stale = true;
     if (r.moved) r.error += inDialog ? ' Sao lại nội dung đang nhập, rồi đóng hộp thoại để xem bản mới.' : form ? ' Bấm “Tải bản mới” ở đầu trang.' : '';
     const box = form?.isConnected && form.querySelector('.error'); if (box) box.textContent = r.error; else toast(r.error, true);
+    if (box && r.newer) box.insertAdjacentHTML('beforeend', OVER);
     catchUp(); return;
   }
   if ($('#dialog').open) $('#dialog').close();
@@ -591,15 +617,20 @@ async function runCommand(name, id, payload, form) {
   showRescue(restore());
   if (name === 'acceptReview') $('#sheet-title')?.focus();
   if (payload?.key) $(`[data-key="${payload.key}"][data-verdict="${payload.verdict}"]`)?.focus();
+  if (drift && id) $('#main').insertAdjacentHTML('afterbegin', '<p class="notice" role="status">Mục này vừa có thay đổi từ người khác hoặc tác giả. Trang đang hiện bản mới, hãy xem lại.</p>');
   toast(r.label + ': đã ghi nhận');
 }
+let lastBulk = {}; // chưa rõ đã lưu chưa thì lần bấm lại dùng cùng mã thao tác
 async function runBulk(name) {
   const ids = [...document.querySelectorAll('[name=pick]:checked')].map(x => x.value), handler = $('#bulk-handler').value;
   if (!ids.length) return toast('Chọn ít nhất một hồ sơ.', true);
   if (name === 'setHandler' && !handler) return toast('Chọn cán bộ phụ trách.', true);
-  const by = actor, base = shown, r = await save(() => bulk(base, name, ids, {handler}, by), newOp());
+  const by = actor, base = shown, key = JSON.stringify([name, ids, handler]);
+  if (lastBulk.key !== key) lastBulk = {key, op: newOp()};
+  const r = await save(() => bulk(base, name, ids, {handler}, by), lastBulk.op, key);
   if (!r) return;
-  render();
+  if (!r.unsure) lastBulk = {};
+  if (!r.error || db !== shown) render(); // chưa lưu được thì giữ các ô đã chọn
   if (r.error) return toast(r.error, true);
   const code = list => list.map(id => findCase(id)?.code || id).join(', '), bad = r.failed.length + r.moved.length;
   toast(`${COMMANDS[name].label}: ${ids.length - bad}/${ids.length} hồ sơ` + (r.failed.length ? '. Bỏ qua ' + code(r.failed) + ' vì không ở bước phù hợp' : '') + (r.moved.length ? '. Bỏ qua ' + code(r.moved) + ' vì vừa có thay đổi, hãy xem lại' : '') + '.', bad > 0);
@@ -628,7 +659,7 @@ document.addEventListener('click', e => {
   if (cmd) runCommand(cmd, id, rest);
   else if (ask) openAsk(ask, id);
   else if (act === 'cancel') $('#dialog').close();
-  else if (act === 'tab') { tab = value; render(); $('.tabs [aria-selected=true]')?.focus(); }
+  else if (act === 'tab') { park(); tab = value; render(); $('.tabs [aria-selected=true]')?.focus(); }
   else if (act === 'status') { const {rsector} = filters; Object.assign(filters, NO_FILTER, {status: value, sector: rsector, rsector}); location.hash = 'cases'; }
   else if (act === 'all-jobs') { Object.assign(filters, NO_FILTER, {period: '0'}); location.hash = 'cases'; }
   else if (act === 'case-status' || act === 'problem-status') { filters[act === 'case-status' ? 'status' : 'pstatus'] = value; render(); $('.chips [aria-pressed=true]')?.focus(); }
@@ -670,12 +701,12 @@ document.addEventListener('input', e => {
 });
 $('#actor').addEventListener('change', e => {
   if (!db) return;
-  const lost = keepSheet();
+  const after = leave();
   actor = findActor(e.target.value); sessionStorage.setItem('admin-actor', actor.id);
-  shownCase = null; Object.assign(filters, NO_FILTER); render(); lost.then(showRescue);
+  shownCase = null; Object.assign(filters, NO_FILTER); render(); after();
 });
-window.addEventListener('beforeunload', e => { if (saving || sheetForm()?.dataset.unsaved) e.preventDefault(); });
-window.addEventListener('hashchange', () => { if (!db) return; if ($('#dialog').open) $('#dialog').close(); const lost = keepSheet(); render(); lost.then(showRescue); scrollTo(0, 0); });
+window.addEventListener('beforeunload', e => { if (saving || sheetForm()?.dataset.unsaved || unsent().length) e.preventDefault(); });
+window.addEventListener('hashchange', () => { if (!db) return; const after = leave(); if ($('#dialog').open) $('#dialog').close(); render(); after(); scrollTo(0, 0); });
 window.addEventListener('storage', e => {
   if (remote || !db) return;
   if (e.key !== ADMIN_KEY && e.key !== PORTAL_KEY) return;
