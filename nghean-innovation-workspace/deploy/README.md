@@ -38,6 +38,26 @@ Script lấy mã từ commit trên `origin/main`, chạy `node --test`, sao lưu
 - Bản đang chạy: file `DEPLOYED` trong thư mục ứng dụng trên máy chủ.
 - Máy chạy script cần khóa SSH và `git config staging.ssh <user@host>`. Địa chỉ máy chủ không ghi trong repo.
 
+- `deploy/staging.sh --try` mở thử máy chủ với `.env` hiện tại trong một container tạm, cơ sở dữ liệu trống. Dùng sau khi sửa `.env`, trước `docker compose up -d`. Mỗi lần deploy cũng tự chạy bước này với bản mới.
+- `deploy/staging.sh --check` chỉ so trang thật với bản đang chạy, không đổi gì. Dùng sau `docker compose up -d`.
+
+## Địa chỉ quản trị riêng
+
+`STAFF_URL` trong `.env` là địa chỉ riêng của trang quản trị và chuyên gia, ví dụ `https://admin-stg-1p1ip.prismate.online`, không có `/` cuối. Để trống thì trang admin nằm chung với cổng như trước. Cùng container, cùng cơ sở dữ liệu.
+
+Bật theo thứ tự:
+
+1. Deploy bản máy chủ đã hiểu `STAFF_URL`, chưa đặt biến. Người dùng không thấy gì đổi.
+2. Trên Cloudflare, trong tunnel đang phục vụ cổng, thêm public hostname trỏ tới đúng dịch vụ của cổng (`http://127.0.0.1:18171`), không đặt HTTP Host Header: máy chủ phân biệt hai địa chỉ bằng Host.
+3. Nhờ cán bộ mở trang admin ở địa chỉ cũ và bấm nút tải dữ liệu nếu trang có hiện. Dữ liệu cũ lưu trong trình duyệt không theo sang địa chỉ mới.
+4. Báo cán bộ và chuyên gia rằng họ sẽ đăng nhập lại ở địa chỉ mới.
+5. Thêm `STAFF_URL` vào `.env`, rồi chạy `deploy/staging.sh --try <địa chỉ>`. Chưa đạt thì **không** chạy `up -d`: máy chủ từ chối khởi động với giá trị sai, và cả cổng cũng ngừng.
+6. Chạy `docker compose up -d` (`restart` không nạp lại `.env`), xem `docker compose ps`, rồi chạy `deploy/staging.sh --check <địa chỉ>`. Lệnh này báo lỗi nếu container không nhận đúng địa chỉ đó. Có lỗi thì xóa biến và chạy lại `docker compose up -d`.
+
+Tắt: xóa biến, chạy `--try ""`, `docker compose up -d`, rồi `--check ""`.
+
+Script đọc `STAFF_URL` từ container đang chạy. Khi có biến này, `deploy/check.sh` kiểm từng file ở cả hai địa chỉ: cổng không phục vụ file admin nào, địa chỉ quản trị chỉ phục vụ trang đăng nhập và các file dùng chung cho khách, API cán bộ và khung tài khoản xem thử chỉ có ở địa chỉ quản trị.
+
 ## Tài khoản xem thử trên staging
 
 `DEMO_EMAIL` và `DEMO_PASSWORD` nằm trong file `.env` ở thư mục ứng dụng trên máy chủ (quyền 600), không nằm trong repo. Script deploy không đọc hay ghi file này. Sửa `.env` xong thì chạy `docker compose up -d`.
