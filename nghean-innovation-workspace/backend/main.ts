@@ -34,7 +34,7 @@ if (config.app === 'staff' && config.staffMfa === 'off') app.log.warn('Môi trư
 await queue.boss.start();
 /* Cổng chỉ xếp thư; tiến trình cán bộ gửi. */
 const mailer = config.app === 'staff' && config.outboxDir ? await outbox(config.outboxDir) : null;
-const stopWorker = config.app === 'staff' ? await startWorker(db, store, queue, app.log, staffJobs({db, store, mailer}), mailer) : async () => { /* cổng không chạy việc nền */ };
+const stopWorker = config.app === 'staff' ? await startWorker(db, store, queue, app.log, staffJobs({db, store, mail: mailer && {mailer, origins: {staff: config.origin, portal: config.portalOrigin!}}}), mailer) : async () => { /* cổng không chạy việc nền */ };
 await app.listen({host: config.listenHost, port: config.port});
 
 /* Dừng êm: thôi nhận yêu cầu, chờ yêu cầu và việc đang chạy xong rồi mới đóng kết nối. */

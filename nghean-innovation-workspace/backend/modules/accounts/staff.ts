@@ -15,6 +15,7 @@ import type {Services} from '../../core/services.ts';
 import {openSession} from '../../core/session.ts';
 import type {Db, Tx} from '../../db/client.ts';
 import {staffMe} from '../me/view.ts';
+import {addressKey} from '../../core/address.ts';
 import {checkLimits, clearLimits, failed, limit} from './limits.ts';
 
 /* Mật khẩu chỉ tồn tại trong phản hồi của lệnh cấp. Cơ sở dữ liệu có mã băm và một dòng "ai cấp, lúc nào"; nhật ký, việc nền, bản ghi chống gửi lặp chỉ có ID. */
@@ -58,17 +59,17 @@ const status = (from: string, to: string, action: string) => async (c: OnExpert 
 };
 
 const byName = (db: Db | Tx, name: string) => db.selectFrom('staff_accounts').select(['id', 'login', 'email', 'password_hash', 'status']).where(x => x.or([x('login', '=', name), x('email', '=', name)])).where('status', 'in', ['active', 'suspended']);
-const names = (...all: (string | null)[]) => [...new Set(all)].filter(x => x !== null).map(x => limit('login', x));
 const fresh = async () => { const password = newPassword(); return {password, hash: await hashPassword(password)}; };
 export const accountsStaff = (s: Pick<Services, 'staffMfa'>): Handlers<typeof STAFF, Tx> => ({
   login: staged(STAFF.login, async ({db, body, ip}) => {
-    const name = loginName(body.login)?.value ?? null, limits = [limit('login', name ?? body.login.trim().toLowerCase()), limit('ip', ip)]; let a: {password_hash: string | null} | undefined;
-    const ok = await checkPassword(body.password, async () => { await checkLimits(db, limits); a = name ? await byName(db, name).executeTakeFirst() : undefined; return a?.password_hash ?? null; }); return {name, limits, a, ok};
+    const name = loginName(body.login)?.value ?? null, where = limit('ip', addressKey(ip)); let limits = [where], a: {id: string; password_hash: string | null} | undefined;
+    const ok = await checkPassword(body.password, async () => {
+      a = name ? await byName(db, name).executeTakeFirst() : undefined; limits = [a ? limit('account', a.id) : limit('login', name ?? body.login.trim().toLowerCase()), where]; await checkLimits(db, limits); return a?.password_hash ?? null; }); return {name, limits, a, ok};
   }, async ({tx, setCookie}, {name, limits, a, ok}) => {
     if (!ok) return failed(tx, limits, new Problem('unauthenticated'));
     /* Trong lúc băm, cán bộ có thể vừa cấp lại hoặc khóa: đọc lại, có khóa dòng, rồi mới mở phiên. */
     const now = await byName(tx, name!).forShare().executeTakeFirst(); if (now?.password_hash !== a!.password_hash) throw new Problem('unauthenticated'); if (now?.status !== 'active') throw new Problem('account_suspended');
-    await clearLimits(tx, names(name, now.login, now.email)); const {token, maxAge} = await openSession(tx, 'staff', now.id); setCookie(setToken('staff', token, maxAge)); return staffMe(tx, now.id, s.staffMfa === 'off');
+    await clearLimits(tx, [limit('account', now.id)]); const {token, maxAge} = await openSession(tx, 'staff', now.id); setCookie(setToken('staff', token, maxAge)); return staffMe(tx, now.id, s.staffMfa === 'off');
   }),
   changePassword: staged(STAFF.changePassword, async ({db, actor, body}) => {
     const id = actor!.accountId, limits = [limit('current', id)]; let old: string | null = null;
@@ -84,13 +85,13 @@ export const accountsStaff = (s: Pick<Services, 'staffMfa'>): Handlers<typeof ST
     const a = await tx.insertInto('staff_accounts').values({kind: 'expert', login: l.value, email, name: e.name, status: 'active'}).returning('id').executeTakeFirstOrThrow().catch(clash);
     await tx.insertInto('staff_roles').values({account_id: a.id, kind: 'expert', role: 'expert'}).execute(); await touch(tx, e.id, {account_id: a.id});
     await tx.updateTable('staff_tokens').set({revoked_at: sql`now()`}).where('expert_id', '=', e.id).where('used_at', 'is', null).where('revoked_at', 'is', null).execute();
-    await setPassword(tx, c, a.id, hash, 'issued', 'expert.account_create', ['expert', e.id], ['login']); await clearLimits(tx, names(l.value, email)); return {id: e.id, login: l.value, password, expert: await expertView(tx, actor!, e.id)};
+    await setPassword(tx, c, a.id, hash, 'issued', 'expert.account_create', ['expert', e.id], ['login']); return {id: e.id, login: l.value, password, expert: await expertView(tx, actor!, e.id)};
   }),
   reissueExpertPassword: staged(STAFF.reissueExpertPassword, fresh, async (c, {password, hash}) => {
     const {tx, actor} = c, l = c.body.login === null ? null : readLogin(c.body.login), {expert: e, account} = await openExpert(c); if (!account?.login) throw new Problem('state_conflict');
     if (l && l.value !== account.login) { await free(tx, 'login', l.value, account.id, 'body/login'); await tx.updateTable('staff_accounts').set({login: l.value, ...(l.kind === 'email' && {email: l.value})}).where('id', '=', account.id).execute().catch(clash); }
     const login = l?.value ?? account.login; await touch(tx, e.id); await setPassword(tx, c, account.id, hash, 'reissued', 'expert.password_reissue', ['expert', e.id], login !== account.login ? ['login'] : []);
-    /* Người đó có thể đã gõ sai bằng tên cũ hoặc bằng email. */ await clearLimits(tx, names(login, account.login, account.email)); return {id: e.id, login, password, expert: await expertView(tx, actor!, e.id)};
+    await clearLimits(tx, [limit('account', account.id)]); return {id: e.id, login, password, expert: await expertView(tx, actor!, e.id)};
   }),
   suspendExpertAccount: status('active', 'suspended', 'expert.account_suspend'), restoreExpertAccount: status('suspended', 'active', 'expert.account_restore'),
 });

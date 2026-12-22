@@ -38,7 +38,7 @@ Quy ước: khóa `uuid` v7; giờ `timestamptz`; **S** sửa được, có `ver
 | `portal_sessions`, `staff_sessions` | S | `token_hash`, `expires_at`, `last_seen_at`; bên cán bộ thêm `mfa_at` |
 | `password_issues` | T | mỗi lần đặt mật khẩu bên làm việc: `how` (`issued`, `reissued`, `invite`, `reset`, `self`), `issued_by`, `issued_at` |
 | `staff_login_limits` | S | số lần đăng nhập sai theo tên đăng nhập và theo địa chỉ; chỉ lưu mã băm |
-| `portal_tokens`, `staff_tokens` | S | mã dùng một lần, chỉ lưu băm. Mã được tạo trong việc nền lúc gửi email; hàng đợi chỉ chứa loại thư và ID. Mời cán bộ, chuyên gia: lệnh mời ghi trước một dòng `staff_tokens` với mã không ai biết để trạng thái đổi thành đã mời ngay; việc nền chỉ gửi, kèm một mã mới, khi dòng đó chưa bị thu hồi |
+| `portal_tokens`, `staff_tokens` | S | mã dùng một lần, chỉ lưu băm. Mã được tạo trong việc nền lúc gửi email; hàng đợi chỉ chứa loại thư và ID. Mời cán bộ, chuyên gia: lệnh mời ghi trước một dòng `staff_tokens` với mã không ai biết để trạng thái đổi thành đã mời ngay; việc nền chỉ gửi, kèm một mã mới, khi dòng đó chưa bị thu hồi. Hạn dùng: xác minh email 24 giờ, đặt lại mật khẩu 1 giờ, lời mời 7 ngày. Một người có thể có nhiều mã cùng loại còn hạn (gửi lại): nhận mã nào thì đánh dấu đã dùng mọi mã cùng loại của người đó; đổi email thì hủy mọi mã của email cũ. Thư không nêu mã hồ sơ hay nội dung |
 | `experts` | S | `name`, `title`, `org`, `field`, `sectors`, `email`, `phone`, `status`, `paused_by`, `account_id` |
 | `staff_portal_links` | S | tài khoản làm việc (hoặc chuyên gia chưa có tài khoản) và `portal_account_id` của cùng một người, `source` (`email`, `phone`, `declared`, `staff`) |
 
@@ -56,7 +56,8 @@ Một người một tài khoản làm việc, có thể nhiều vai trò. `kind
 - Lời mời qua email vẫn còn, là cách phụ. Cán bộ và quản trị kỹ thuật bắt buộc có email và hai lớp. `STAFF_MFA=off` bỏ bước hai lớp cho người dùng thử, và chỉ khởi động được khi `APP_ENV=dev` cùng địa chỉ `dev-` hoặc localhost.
 - Email, số điện thoại, tên đăng nhập và tình trạng tài khoản của chuyên gia chỉ hiện cho người có `expert.manage` và chính chuyên gia đó. Người khác phân công bằng tên, chuyên môn, đơn vị, tình trạng tham gia.
 - Băm mật khẩu chạy ngoài giao dịch, tối đa ba lượt cùng lúc. Lượt đang xếp hàng đọc lại số lần sai trước khi băm, nên một loạt đăng nhập ẩn danh tự dừng.
-- Cán bộ đầu tiên tạo bằng `scripts/staff-account.ts` trên máy chủ, nhật ký ghi là hệ thống. Các người sau được mời từ trang quản trị.
+- Cán bộ đầu tiên tạo bằng `scripts/staff-account.ts` trên máy chủ, nhật ký ghi là hệ thống. Mỗi loại một người: đã có cán bộ đang hoạt động thì không tạo thêm cán bộ, đã có quản trị kỹ thuật thì không tạo thêm quản trị kỹ thuật. Tính riêng vì chỉ quản trị kỹ thuật mời được cán bộ; tính chung thì tạo cán bộ trước sẽ không còn cách nào có quản trị kỹ thuật. Tài khoản mẫu cũng tính, nên chạy trước khi nạp dữ liệu mẫu. Người sau được mời từ trang quản trị.
+- Thử sai trong 15 phút: 10 lần mỗi tài khoản, dù gõ email, số điện thoại hay tên; tên không có thật cũng 10 lần, để không lộ tên nào có thật. 60 lần mỗi địa chỉ, IPv6 tính theo /64 (`core/address.ts`).
 
 **Bài toán**
 
