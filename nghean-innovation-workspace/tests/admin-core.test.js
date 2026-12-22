@@ -1,0 +1,280 @@
+// Chạy: node --test tests/admin-core.test.js
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const read = f => fs.readFileSync(path.join(__dirname, '../dist', f), 'utf8');
+
+function boot(portal) {
+  const store = new Map();
+  if (portal) store.set('innovationworks-na-v1', JSON.stringify(portal));
+  const localStorage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k)};
+  const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + `;loadStore();({get db(){return db},execute,findCase,findProblem,canView,visibleReviews,evaluation,similarCases,suggest,syncPortal,persist,ACTORS,CRITERIA,DIMS,current,similarVerdict,versionFor,freeExperts,dueInfo,aiFindings,aiState,aiPending,aiStats,acceptedAsks,draftSummary,rankExperts,expertLoad,indicators,pipeline,weeklyIntake,caseSteps})`, {localStorage, console});
+  const as = id => api.ACTORS.find(a => a.id === id);
+  return {api, store, run: (who, cmd, id, p) => api.execute(cmd, id, p, as(who)), as,
+    ok(who, cmd, id, p) { const r = api.execute(cmd, id, p, as(who)); assert.equal(r.error, undefined, cmd + ': ' + r.error); },
+    no(who, cmd, id, p) { const before = JSON.stringify(api.db); assert.ok(api.execute(cmd, id, p, as(who)).error, cmd + ' phải bị từ chối'); assert.equal(JSON.stringify(api.db), before, 'dữ liệu không được đổi'); }};
+}
+const idea = (over = {}) => ({id: 'x1', submitted: '22/12/2026', submission: {version: 1, at: new Date().toISOString(), author: {name: 'A'}, data: {title: 'T', problem: 'P', solution: 'S', users: 'U', outcome: 'O', deliverables: 'D', challenge: 'na1', type: 'Ứng dụng số', ...over}}});
+const classes = api => Object.fromEntries(Object.entries(api.DIMS).map(([k, v]) => [k, v[1][0]]));
+const sheet = (api, score) => ({recommend: 'approved', ...Object.fromEntries(api.CRITERIA.flatMap(k => [['s_' + k.id, String(score)], ['r_' + k.id, 'Căn cứ đủ dài để chấp nhận']]))});
+const long = 'Nội dung đủ dài để hợp lệ';
+
+test('hồ sơ từ cổng đi hết luồng đến công nhận và theo dõi', () => {
+  const t = boot({ideas: [idea()], customChallenges: [], profile: {}}), id = 'p-x1', {api} = t;
+  assert.equal(api.findCase(id).status, 'received');
+  t.no('coord', 'classify', id, classes(api));
+  t.ok('coord', 'startReview', id);
+  t.no('coord', 'markEligible', id);
+  t.ok('coord', 'classify', id, classes(api));
+  t.ok('coord', 'markEligible', id);
+  t.no('coord', 'assign', id, {experts: ['ex1']});
+  t.ok('coord', 'assign', id, {experts: ['ex1', 'ex2']});
+  t.no('ex1', 'submitReview', id, sheet(api, 4));
+  t.ok('ex1', 'acceptReview', id);
+  t.no('ex1', 'submitReview', id, {...sheet(api, 4), r_fit: ''});
+  t.no('ex1', 'submitReview', id, {...sheet(api, 4), s_fit: '6'});
+  t.ok('ex1', 'submitReview', id, sheet(api, 4));
+  t.no('ex1', 'submitReview', id, sheet(api, 5));
+  t.no('coord', 'saveMinutes', id, {summary: long, recommend: 'approved'});
+  t.ok('ex2', 'recuse', id, {reason: long});
+  assert.equal(api.canView(api.findCase(id), t.as('ex2')), false);
+  t.no('coord', 'saveMinutes', id, {summary: long, recommend: 'approved'});
+  t.no('coord', 'assign', id, {experts: ['ex2']});
+  t.ok('coord', 'assign', id, {experts: ['ex3']});
+  t.ok('ex3', 'acceptReview', id);
+  assert.equal(api.visibleReviews(api.findCase(id), t.as('ex3')).length, 0);
+  assert.equal(api.visibleReviews(api.findCase(id), t.as('auth')).length, 0);
+  t.ok('ex3', 'submitReview', id, sheet(api, 2));
+  assert.equal(api.evaluation(api.findCase(id)).average, 60);
+  t.no('auth', 'decide', id, {outcome: 'approved', reason: long});
+  t.ok('coord', 'saveMinutes', id, {summary: long, recommend: 'approved'});
+  t.no('coord', 'decide', id, {outcome: 'approved', reason: long});
+  t.no('tech', 'decide', id, {outcome: 'approved', reason: long});
+  t.ok('auth', 'decide', id, {outcome: 'approved', reason: long});
+  assert.equal(api.findCase(id).records.length, 0, 'chấp thuận không tự thành công nhận');
+  t.no('coord', 'addRecord', id, {type: 'recognition', ref: 'Q1', date: '2026-12-22'});
+  t.ok('auth', 'addRecord', id, {type: 'recognition', ref: 'Q1', date: '2026-12-22'});
+  t.no('coord', 'reopen', id, {reason: long});
+  t.ok('coord', 'startFollow', id, {plan: long});
+  t.ok('coord', 'addFollow', id, {result: 'adopted', note: long});
+});
+
+test('bổ sung hồ sơ giữ mã, tăng phiên bản và quay lại rà soát', () => {
+  const portal = {ideas: [idea({outcome: ''})], profile: {}}, t = boot(portal), id = 'p-x1';
+  const code = t.api.findCase(id).code;
+  t.ok('coord', 'startReview', id);
+  t.no('coord', 'simulateSupplement', id);
+  t.ok('coord', 'requestSupplement', id, {message: long});
+  t.no('coord', 'simulateSupplement', id);
+  portal.ideas[0].submission = {...idea().submission, version: 2};
+  t.store.set('innovationworks-na-v1', JSON.stringify(portal));
+  assert.equal(t.api.syncPortal(), 1); assert.equal(t.api.syncPortal(), 0);
+  const c = t.api.findCase(id);
+  assert.deepEqual([c.code, c.versions.length, c.status], [code, 2, 'review']);
+});
+
+test('yêu cầu bổ sung khi đang thẩm định lưu phiếu vào vòng cũ', () => {
+  const t = boot();
+  t.ok('coord', 'requestSupplement', 'm7', {message: long});
+  const c = t.api.findCase('m7');
+  assert.equal(c.assignments.length, 0); assert.equal(c.rounds[0].assignments.length, 2);
+});
+
+test('hồ sơ đang thẩm định giữ trọng số cũ khi cấu hình đổi', () => {
+  const t = boot(), before = t.api.evaluation(t.api.findCase('m7')).average, sla = {d_received: 2, d_review: 5, d_supplement: 10, d_eligible: 3, d_evaluating: 10, minReviews: 2};
+  t.no('coord', 'saveRules', '', {w_fit: 50, w_novelty: 50, w_feasible: 50, w_impact: 0, w_scale: 0, ...sla});
+  t.no('tech', 'saveRules', '', {w_fit: 100, w_novelty: 0, w_feasible: 0, w_impact: 0, w_scale: 0, ...sla});
+  t.ok('coord', 'saveRules', '', {w_fit: 100, w_novelty: 0, w_feasible: 0, w_impact: 0, w_scale: 0, ...sla});
+  assert.equal(t.api.evaluation(t.api.findCase('m7')).average, before);
+});
+
+test('chuyên gia chỉ xem hồ sơ được giao, quản trị kỹ thuật không xem hồ sơ', () => {
+  const t = boot(), seen = who => t.api.db.cases.filter(c => t.api.canView(c, t.as(who))).map(c => c.id);
+  assert.deepEqual([...seen('ex4')], ['m7', 'm10']);
+  assert.equal(seen('tech').length, 0);
+});
+
+test('bài toán chỉ công bố khi đủ thông tin và được duyệt', () => {
+  const t = boot({customChallenges: [{id: 'c1', title: 'Bài toán', kind: 'government', sector: 'Y tế', org: 'Xã mẫu', desc: 'Mô tả'}], ideas: [], profile: {}});
+  t.no('coord', 'submitPublish', 'c1');
+  t.ok('coord', 'saveProblem', 'c1', {contact: 'x'});
+  t.no('coord', 'submitPublish', 'c1');
+  t.ok('coord', 'saveProblem', 'c1', {contact: 'x', area: 'x', beneficiary: 'x', kpi: 'x', data: 'x', need: 'x', criteria: 'x', visibility: 'Công khai'});
+  t.ok('coord', 'submitPublish', 'c1');
+  t.no('coord', 'publish', 'c1');
+  t.ok('auth', 'publish', 'c1');
+  assert.equal(t.api.findProblem('c1').status, 'published');
+});
+
+test('gợi ý có căn cứ và tìm được hồ sơ gần giống', () => {
+  const t = boot();
+  assert.equal(t.api.suggest(t.api.findCase('m2')).sector.value, 'Dịch vụ công');
+  assert.equal(t.api.similarCases(t.api.findCase('m1'))[0].other.id, 'm2');
+});
+
+test('nhập hồ sơ trực tiếp, giao phụ trách, gia hạn, bổ sung', () => {
+  const t = boot(), n = t.api.db.cases.length;
+  t.no('ex1', 'createCase', '', {title: 'Hồ sơ giấy', author: 'A'});
+  t.no('coord', 'createCase', '', {title: 'Hồ sơ giấy', author: ''});
+  t.no('coord', 'createCase', '', {title: 'Hồ sơ giấy', author: 'A', problemId: 'ne1'});
+  const id = t.run('coord', 'createCase', '', {title: 'Hồ sơ giấy', author: 'A', problem: 'P'}).id;
+  assert.equal(t.api.db.cases.length, n + 1); assert.equal(t.api.findCase(id).status, 'received');
+  t.no('coord', 'setHandler', id, {handler: 'x'});
+  t.ok('coord', 'setHandler', id, {handler: 'cb1', urgent: 'yes'});
+  const left = t.api.dueInfo(t.api.findCase(id)).left;
+  t.no('coord', 'extendDue', id, {days: '31', reason: long});
+  t.ok('coord', 'extendDue', id, {days: '3', reason: long});
+  assert.equal(t.api.dueInfo(t.api.findCase(id)).left, left + 3);
+  t.ok('coord', 'startReview', id);
+  assert.equal(t.api.findCase(id).extraDays, 0, 'gia hạn chỉ áp dụng cho bước hiện tại');
+  t.ok('coord', 'requestSupplement', id, {message: long});
+  t.no('coord', 'enterSupplement', id, {title: 'Hồ sơ giấy'});
+  t.ok('coord', 'enterSupplement', id, {solution: 'S'});
+  assert.deepEqual([t.api.findCase(id).status, t.api.current(t.api.findCase(id)).n], ['review', 2]);
+  t.no('coord', 'enterSupplement', 'm4', {solution: 'S'});
+  t.ok('auth', 'addNote', id, {note: 'x'}); t.no('ex1', 'addNote', 'm6', {note: 'x'});
+});
+
+test('gợi ý AI phải được người xác nhận và mất hiệu lực khi có phiên bản mới', () => {
+  const t = boot(), get = () => t.api.findCase('m3'), keys = t.api.aiFindings(get()).map(f => f.key);
+  assert.ok(keys.includes('missing-users') && keys.includes('weak-outcome'));
+  assert.ok(t.api.aiFindings(t.api.findCase('m4')).some(f => f.key === 'privacy-health'));
+  assert.equal(t.api.acceptedAsks(get()).length, 0);
+  t.no('auth', 'aiVerdict', 'm3', {key: 'missing-users', verdict: 'accepted'});
+  t.no('coord', 'aiVerdict', 'm3', {key: 'khong-co', verdict: 'accepted'});
+  t.ok('coord', 'aiVerdict', 'm3', {key: 'missing-users', verdict: 'accepted'});
+  t.ok('coord', 'aiVerdict', 'm3', {key: 'weak-outcome', verdict: 'rejected'});
+  assert.equal(t.api.acceptedAsks(get()).length, 1);
+  const draft = t.api.draftSummary(get()).map(x => x.label + ': ' + x.quote).join('\r\n');
+  t.ok('coord', 'aiSummary', 'm3', {verdict: 'accept', text: draft}); assert.equal(get().ai.summary.verdict, 'accepted');
+  t.ok('coord', 'aiSummary', 'm3', {verdict: 'accept', text: draft + ' thêm'}); assert.equal(get().ai.summary.verdict, 'edited');
+  assert.equal(get().status, 'review', 'gợi ý không tự đổi trạng thái');
+  t.ok('coord', 'requestSupplement', 'm3', {message: long}); t.ok('coord', 'simulateSupplement', 'm3');
+  assert.equal(t.api.aiState(get()).summary, null);
+  t.ok('tech', 'toggleAI', ''); t.no('coord', 'aiSummary', 'm3', {verdict: 'reject'}); assert.equal(t.api.aiPending(get()), 0);
+});
+
+test('thống kê gợi ý không mất khi có bản mới, tóm tắt nhiều dòng, đánh giá gần giống theo phiên bản', () => {
+  const t = boot(), get = id => t.api.findCase(id), next = id => { t.ok('coord', 'requestSupplement', id, {message: long}); t.ok('coord', 'simulateSupplement', id); };
+  t.ok('coord', 'markSimilar', 'm2', {other: 'm1', verdict: 'unrelated'}); assert.equal(t.api.similarVerdict(get('m2'), 'm1'), 'unrelated');
+  t.ok('coord', 'aiVerdict', 'm2', {key: 'optional-risks', verdict: 'accepted'});
+  next('m2'); assert.equal(t.api.similarVerdict(get('m2'), 'm1'), '');
+  t.ok('coord', 'aiVerdict', 'm2', {key: 'optional-risks', verdict: 'rejected'});
+  assert.deepEqual([t.api.aiStats().findings.accepted, t.api.aiStats().findings.rejected], [1, 1]);
+  const id = t.run('coord', 'createCase', '', {title: 'Hồ sơ giấy', author: 'A', problem: 'Dòng một\r\nDòng hai'}).id;
+  t.ok('coord', 'aiSummary', id, {verdict: 'accept', text: 'Vấn đề cần giải quyết: Dòng một'}); assert.equal(get(id).ai.summary.verdict, 'accepted');
+});
+
+test('dữ liệu bản 1 được giữ khi nâng cấp', () => {
+  const old = JSON.parse(JSON.stringify(boot().api.db)); old.v = 1; old.cases[0].status = 'closed'; old.problems.find(p => p.id === 'na1').data.area = 'Cũ';
+  const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db,findProblem})', {console, localStorage: {getItem: k => k.includes('admin') ? JSON.stringify(old) : null, setItem() {}}});
+  assert.deepEqual([api.db.v, api.db.cases[0].status, api.findProblem('na1').data.area], [2, 'closed', 'Toàn tỉnh']);
+});
+
+test('thu hồi phân công, lưu nháp phiếu và gợi ý chuyên gia', () => {
+  const t = boot();
+  t.no('coord', 'withdrawAssign', 'm6', {expert: 'ex2', reason: long});
+  t.no('ex1', 'saveDraft', 'm6', {s_fit: '3'});
+  t.ok('ex1', 'acceptReview', 'm6'); t.ok('ex1', 'saveDraft', 'm6', {s_fit: '3'});
+  assert.equal(t.api.findCase('m6').assignments[1].draft.s_fit, '3');
+  t.ok('coord', 'withdrawAssign', 'm6', {expert: 'ex1', reason: long});
+  assert.equal(t.api.canView(t.api.findCase('m6'), t.as('ex1')), false);
+  t.no('coord', 'saveMinutes', 'm6', {summary: long, recommend: 'approved'});
+  assert.ok(t.api.rankExperts(t.api.findCase('m6')).every(x => x.expert.id !== 'ex2'));
+  assert.equal(t.api.rankExperts(t.api.findCase('m5'))[0].match, true);
+});
+
+test('xung đột ở vòng trước, bản mới khi đủ điều kiện, bản được chấm, dừng thử nghiệm', () => {
+  const t = boot(), get = id => t.api.findCase(id);
+  t.ok('ex1', 'recuse', 'm6', {reason: long}); t.ok('coord', 'requestSupplement', 'm6', {message: long}); t.ok('coord', 'simulateSupplement', 'm6'); t.ok('coord', 'markEligible', 'm6');
+  t.no('coord', 'assign', 'm6', {experts: ['ex1']}); assert.ok(t.api.freeExperts(get('m6')).every(a => a.id !== 'ex1'));
+  const c = get('m7'), v = JSON.parse(JSON.stringify(t.api.current(c))); c.versions.push({...v, n: 2});
+  assert.deepEqual([t.api.versionFor(c, t.as('ex3')).n, t.api.versionFor(c, t.as('coord')).n], [1, 2]);
+  const p = boot({ideas: [idea()], profile: {}}), id = 'p-x1';
+  p.ok('coord', 'startReview', id); p.ok('coord', 'classify', id, classes(p.api)); p.ok('coord', 'markEligible', id);
+  p.store.set('innovationworks-na-v1', JSON.stringify({ideas: [{...idea(), submission: {...idea().submission, version: 2}}], profile: {}})); p.api.syncPortal();
+  assert.equal(p.api.findCase(id).status, 'review');
+  const r = boot(), b = r.api.findProblem('in1'); Object.assign(b, {status: 'testing', testCase: 'm9'}); r.api.persist();
+  r.ok('coord', 'reopen', 'm9', {reason: long}); assert.equal(r.api.findProblem('in1').status, 'published');
+});
+
+test('chỉ số có mẫu số khớp dữ liệu', () => {
+  const t = boot(), all = t.api.db.cases, ind = Object.fromEntries(t.api.indicators(all).map(r => [r.key, r]));
+  assert.equal(t.api.pipeline(all).reduce((s, p) => s + p.count, 0), all.length);
+  assert.deepEqual([ind.recognized.value, ind.recognized.base, ind.judged.value], [1, 2, 2]);
+  assert.equal(t.api.indicators([]).find(r => r.key === 'response').value, null);
+  assert.equal(t.api.weeklyIntake(all).reduce((s, w) => s + w.count, 0), all.length);
+  assert.equal(t.api.caseSteps(t.api.findCase('m11')).find(s => s.key === 'decided').state, 'skipped');
+});
+
+test('danh mục mới được thêm vào dữ liệu đã lưu mà không ghi đè', () => {
+  const t = boot(), db = JSON.parse(JSON.stringify(t.api.db));
+  db.problems = db.problems.filter(p => p.id !== 'na28'); db.problems.find(p => p.id === 'na1').data.title = 'Đã sửa';
+  const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({findProblem})', {console, localStorage: {getItem: k => k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
+  assert.ok(api.findProblem('na28')); assert.equal(api.findProblem('na1').data.title, 'Đã sửa');
+});
+
+/* Dữ liệu trình duyệt đã lưu từ bản còn dùng tên "mẫu". */
+test('tên minh họa mới thay tên cũ mà không đụng dữ liệu người dùng nhập', () => {
+  const t = boot(), id = t.run('coord', 'createCase', '', {title: 'Hồ sơ giấy', author: 'Cá nhân mẫu 03', org: 'Đơn vị mẫu'}).id;
+  t.ok('coord', 'startReview', 'm1');
+  const old = JSON.parse(JSON.stringify(t.api.db)), m = i => old.cases.find(c => c.id === i), p = i => old.problems.find(x => x.id === i), log = (action, detail) => old.log.push({at: new Date().toISOString(), actor: 'coord', ref: 'm1', code: 'x', action, detail});
+  m('m3').author = {name: 'Cá nhân mẫu 03', org: 'Đơn vị mẫu', email: ''}; m('m9').decision.ref = 'KQ-MAU-01'; m('m9').assignments[0].review.scores.fit.reason = 'Nhận xét mẫu cho tiêu chí mức độ đáp ứng.';
+  p('na1').data.contact = 'Đầu mối mẫu'; p('na2').data.contact = 'Người đã sửa'; p('bt-m1').data.org = 'Đơn vị hạ tầng (mẫu)';
+  log('Phân công chuyên gia', 'Chuyên gia 1, Chuyên gia 2'); log('Thu hồi phân công', 'Chuyên gia 3: Chuyên gia 1 thay thế'); log('Giao cán bộ phụ trách', 'Cán bộ 2 (mẫu), ưu tiên');
+  const load = db => vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db,findCase,findProblem,actorName,STAFF})', {console, localStorage: {getItem: k => k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
+  const api = load(old), details = api.db.log.slice(-3).map(l => l.detail);
+  assert.equal(api.findCase('m3').author.name, 'Phan Thị Thu Hiên'); assert.equal(api.findCase('m1').status, 'review');
+  assert.deepEqual([api.findCase(id).author.name, api.findCase(id).author.org, api.findProblem('na2').data.contact], ['Cá nhân mẫu 03', 'Đơn vị mẫu', 'Người đã sửa']);
+  assert.deepEqual([...details], [`${api.actorName('ex1')}, ${api.actorName('ex2')}`, `${api.actorName('ex3')}: Chuyên gia 1 thay thế`, `${api.STAFF.cb2}, ưu tiên`]);
+  const sample = JSON.stringify([api.db.cases.filter(c => c.source === 'sample'), api.db.problems.filter(x => x.source === 'sample')]);
+  assert.doesNotMatch(sample, /mẫu \d|\(mẫu\)|Đơn vị mẫu|Đầu mối mẫu|-MAU-|Nhận xét mẫu/);
+  assert.equal(JSON.stringify(load(JSON.parse(JSON.stringify(api.db))).db), JSON.stringify(api.db), 'chạy lại không đổi gì thêm');
+});
+
+test('danh sách chuyên gia: hồ sơ, lĩnh vực, khối lượng việc', () => {
+  const src = read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({ACTORS,EXPERT_SECTORS,DIMS,expertLoad,expertCases,workload,execute,db})';
+  const api = vm.runInNewContext(src, {console, localStorage: {getItem: () => null, setItem() {}}}), experts = api.ACTORS.filter(a => a.role === 'expert');
+  assert.equal(experts.length, 10); assert.equal(new Set(experts.map(e => e.name)).size, 10);
+  for (const e of experts) { assert.ok(e.title && e.org && e.field); assert.ok(api.EXPERT_SECTORS[e.id].length && api.EXPERT_SECTORS[e.id].every(s => api.DIMS.sector[1].includes(s))); }
+  const load = Object.fromEntries(api.expertLoad().map(x => [x.expert.id, x]));
+  assert.deepEqual([api.workload(load.ex1), api.workload(load.ex10), api.workload({pending: 1, accepted: 2})], ['busy', 'free', 'full']);
+  assert.deepEqual([...api.expertCases('ex4').map(x => x.c.id)].sort(), ['m10', 'm7']);
+  api.execute('requestSupplement', 'm6', {message: long}, api.ACTORS[0]);
+  assert.deepEqual(api.expertCases('ex1').filter(x => x.c.id === 'm6').map(x => [x.live, x.round])[0].join(), 'false,1');
+});
+
+test('đổi tên mẫu cũ chỉ khớp nguyên văn dữ liệu minh họa, giữ chữ người dùng tự nhập', () => {
+  const src = read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db,findCase})', load = db => vm.runInNewContext(src, {console, localStorage: {getItem: k => db && k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
+  const old = JSON.parse(JSON.stringify(load().db)), m = i => old.cases.find(c => c.id === i), added = '(Dữ liệu mẫu) Nội dung tác giả bổ sung theo yêu cầu.';
+  const own = {reason: 'Nhận xét mẫu cho tiêu chí này do tôi tự viết khi chạy thử', ref: 'QD-MAU-2026/15', decision: 'KQ-MAU-77/UBND', note: 'Dữ liệu mẫu'};
+  m('m7').assignments[0].review.scores.fit.reason = own.reason; m('m7').assignments[1].review.scores.fit.reason = 'Nhận xét mẫu cho tiêu chí mức độ đáp ứng.';
+  m('m9').decision.ref = own.decision; m('m10').decision.ref = 'KQ-MAU-02';
+  Object.assign(m('m10').records[0], {ref: 'QD-MAU-01', note: 'Dữ liệu mẫu'}); Object.assign(m('m10').records[1], {ref: '1P1IP-MAU-01', note: 'Người dùng ghi'});
+  m('m10').records.push({type: 'support', ref: own.ref, date: '2026-12-22', note: own.note, by: 'coord'});
+  const v = JSON.parse(JSON.stringify(m('m4').versions[0])); v.n = 2; v.data.outcome = added; v.data.evidence = 'Nguồn cũ\n' + added; v.data.risks = 'Trích: ' + added; m('m4').versions.push(v);
+  const now = load(old), get = i => now.findCase(i), data = get('m4').versions[1].data;
+  assert.equal(get('m7').assignments[0].review.scores.fit.reason, own.reason); assert.doesNotMatch(get('m7').assignments[1].review.scores.fit.reason, /mẫu/);
+  assert.deepEqual([get('m9').decision.ref, get('m10').decision.ref], [own.decision, 'KQ-MH-02']);
+  assert.deepEqual([...get('m10').records.map(r => r.ref + '|' + r.note)], ['QD-MH-01|Dữ liệu minh họa', '1P1IP-MH-01|Người dùng ghi', own.ref + '|' + own.note]);
+  assert.deepEqual([data.outcome, data.evidence, data.risks], [added.replace('mẫu', 'minh họa'), 'Nguồn cũ\n' + added.replace('mẫu', 'minh họa'), 'Trích: ' + added]);
+});
+
+test('thời hạn trung bình tính cả gia hạn, theo dõi tính theo kết quả hiện hành', () => {
+  const t = boot(), get = id => t.api.findCase(id), step = () => t.api.pipeline(t.api.db.cases).find(p => p.status === 'supplement'), base = () => t.api.indicators(t.api.db.cases).find(r => r.key === 'verified');
+  assert.equal(step().limit, 10); t.ok('coord', 'extendDue', 'm4', {days: '20', reason: long});
+  get('m4').statusAt = new Date(Date.now() - 15 * 864e5).toISOString();
+  assert.equal(step().limit, 30); assert.equal(Math.round(step().wait), 15); assert.equal(step().overdue, 0);
+  assert.equal(base().base, 1);
+  t.ok('coord', 'startFollow', 'm9', {plan: long}); t.ok('coord', 'addFollow', 'm9', {result: 'verified', note: long}); assert.deepEqual([base().value, base().base], [2, 2]);
+  t.ok('coord', 'closeCase', 'm9', {kind: 'done', reason: long}); assert.equal(base().base, 2);
+  t.ok('coord', 'reopen', 'm9', {reason: long}); assert.deepEqual([base().value, base().base], [1, 1]);
+});
+
+test('tên đơn vị ra đề đã lưu theo tên mới trong danh mục, trừ khi người dùng đã sửa', () => {
+  const load = (db, rename = '') => vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + rename + read('admin-core.js') + ';loadStore();({db,findProblem,OLD_ORGS,baseChallenges})', {console, localStorage: {getItem: k => db && k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
+  const first = load(), old = JSON.parse(JSON.stringify(first.db)), p = id => old.problems.find(x => x.id === id), {na, dn} = first.OLD_ORGS;
+  assert.deepEqual([na.length, dn.length], [28, 45]);
+  p('na1').data.org = na[0]; p('na2').data.org = 'Người dùng đã sửa'; p('na3').data.org = na[0]; p('dn01').data.org = dn[0];
+  old.problems.push({...JSON.parse(JSON.stringify(p('na1'))), id: 'd-bt-1', source: 'direct'});
+  const now = load(old, ";for (const c of baseChallenges) if (/^(na|dn)\\d/.test(c.id)) c.org = 'Mới ' + c.id;"), org = id => now.findProblem(id).data.org;
+  assert.deepEqual([org('na1'), org('na2'), org('na3'), org('dn01'), org('d-bt-1')], ['Mới na1', 'Người dùng đã sửa', na[0], 'Mới dn01', na[0]]);
+});

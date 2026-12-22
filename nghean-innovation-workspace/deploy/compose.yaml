@@ -1,0 +1,25 @@
+services:
+  web:
+    image: node:24-alpine
+    restart: unless-stopped
+    user: "1000:1000"
+    working_dir: /app
+    command: ["node", "--disable-warning=ExperimentalWarning", "server/server.js"]
+    environment:
+      HOST: 0.0.0.0
+      PORT: "80"
+      TRUST_PROXY: "1"
+      DB_FILE: /data/innovationworks.db
+      SITE_URL: https://stg-1p1ip.prismate.online
+    ports:
+      - "127.0.0.1:18171:80"
+    volumes:
+      - ./dist:/app/dist:ro
+      - ./server:/app/server:ro
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

@@ -1,0 +1,147 @@
+/* Tài khoản, phiên đăng nhập và dữ liệu cá nhân. Chỉ dùng thư viện có sẵn của Node 24. */
+'use strict';
+const {DatabaseSync} = require('node:sqlite');
+const {randomBytes, scrypt, timingSafeEqual, createHash} = require('node:crypto');
+const {promisify} = require('node:util');
+const scryptRaw = promisify(scrypt), MAX_HASHES = 60;
+let hashing = 0;
+/* Băm mật khẩu tốn CPU: quá nhiều yêu cầu cùng lúc thì từ chối thay vì xếp hàng không giới hạn. */
+async function scryptAsync(...args) {
+  if (hashing >= MAX_HASHES) throw new Problem(503, 'busy');
+  hashing++; try { return await scryptRaw(...args); } finally { hashing--; }
+}
+
+const DAY = 864e5, SESSION_DAYS = 30, RESET_HOURS = 24;
+const ROLES = ['Nhà sáng tạo', 'Sinh viên', 'Giảng viên', 'Doanh nghiệp', 'Đơn vị chính quyền'];
+const COMMON = new Set(['12345678', '123456789', '1234567890', '11111111', '00000000', '88888888', 'password', 'password1', 'password123', 'matkhau1', 'matkhau123', 'qwertyui', 'qwerty123', 'abc12345', 'abcd1234', 'iloveyou', 'nghean123', 'innovationworks']);
+const SCRYPT = {N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024};
+
+class Problem extends Error { constructor(status, code) { super(code); this.status = status; this.code = code; } }
+const sha = v => createHash('sha256').update(v).digest('hex');
+const token = () => randomBytes(32).toString('base64url');
+const clean = (v, max) => typeof v === 'string' ? v.normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
+const normEmail = v => clean(v, 255).toLowerCase();
+
+async function hashPassword(pw) {
+  const salt = randomBytes(16);
+  return salt.toString('base64') + '$' + (await scryptAsync(pw.normalize('NFKC'), salt, 32, SCRYPT)).toString('base64');
+}
+async function checkPassword(pw, stored) {
+  const [salt, key] = stored.split('$').map(x => Buffer.from(x, 'base64'));
+  return timingSafeEqual(await scryptAsync(pw.normalize('NFKC'), salt, 32, SCRYPT), key);
+}
+
+function createAccounts(file) {
+  const db = new DatabaseSync(file);
+  db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000;
+  CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, role TEXT NOT NULL, org TEXT NOT NULL DEFAULT '', lang TEXT NOT NULL DEFAULT 'vi', password TEXT NOT NULL, staff INTEGER NOT NULL DEFAULT 0, consent_at TEXT NOT NULL, created_at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS resets(hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS reset_requests(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS states(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, rev INTEGER NOT NULL, data TEXT NOT NULL);`);
+  const get = (sql, ...a) => db.prepare(sql).get(...a), run = (sql, ...a) => db.prepare(sql).run(...a), all = (sql, ...a) => db.prepare(sql).all(...a);
+  const view = u => u && {id: u.id, email: u.email, name: u.name, role: u.role, org: u.org, lang: u.lang, staff: !!u.staff, createdAt: u.created_at};
+  const byEmail = email => get('SELECT * FROM users WHERE email=?', normEmail(email));
+  const dummy = hashPassword(token());
+
+  function profile(p) {
+    const name = clean(p.name, 80), org = clean(p.org, 120);
+    if (name.length < 2) throw new Problem(400, 'name');
+    if (!ROLES.includes(p.role)) throw new Problem(400, 'role');
+    return {name, org, role: p.role, lang: p.lang === 'en' ? 'en' : 'vi'};
+  }
+  function strong(pw, email) {
+    if (typeof pw !== 'string' || pw.length < 8 || pw.length > 200) throw new Problem(400, 'password_length');
+    const low = pw.toLowerCase();
+    if (COMMON.has(low) || low === email || low === email.split('@')[0] || /^(.)\1+$/.test(pw)) throw new Problem(400, 'password_weak');
+  }
+  function open(userId) {
+    const t = token();
+    run('DELETE FROM sessions WHERE expires<?', Date.now());
+    run('INSERT INTO sessions VALUES(?,?,?)', sha(t), userId, Date.now() + SESSION_DAYS * DAY);
+    return t;
+  }
+  async function confirm(user, pw) {
+    if (typeof pw !== 'string' || pw.length > 200 || !await checkPassword(pw, user.password)) throw new Problem(403, 'password_wrong');
+  }
+  const row = id => get('SELECT * FROM users WHERE id=?', id);
+
+  return {
+    db, close: () => db.close(), sessionSeconds: SESSION_DAYS * 86400,
+    user: t => t ? get('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.hash=? AND s.expires>?', sha(t), Date.now()) : undefined,
+    view,
+    async register(p) {
+      const email = normEmail(p.email), info = profile(p);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new Problem(400, 'email');
+      strong(p.password, email);
+      if (p.consent !== true) throw new Problem(400, 'consent');
+      if (byEmail(email)) throw new Problem(409, 'email_taken');
+      const now = new Date().toISOString(), id = randomBytes(12).toString('hex'), hash = await hashPassword(p.password);
+      const made = run('INSERT INTO users(id,email,name,role,org,lang,password,consent_at,created_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(email) DO NOTHING', id, email, info.name, info.role, info.org, info.lang, hash, now, now);
+      if (!made.changes) throw new Problem(409, 'email_taken');
+      return {user: view(row(id)), token: open(id)};
+    },
+    async login(p) {
+      const u = byEmail(p.email), pw = typeof p.password === 'string' && p.password.length <= 200 ? p.password : '';
+      // Luôn băm một lần để thời gian trả lời không cho biết email có tồn tại hay không.
+      const ok = await checkPassword(pw, u ? u.password : await dummy);
+      if (!u || !ok) throw new Problem(401, 'login');
+      return {user: view(u), token: open(u.id)};
+    },
+    logout: t => { if (t) run('DELETE FROM sessions WHERE hash=?', sha(t)); },
+    update(user, p) {
+      const i = profile(p);
+      run('UPDATE users SET name=?,role=?,org=?,lang=? WHERE id=?', i.name, i.role, i.org, i.lang, user.id);
+      return view(row(user.id));
+    },
+    setLang(user, lang) { run('UPDATE users SET lang=? WHERE id=?', lang === 'en' ? 'en' : 'vi', user.id); },
+    async changePassword(user, p) {
+      await confirm(user, p.current); strong(p.password, user.email);
+      run('UPDATE users SET password=? WHERE id=?', await hashPassword(p.password), user.id);
+      run('DELETE FROM sessions WHERE user_id=?', user.id); run('DELETE FROM resets WHERE user_id=?', user.id);
+      return open(user.id);
+    },
+    async remove(user, p) { await confirm(user, p.password); run('DELETE FROM users WHERE id=?', user.id); },
+    requestReset(email) {
+      const u = byEmail(email);
+      if (u) run('INSERT INTO reset_requests VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET at=excluded.at', u.id, new Date().toISOString());
+    },
+    issueReset(email) {
+      const u = byEmail(email); if (!u) return null;
+      const t = token();
+      run('DELETE FROM resets WHERE user_id=?', u.id);
+      run('INSERT INTO resets VALUES(?,?,?)', sha(t), u.id, Date.now() + RESET_HOURS * 36e5);
+      run('DELETE FROM reset_requests WHERE user_id=?', u.id);
+      return t;
+    },
+    async reset(p) {
+      const h = sha(String(p.token || '')), find = () => get('SELECT u.* FROM resets r JOIN users u ON u.id=r.user_id WHERE r.hash=? AND r.expires>?', h, Date.now()), u = find();
+      if (!u) throw new Problem(400, 'reset_link');
+      strong(p.password, u.email);
+      const hash = await hashPassword(p.password);
+      if (!run('DELETE FROM resets WHERE hash=?', h).changes) throw new Problem(400, 'reset_link');
+      run('UPDATE users SET password=? WHERE id=?', hash, u.id); run('DELETE FROM sessions WHERE user_id=?', u.id);
+      return {user: view(u), token: open(u.id)};
+    },
+    state(user) { const s = get('SELECT rev,data FROM states WHERE user_id=?', user.id); return s ? {rev: s.rev, state: JSON.parse(s.data)} : {rev: 0, state: null}; },
+    saveState(user, p) {
+      if (p.user !== user.id) throw new Problem(409, 'account_changed');
+      if (!p.state || typeof p.state !== 'object' || !Array.isArray(p.state.ideas)) throw new Problem(400, 'state');
+      const cur = get('SELECT rev FROM states WHERE user_id=?', user.id)?.rev || 0;
+      if (p.rev !== cur) throw new Problem(409, 'state_conflict');
+      run('INSERT INTO states VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET rev=excluded.rev,data=excluded.data', user.id, cur + 1, JSON.stringify(p.state));
+      return {rev: cur + 1};
+    },
+    /* Hồ sơ đã gửi và bài toán được đề xuất, cho ban tổ chức. Tác giả lấy từ tài khoản, không tin dữ liệu trình duyệt gửi lên. */
+    submissions() {
+      return all('SELECT u.*, s.data FROM states s JOIN users u ON u.id=s.user_id').map(u => {
+        const s = JSON.parse(u.data), list = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : [], author = {name: u.name, email: u.email, role: u.role, org: u.org};
+        return {userId: u.id, author, ideas: list(s.ideas).filter(i => i.submitted && i.submission && typeof i.submission === 'object').map(i => ({id: i.id, submitted: i.submitted, submission: {...i.submission, author}})), customChallenges: list(s.customChallenges)};
+      }).filter(x => x.ideas.length || x.customChallenges.length);
+    },
+    setStaff: (email, on) => run('UPDATE users SET staff=? WHERE email=?', on ? 1 : 0, normEmail(email)).changes > 0,
+    list: () => all('SELECT email,name,role,org,staff,created_at FROM users ORDER BY created_at DESC'),
+    pendingResets: () => all('SELECT u.email,r.at FROM reset_requests r JOIN users u ON u.id=r.user_id ORDER BY r.at')
+  };
+}
+module.exports = {createAccounts, Problem, ROLES, normEmail};

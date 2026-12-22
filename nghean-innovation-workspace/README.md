@@ -1,0 +1,112 @@
+# InnovationWorks — Nghệ An
+
+Website POC cho Xưởng Đổi mới sáng tạo Nghệ An.
+
+## Phiên bản
+
+Xuất từ phiên bản website đã triển khai ngày 22/12/2026.
+Commit nguồn: `4f8956452eb0ed06def3add732821117025f0db8`.
+
+## Cấu trúc
+
+- `dist/index.html` — HTML chính của ứng dụng.
+- `dist/app.js` — dữ liệu mẫu, điều hướng, luồng sáng kiến, tương tác, lưu trạng thái.
+- `dist/data-province.js` — 28 đề bài mẫu của khối địa phương.
+- `dist/data-business.js` — 50 đề bài khối doanh nghiệp (5 bài tóm tắt từ chương trình công khai của Nestlé, 45 bài mẫu).
+- `dist/data.js` — ghép danh mục, bộ icon và logo; dùng chung cho cổng và trang quản trị.
+- `dist/i18n.js`, `dist/i18n-en.js` — chọn ngôn ngữ và bản tiếng Anh của giao diện.
+- `dist/account.js` — đăng ký, đăng nhập, đồng bộ dữ liệu theo tài khoản.
+- `server/` — máy chủ Node 24 không cần cài thư viện: phục vụ `dist/` và API tài khoản, dữ liệu trong SQLite.
+- `deploy/compose.yaml` — cấu hình Docker mẫu.
+- `dist/admin.html`, `admin.js`, `admin.css` — trang quản trị cho ban tổ chức.
+- `dist/admin-core.js` — quy tắc nghiệp vụ của trang quản trị: vai trò, trạng thái, tiêu chí, dữ liệu mẫu.
+- `tests/` — kiểm thử quy tắc nghiệp vụ.
+- `dist/style.css` — CSS cơ sở.
+- `dist/website.css` — bố cục website và các khu vực chức năng.
+- `dist/campaign.css` — nhận diện chiến dịch và các tinh chỉnh giao diện.
+- `dist/assets/` — ảnh minh họa và ảnh địa phương.
+- `.openai/hosting.json` — cấu hình triển khai của ChatGPT Sites, giữ lại để đối chiếu bản gốc; không cần thiết khi triển khai độc lập.
+
+## Chạy local
+
+Cần Node 24, không cần cài npm hoặc build.
+
+```bash
+node server/server.js
+```
+
+Mở http://localhost:8137/. Dữ liệu nằm ở `data/innovationworks.db`. Đặt `ADMIN_OPEN=1` nếu muốn mở trang quản trị trên máy mà không cần cấp quyền.
+
+## Đưa vào repo / deploy
+
+Dùng `deploy/compose.yaml`, đặt cạnh `dist/`, `server/` và một thư mục `data/` mà người dùng 1000 ghi được. Sao lưu thư mục `data/` thường xuyên.
+Nếu chỉ phục vụ `dist/` bằng web server tĩnh, trang vẫn xem và soạn nháp được nhưng không đăng ký, đăng nhập hay gửi hồ sơ được.
+Nếu không triển khai qua ChatGPT Sites, có thể bỏ thư mục `.openai/`.
+
+## Trang quản trị (POC)
+
+Mở http://localhost:8137/admin.html và đổi vai trò ở góc trên bên phải. Quy trình theo mục 3–7 của
+`shared/context/De_an_Portal_DMST_Nghe_An_v0.1.docx`.
+
+| Vai trò | Việc chính |
+|---|---|
+| Điều phối viên | Nhập hồ sơ và bài toán, giao phụ trách, rà soát, gia hạn, phân công, lập biên bản, theo dõi, rà soát gợi ý của trợ lý |
+| Chuyên gia | Khai báo xung đột lợi ích, chấm 5 tiêu chí có căn cứ; chỉ thấy hồ sơ được giao |
+| Người có thẩm quyền | Quyết định kết quả, công nhận, duyệt công bố bài toán |
+| Quản trị kỹ thuật | Bật/tắt gợi ý, xem nhật ký; không xem hồ sơ |
+
+- Hồ sơ gửi từ cổng tự vào trang quản trị nếu mở trên **cùng trình duyệt**; trạng thái và yêu cầu bổ sung hiện lại ở Hall of Fame.
+- Chạy bằng `server/server.js`: chỉ tài khoản được cấp quyền (`cli.js staff`) mở được trang, trừ khi đặt `ADMIN_OPEN=1`. Chỉ phục vụ tĩnh `dist/` (nginx, `python -m http.server`): không có đăng nhập, ai có đường dẫn cũng mở được.
+- Cả hai cách, vai trò trong trang vẫn là mô phỏng: ai đã mở được trang đều chọn được mọi vai trò. Không nhập dữ liệu thật.
+- Các trang: Tổng quan (thẻ KPI, biểu đồ, xuất CSV, in; đã gộp Báo cáo, đường dẫn `#reports` cũ chuyển về đây), Hồ sơ, Thẩm định, Chuyên gia, Kết quả ứng dụng, Bài toán, Trợ lý AI, Nhật ký, Cấu hình.
+- Màu theo nghĩa: xanh dương tiếp nhận, tím đang xử lý, vàng cần chú ý, đỏ quá hạn, xanh lá có kết quả; luôn kèm nhãn chữ.
+- Trợ lý AI là mô phỏng bằng quy tắc: tóm tắt, phát hiện thiếu sót kèm câu hỏi, gợi ý phân loại, tìm hồ sơ gần giống. Cán bộ xác nhận hoặc bác bỏ từng gợi ý; chưa gọi mô hình AI nào. Muốn thay bằng mô hình thật, bắt đầu từ `draftSummary` và `aiFindings` trong `admin-core.js`, và cần thêm máy chủ giữ khóa API.
+- Tên cán bộ (`STAFF`), chuyên gia (`ACTORS`, `EXPERT_SECTORS`), tác giả và đơn vị minh họa (`SAMPLE_*`) đều là hư cấu. `renameSamples` đổi tên mẫu cũ trong trình duyệt đã mở trang, không đụng hồ sơ người dùng nhập.
+- Trang Chuyên gia chỉ để xem; tình trạng nhận việc suy ra từ số phiếu đang giữ.
+- Trọng số, thời hạn và mẫu kết quả là giá trị thử nghiệm, chưa phải quy chế của tỉnh.
+
+Kiểm thử toàn bộ (chạy trong thư mục này): `node --test`
+
+## Tài khoản
+
+Khách xem bài toán và soạn nháp được; gửi hồ sơ cần đăng nhập. Ý tưởng nháp trên máy được đưa vào tài khoản khi đăng nhập.
+Mật khẩu băm bằng scrypt, phiên giữ bằng cookie HttpOnly trong 30 ngày. Máy chủ không gửi email, nên email chưa được xác minh và việc đặt lại mật khẩu do người vận hành làm:
+
+```bash
+node server/cli.js users                    # danh sách tài khoản
+node server/cli.js staff ten@donvi.vn       # cho vào trang quản trị (thêm "off" để gỡ)
+node server/cli.js resets                   # ai đang chờ đặt lại mật khẩu
+node server/cli.js reset ten@donvi.vn       # tạo liên kết dùng một lần, hết hạn sau 24 giờ
+```
+
+Trong Docker: `docker compose exec web node server/cli.js users`.
+
+Đồng bộ: hai thiết bị sửa hai ô khác nhau của cùng ý tưởng thì giữ cả hai. Nếu cả hai cùng sửa một ô thì giữ lần sửa có mốc thời gian mới hơn của ô đó.
+
+Việc còn lại của phần đồng bộ: mở hai tab, một tab sửa lúc mất mạng rồi đóng, tab kia lưu tiếp thì phần sửa của tab đã đóng có thể mất; khôi phục bản sao lưu cũ của máy chủ có thể làm thiết bị đang mở ghi đè bản mới hơn; điểm AI và lịch sử điểm không cộng gộp giữa hai thiết bị; kết quả AI của hai bước tạo trên hai thiết bị ghi đè nhau; ý tưởng đang mở có thể đổi khi tải trang; mất dòng dữ liệu trên máy chủ thì phải tải lại trang mới lưu tiếp được; dấu trang của khách không được đưa vào tài khoản đã có dữ liệu.
+
+`GET /api/submissions` trả hồ sơ đã gửi và bài toán được đề xuất, chỉ cho tài khoản quản trị. Giới hạn: trang quản trị chưa đọc nguồn này, vẫn chỉ đọc hồ sơ trong trình duyệt đang mở.
+
+## Ngôn ngữ
+
+Tiếng Việt là bản gốc và mặc định. Trong mã viết `T('Câu tiếng Việt')` rồi thêm bản dịch vào `i18n-en.js`; kiểm thử sẽ báo câu còn thiếu.
+Liên kết `?lang=en` mở thẳng bản tiếng Anh. Nội dung các bài toán và trang quản trị chỉ có tiếng Việt.
+
+## Ảnh
+
+Ảnh ở mục "Nơi ý tưởng bắt đầu" lấy từ Wikimedia Commons; tác giả và giấy phép ghi trong `placePhotos` (`app.js`) và hiện dưới từng ảnh.
+
+## Thay đề bài mẫu
+
+Mỗi bài là một dòng trong `data-province.js` hoặc `data-business.js`, các cột ngăn bằng dấu `|`, thứ tự cột ghi ở đầu file.
+Trong một cột, các ý ngăn bằng `;`. Tên icon lấy từ `ICONS` trong `data.js`. Đơn vị đang ghi theo loại hình, chưa phải tổ chức có thật.
+Sau khi sửa, tăng số `?v=` của file đó trong `index.html` và `admin.html`.
+
+## Phạm vi hiện tại
+
+- Bài toán, phát triển ý tưởng, nghiên cứu, lập kế hoạch, hiện thực hóa, Bảng vàng, kho tri thức.
+- XP, cấp độ và điểm AI là mô phỏng, lưu cùng dữ liệu của người dùng.
+- Các bài toán và nội dung minh họa không phải bộ dữ liệu chính thức đầy đủ của tỉnh.
+- AI, thanh toán, thẩm định và tích hợp X Apps chưa được kết nối backend thực tế.
+- Không đóng gói lịch sử Git, credential, database hoặc dữ liệu người dùng đang lưu trong trình duyệt.
+- Hero sử dụng ảnh minh họa do AI tạo; ảnh Vinh được giữ từ bản website hiện có. Rà soát quyền sử dụng ảnh thực trước khi phát hành rộng rãi.

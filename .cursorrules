@@ -1,0 +1,9 @@
+# Cursor adapter
+
+Read and follow `AGENTS.md` as the shared runtime entrypoint, then use the canonical files under `0-agents/`. Do not create a separate workflow or project identity in Cursor-specific rules.
+
+- Resolve all repository paths from the Git root.
+- Read `INDEX.md` before creating or moving files.
+- Select the matching mode and composite skills from `AGENTS.md`.
+- When Cursor exposes subagents, translate canonical `@role` handoffs to `role-role` and invoke them; otherwise perform the bounded role locally and state that no subagent runtime was available.
+- Apply the project identity firewall. Never use starter wording or the clone-folder name as project identity.

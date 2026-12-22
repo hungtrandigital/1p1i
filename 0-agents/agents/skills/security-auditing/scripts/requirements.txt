@@ -1,0 +1,12 @@
+# Security Auditing Scripts Dependencies
+
+# No external dependencies required for basic scripts
+# Optional: Install for enhanced functionality
+
+# For pip-audit (if using audit-dependencies.py with Python projects)
+# pip-audit>=2.6.0
+
+# For enhanced secret detection (optional)
+# truffleHog3>=3.0.0
+# detect-secrets>=1.4.0
+
