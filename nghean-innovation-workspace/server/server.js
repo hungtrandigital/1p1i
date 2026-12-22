@@ -74,10 +74,13 @@ function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustP
     if (key === 'POST /reset') { limit('reset ' + ip, 60, 60); return signIn(await accounts.reset(body)); }
     if (key === 'POST /logout') { accounts.logout(sid); return json(res, 200, {ok: true}, {'Set-Cookie': cookie(req, '', 0)}); }
     const user = accounts.user(sid);
+    // Mã mời dài 256 bit; giới hạn để không ai thử được nhiều. Mã đúng thì trả lại lượt, cho cả nhóm chung một mạng.
+    const invite = use => { const clear = [limit('invite ' + ip, 30, 15), user && limit('invite ' + user.id, 10, 15)], r = use(); for (const c of clear) c && c(); return r; };
+    if (key === 'POST /expert-invites/check') return json(res, 200, invite(() => accounts.experts.check(user, body.token)));
     if (key === 'GET /me') return json(res, 200, {user: user ? accounts.view(user) : null});
     if (!user) throw new Problem(401, 'signed_out');
     // Trình duyệt có thể đang hiện tài khoản khác với cookie: chỉ sửa khi hai bên khớp.
-    if (['PATCH /me', 'DELETE /me', 'POST /lang', 'POST /password', 'POST /credits/visit', 'POST /credits/spend', 'POST /credits/topup', 'PUT /admin-state'].includes(key) && body.user !== user.id) throw new Problem(409, 'account_changed');
+    if (['PATCH /me', 'DELETE /me', 'POST /lang', 'POST /password', 'POST /credits/visit', 'POST /credits/spend', 'POST /credits/topup', 'PUT /admin-state', 'POST /expert-invites', 'POST /expert-invites/revoke', 'POST /expert-invites/accept', 'POST /expert-accounts/unlink', 'POST /expert/action'].includes(key) && body.user !== user.id) throw new Problem(409, 'account_changed');
     // Tài khoản xem thử chỉ dùng được các API trong DEMO_API. API mới, nhất là API cán bộ, mặc định bị chặn.
     if (isDemo(user.email) && !DEMO_API.has(key)) throw new Problem(403, 'demo_locked');
     if (key === 'PATCH /me') return json(res, 200, {user: accounts.update(user, body)});
@@ -99,6 +102,13 @@ function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustP
       if (after !== null) { if (!/^\d{1,15}$/.test(after)) throw new Problem(400, 'after'); return json(res, 200, accounts.submissionsSince(+after)); }
       return json(res, 200, {submissions: accounts.submissions()});
     }
+    if (key === 'GET /expert-accounts') { staff(); return json(res, 200, accounts.experts.accounts()); }
+    if (key === 'POST /expert-invites') { staff(); return json(res, 200, accounts.experts.invite(user, body.expert)); }
+    if (key === 'POST /expert-invites/revoke') { staff(); return json(res, 200, accounts.experts.revoke(user, body.expert)); }
+    if (key === 'POST /expert-accounts/unlink') { staff(); return json(res, 200, accounts.experts.unlink(user, body.expert)); }
+    if (key === 'POST /expert-invites/accept') { invite(() => accounts.experts.accept(user, body.token)); return json(res, 200, {user: accounts.view(user)}); }
+    if (key === 'GET /expert/state') { limit(key + ' ' + user.id, 240, 1); return json(res, 200, accounts.experts.view(user)); }
+    if (key === 'POST /expert/action') { limit(key + ' ' + user.id, 120, 1); return json(res, 200, accounts.experts.act(user, body)); }
     throw new Problem(404, 'not_found');
   }
 
@@ -109,9 +119,10 @@ function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustP
     const full = path.resolve(root, '.' + path.posix.normalize(name.replace(/\\/g, '/'))), rel = path.relative(root, full), type = TYPES[path.extname(full).toLowerCase()];
     let stat; if (!name.includes('\0') && !rel.startsWith('..') && !path.isAbsolute(rel) && type) try { stat = fs.statSync(full); } catch { }
     if (!stat?.isFile()) { res.writeHead(404, {...BASE, 'Content-Type': 'text/plain; charset=utf-8'}); return res.end('Không tìm thấy trang'); }
-    // Trang quản trị chỉ mở cho tài khoản được cấp quyền (node server/cli.js staff <email>).
+    // Trang quản trị mở cho tài khoản được cấp quyền (node server/cli.js staff <email>) và chuyên gia đang liên kết. Đây chỉ là mã, dữ liệu qua API.
     const staffOnly = /^admin/i.test(rel) && !adminOpen;
-    if (staffOnly && !accounts.user(cookieOf(req))?.staff) { res.writeHead(302, {...BASE, Location: '/index.html#login/admin', 'Cache-Control': 'no-store'}); return res.end(); }
+    const visitor = staffOnly && accounts.user(cookieOf(req));
+    if (staffOnly && !visitor?.staff && !(visitor && accounts.experts.idOf(visitor))) { res.writeHead(302, {...BASE, Location: '/index.html#login/admin', 'Cache-Control': 'no-store'}); return res.end(); }
     let hit = cache.get(full);
     if (hit?.mtime !== stat.mtimeMs) {
       const raw = fs.readFileSync(full);
@@ -133,7 +144,7 @@ function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustP
     } catch (e) {
       if (!(e instanceof Problem)) console.error(new Date().toISOString(), req.method, String(req.url).split('?')[0], e);
       if (res.headersSent) return res.end();
-      json(res, e instanceof Problem ? e.status : 500, {error: e instanceof Problem ? e.code : 'server'}, e.retry ? {'Retry-After': e.retry} : {});
+      json(res, e instanceof Problem ? e.status : 500, {error: e instanceof Problem ? e.code : 'server', ...(e.field && {field: e.field})}, e.retry ? {'Retry-After': e.retry} : {});
     }
   });
   server.once('close', () => accounts.close());
