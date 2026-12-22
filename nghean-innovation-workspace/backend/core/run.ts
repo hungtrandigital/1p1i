@@ -14,9 +14,10 @@ const digest = (call: Call) => createHash('sha256').update(JSON.stringify([call.
 
 export function createRun<R extends Routes>(db: Db, app: App, routes: R, handlers: Handlers<R, Tx>, replays: Replays<R, Tx>) {
   for (const [name, r] of Object.entries(routes)) if (r.key && !r.minimal && handlers[name] && !replays[name]) throw new Error(name + ' có Idempotency-Key nhưng chưa có cách trả lại kết quả');
+  const kept = (e: unknown) => { if (e instanceof Problem && e.keep) return e; throw e; };
   const table = app === 'portal' ? 'portal_idempotency' : 'staff_idempotency';
-  return (call: Call, handle: (tx: Tx) => Promise<unknown>): Promise<unknown> => db.transaction().setAccessMode(call.route.method === 'GET' ? 'read only' : 'read write').execute(async tx => {
-    if (!call.key) return handle(tx);
+  return async (call: Call, handle: (tx: Tx) => Promise<unknown>): Promise<unknown> => { const out = await db.transaction().setAccessMode(call.route.method === 'GET' ? 'read only' : 'read write').execute(async tx => {
+    if (!call.key) return handle(tx).catch(kept);
     const me = call.actor!.accountId, hash = digest(call);
     /* Hai yêu cầu cùng khóa xếp hàng ở đây; yêu cầu sau chờ quá 2 giây thì nhận idempotency_in_progress. */
     await sql`SET LOCAL lock_timeout = '2s'`.execute(tx);
@@ -33,5 +34,5 @@ export function createRun<R extends Routes>(db: Db, app: App, routes: R, handler
     if (!call.route.minimal && !out?.id) throw new Error(call.name + ' phải trả bản ghi có id');
     await tx.insertInto(table).values({account_id: me, key: call.key, route: call.name, input_hash: hash, result_id: out?.id ?? null}).execute();
     return out;
-  });
+  }); if (out instanceof Problem) throw out; return out; };
 }

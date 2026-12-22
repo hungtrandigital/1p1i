@@ -4,6 +4,7 @@ import {after} from 'node:test';
 import {sql} from 'kysely';
 import pg from 'pg';
 import {audit} from '../core/audit.ts';
+import {openSession} from '../core/session.ts';
 import {connect, type Db, type Tx} from '../db/client.ts';
 import {migrate} from '../db/migrate.ts';
 try { process.loadEnvFile(new URL('../.env', import.meta.url)); } catch { throw new Error('Chưa có .env: chạy npm run setup rồi docker compose up -d --wait'); }
@@ -25,7 +26,7 @@ export const inTx = <T>(db: Db, f: (tx: Tx) => Promise<T>) => db.transaction().e
 const one = async (q: Promise<{id: string} | undefined>) => (await q)!.id;
 export const unit = (seesAll = false) => one(staff.insertInto('org_units').values({name: 'Đơn vị mẫu ' + ++serial, kind: seesAll ? 'centre' : 'school', sees_all: seesAll}).returning('id').executeTakeFirst());
 export async function person(kind: 'officer' | 'tech' | 'expert', roles: string[], unitId: string | null = null, email = mail(kind)) {
-  const id = await one(staff.insertInto('staff_accounts').values({kind, email, name: 'Người mẫu ' + serial, org_unit_id: unitId, status: 'active'}).returning('id').executeTakeFirst());
+  const id = await one(staff.insertInto('staff_accounts').values({kind, login: email, email, name: 'Người mẫu ' + serial, org_unit_id: unitId, status: 'active'}).returning('id').executeTakeFirst());
   if (roles.length) await staff.insertInto('staff_roles').values(roles.map(role => ({account_id: id, kind, role}))).execute(); return id;
 }
 export const expert = (accountId: string | null = null, email: string | null = null) => one(staff.insertInto('experts').values({account_id: accountId, email, name: 'Chuyên gia mẫu ' + ++serial, sectors: sql`ARRAY['urban']` as never}).returning('id').executeTakeFirst());
@@ -65,8 +66,9 @@ export async function round(caseId: string, by: string, experts: string[]) {
 }
 export async function review(caseId: string, assignmentId: string, by: string, mark = 'Có cơ sở rõ ràng.') {
   return inTx(staff, async tx => {
+    await openSession(tx, 'staff', by); const session = await tx.selectFrom('staff_sessions').select('id').where('account_id', '=', by).orderBy('id', 'desc').limit(1).executeTakeFirstOrThrow();
     const audit_id = await audit(tx, actor('staff', by), {action: 'review.submit', subject: ['assignment', assignmentId], caseId}, {'score:fit': mark, comment: mark});
-    const r = await tx.insertInto('reviews').values({assignment_id: assignmentId, channel: 'account', recommend: 'approved', total: '80', submitted_by: by, audit_id}).returning('id').executeTakeFirstOrThrow();
+    const r = await tx.insertInto('reviews').values({assignment_id: assignmentId, channel: 'account', recommend: 'approved', total: '80', submitted_by: by, session_id: session.id, audit_id}).returning('id').executeTakeFirstOrThrow();
     await tx.insertInto('review_scores').values({review_id: r.id, criterion: 'fit', score: 4}).execute(); await tx.updateTable('assignments').set({state: 'submitted', ended_at: sql`now()`}).where('id', '=', assignmentId).execute(); return r.id;
   });
 }
@@ -77,9 +79,10 @@ export async function minutes(caseId: string, roundId: string, by: string, mark 
     await tx.updateTable('review_rounds').set({state: 'minuted'}).where('id', '=', roundId).execute(); return m.id;
   });
 }
-export async function decide(caseId: string, roundId: string, minutesId: string, by: string, mark = 'Quyết định mẫu') {
+export async function decide(caseId: string, roundId: string, minutesId: string, by: string, mark = 'Quyết định mẫu', note = true) {
   return inTx(staff, async tx => {
-    const audit_id = await audit(tx, actor('staff', by), {action: 'decision.create', subject: ['round', roundId], caseId}, {decision: mark, author_note: mark});
+    const same = note && (await tx.selectFrom('minutes').select('created_by').where('id', '=', minutesId).executeTakeFirstOrThrow()).created_by === by;
+    const audit_id = await audit(tx, actor('staff', by), {action: 'decision.create', subject: ['round', roundId], caseId, fields: same ? ['same_person'] : []}, {decision: mark, author_note: mark});
     const d = await tx.insertInto('decisions').values({round_id: roundId, seq: 1, minutes_id: minutesId, outcome: 'approved', ref: 'QD-MAU-01', decided_by: by, audit_id}).returning('id').executeTakeFirstOrThrow();
     await tx.updateTable('review_rounds').set({state: 'decided', closed_at: sql`now()`}).where('id', '=', roundId).execute(); await tx.updateTable('cases').set({status: 'decided', status_at: sql`now()`}).where('id', '=', caseId).execute(); return d.id;
   });

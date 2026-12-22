@@ -21,7 +21,7 @@ DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['problem_content', 'problem_contacts'] LOOP EXECUTE format('CREATE TRIGGER same_tx BEFORE INSERT ON %I FOR EACH ROW EXECUTE FUNCTION same_tx(''problem_revisions'', ''revision_id'')', t); END LOOP;
   FOREACH t IN ARRAY ARRAY['case_version_content', 'case_version_members', 'case_version_files'] LOOP EXECUTE format('CREATE TRIGGER same_tx BEFORE INSERT ON %I FOR EACH ROW EXECUTE FUNCTION same_tx(''case_versions'', ''version_id'')', t); END LOOP;
-  FOREACH t IN ARRAY ARRAY['case_texts', 'problem_texts', 'supplement_requests', 'case_records', 'case_followups', 'reviews', 'review_exclusions', 'minutes', 'minutes_returns', 'decisions'] LOOP EXECUTE format('CREATE TRIGGER same_tx BEFORE INSERT ON %I FOR EACH ROW EXECUTE FUNCTION same_tx(''audit_log'', ''audit_id'')', t); END LOOP;
+  FOREACH t IN ARRAY ARRAY['case_texts', 'problem_texts', 'supplement_requests', 'case_records', 'case_followups', 'reviews', 'review_exclusions', 'minutes', 'minutes_returns', 'decisions', 'password_issues'] LOOP EXECUTE format('CREATE TRIGGER same_tx BEFORE INSERT ON %I FOR EACH ROW EXECUTE FUNCTION same_tx(''audit_log'', ''audit_id'')', t); END LOOP;
 END $$;
 CREATE TRIGGER same_tx BEFORE INSERT ON review_scores FOR EACH ROW EXECUTE FUNCTION same_tx('reviews', 'review_id');
 
@@ -70,28 +70,50 @@ BEGIN
 END $$;
 CREATE TRIGGER file_drop BEFORE UPDATE OF deleted_at ON files FOR EACH ROW EXECUTE FUNCTION file_drop();
 
--- Một tài khoản không vừa lập biên bản vừa quyết định trên cùng một hồ sơ, tính cả các vòng trước và đính chính.
-CREATE FUNCTION two_people() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE c uuid; both_ways boolean;
+-- Một người được vừa lập biên bản vừa quyết định, trừ khi bộ quy tắc của vòng bật separate_minutes_decision. Cùng một người thì dòng nhật ký của quyết định phải ghi same_person.
+CREATE FUNCTION decision_person() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE same boolean; noted boolean;
 BEGIN
-  SELECT case_id INTO c FROM review_rounds WHERE id = NEW.round_id; PERFORM 1 FROM cases WHERE id = c FOR UPDATE;
-  IF TG_TABLE_NAME = 'minutes' THEN both_ways := EXISTS (SELECT 1 FROM decisions d JOIN review_rounds r ON r.id = d.round_id WHERE r.case_id = c AND d.decided_by = NEW.created_by);
-  ELSE both_ways := EXISTS (SELECT 1 FROM minutes m JOIN review_rounds r ON r.id = m.round_id WHERE r.case_id = c AND m.created_by = NEW.decided_by); END IF;
-  IF both_ways THEN RAISE EXCEPTION 'Một người không vừa lập biên bản vừa quyết định' USING ERRCODE = 'IW001'; END IF;
+  IF (SELECT s.separate_minutes_decision FROM review_rounds r JOIN rule_sets s ON s.id = r.rule_set_id WHERE r.id = NEW.round_id) AND EXISTS (SELECT 1 FROM minutes WHERE round_id = NEW.round_id AND created_by = NEW.decided_by) THEN
+    RAISE EXCEPTION 'Vòng này đòi người quyết định khác người lập biên bản' USING ERRCODE = 'IW001'; END IF;
+  SELECT created_by = NEW.decided_by INTO same FROM minutes WHERE id = NEW.minutes_id; SELECT 'same_person' = ANY (fields) INTO noted FROM audit_log WHERE id = NEW.audit_id;
+  IF same IS DISTINCT FROM noted THEN RAISE EXCEPTION 'Nhật ký chưa ghi đúng việc một người làm cả hai bước' USING ERRCODE = 'IW001'; END IF;
   RETURN NEW;
 END $$;
-CREATE TRIGGER two_people BEFORE INSERT ON minutes FOR EACH ROW EXECUTE FUNCTION two_people();
-CREATE TRIGGER two_people BEFORE INSERT ON decisions FOR EACH ROW EXECUTE FUNCTION two_people();
+CREATE TRIGGER decision_person BEFORE INSERT ON decisions FOR EACH ROW EXECUTE FUNCTION decision_person();
 
--- Đổi email của người bên làm việc thì giữ lại dấu trùng email cũ với tài khoản cổng.
-CREATE FUNCTION keep_email_link() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+-- Phiếu nộp qua tài khoản giữ dấu phiên và lần đặt mật khẩu gần nhất. Trigger tự ghi, ứng dụng chỉ đưa session_id; phiên phải là của người nộp.
+CREATE FUNCTION review_origin() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  INSERT INTO staff_portal_links (staff_account_id, expert_id, portal_account_id, source)
-    SELECT CASE TG_TABLE_NAME WHEN 'staff_accounts' THEN OLD.id END, CASE TG_TABLE_NAME WHEN 'experts' THEN OLD.id END, id, 'email' FROM portal_accounts WHERE email = OLD.email ON CONFLICT DO NOTHING;
+  NEW.session_started_at := NULL; NEW.password_issue_id := NULL;
+  IF NEW.channel = 'account' THEN
+    SELECT created_at INTO NEW.session_started_at FROM staff_sessions WHERE id = NEW.session_id AND account_id = NEW.submitted_by;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Phiếu phải nộp từ phiên của chính người nộp' USING ERRCODE = 'IW001'; END IF;
+    SELECT id INTO NEW.password_issue_id FROM password_issues WHERE account_id = NEW.submitted_by ORDER BY issued_at DESC, id DESC LIMIT 1;
+  END IF;
   RETURN NEW;
 END $$;
-CREATE TRIGGER keep_email_link BEFORE UPDATE OF email ON staff_accounts FOR EACH ROW WHEN (OLD.email IS DISTINCT FROM NEW.email) EXECUTE FUNCTION keep_email_link();
-CREATE TRIGGER keep_email_link BEFORE UPDATE OF email ON experts FOR EACH ROW WHEN (OLD.email IS DISTINCT FROM NEW.email) EXECUTE FUNCTION keep_email_link();
+CREATE TRIGGER review_origin BEFORE INSERT ON reviews FOR EACH ROW EXECUTE FUNCTION review_origin();
+
+-- Đổi email, số điện thoại hay tên đăng nhập, ở bên nào cũng vậy, thì giữ lại dấu trùng cũ giữa hai bên.
+CREATE FUNCTION keep_person_link() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE o jsonb := to_jsonb(OLD);
+BEGIN
+  IF TG_TABLE_NAME = 'portal_accounts' THEN PERFORM link_person(OLD.id, ARRAY[o ->> 'email', o ->> 'phone']); RETURN NEW; END IF;
+  INSERT INTO staff_portal_links (staff_account_id, expert_id, portal_account_id, source)
+    SELECT CASE TG_TABLE_NAME WHEN 'staff_accounts' THEN OLD.id END, CASE TG_TABLE_NAME WHEN 'experts' THEN OLD.id END, id, CASE WHEN email IN (o ->> 'email', o ->> 'login') THEN 'email' ELSE 'phone' END
+    FROM portal_accounts WHERE email IN (o ->> 'email', o ->> 'login') OR phone IN (o ->> 'phone', o ->> 'login') ON CONFLICT DO NOTHING;
+  RETURN NEW;
+END $$;
+-- Ghi mọi người bên làm việc trùng một trong các email, số điện thoại này với tài khoản cổng a.
+CREATE FUNCTION link_person(a uuid, keys text[]) RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  INSERT INTO staff_portal_links (staff_account_id, portal_account_id, source) SELECT id, a, CASE WHEN email = ANY (keys) THEN 'email' ELSE 'phone' END FROM staff_accounts WHERE email = ANY (keys) OR login = ANY (keys) ON CONFLICT DO NOTHING;
+  INSERT INTO staff_portal_links (expert_id, portal_account_id, source) SELECT id, a, CASE WHEN email = ANY (keys) THEN 'email' ELSE 'phone' END FROM experts WHERE email = ANY (keys) OR phone = ANY (keys) ON CONFLICT DO NOTHING;
+END $$;
+CREATE TRIGGER keep_person_link BEFORE UPDATE OF email, login ON staff_accounts FOR EACH ROW WHEN ((OLD.email, OLD.login) IS DISTINCT FROM (NEW.email, NEW.login)) EXECUTE FUNCTION keep_person_link();
+CREATE TRIGGER keep_person_link BEFORE UPDATE OF email, phone ON experts FOR EACH ROW WHEN ((OLD.email, OLD.phone) IS DISTINCT FROM (NEW.email, NEW.phone)) EXECUTE FUNCTION keep_person_link();
+CREATE TRIGGER keep_person_link BEFORE UPDATE OF email, phone ON portal_accounts FOR EACH ROW WHEN ((OLD.email, OLD.phone) IS DISTINCT FROM (NEW.email, NEW.phone)) EXECUTE FUNCTION keep_person_link();
 
 -- Mã SK-2026-0001, BT-2026-001. Giữ khóa tới hết giao dịch nên dãy số không thủng.
 CREATE FUNCTION next_code(p text) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -141,17 +163,16 @@ END $$;
 
 -- Bước 2: việc nền bên cán bộ gọi. Chỉ chạy với yêu cầu có thật; chạy lại thì không làm gì.
 CREATE FUNCTION erase_account(req uuid) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid; emails text[]; c cases; p problems; n_cases int := 0; n_problems int := 0; n_files int := 0; k int;
+DECLARE a uuid; keys text[]; c cases; p problems; n_cases int := 0; n_problems int := 0; n_files int := 0; k int;
 BEGIN
   SELECT portal_account_id INTO a FROM erasure_requests WHERE id = req FOR UPDATE;
   IF a IS NULL OR EXISTS (SELECT 1 FROM erasure_log WHERE request_id = req) THEN RETURN false; END IF;
   PERFORM 1 FROM portal_accounts WHERE id = a FOR UPDATE;
   PERFORM 1 FROM cases WHERE id IN (SELECT case_id FROM case_members WHERE portal_account_id = a) ORDER BY id FOR UPDATE;
 
-  -- Giữ dấu cùng một người trước khi email mất, để người đó không chấm hay xử lý được hồ sơ cũ của mình.
-  SELECT array_agg(DISTINCT lower(e)) INTO emails FROM (SELECT email e FROM portal_accounts WHERE id = a UNION SELECT email FROM case_members WHERE portal_account_id = a UNION SELECT v.email FROM case_version_members v JOIN case_members m ON m.id = v.member_id WHERE m.portal_account_id = a) x WHERE e IS NOT NULL;
-  INSERT INTO staff_portal_links (staff_account_id, portal_account_id, source) SELECT id, a, 'email' FROM staff_accounts WHERE email = ANY (emails) ON CONFLICT DO NOTHING;
-  INSERT INTO staff_portal_links (expert_id, portal_account_id, source) SELECT id, a, 'email' FROM experts WHERE email = ANY (emails) ON CONFLICT DO NOTHING;
+  -- Giữ dấu cùng một người trước khi email và số điện thoại mất, để người đó không chấm hay xử lý được hồ sơ cũ của mình.
+  SELECT array_agg(DISTINCT lower(e)) INTO keys FROM (SELECT unnest(ARRAY[email, phone]) e FROM portal_accounts WHERE id = a UNION SELECT unnest(ARRAY[email, phone]) FROM case_members WHERE portal_account_id = a UNION SELECT v.email FROM case_version_members v JOIN case_members m ON m.id = v.member_id WHERE m.portal_account_id = a) x WHERE e IS NOT NULL;
+  PERFORM link_person(a, keys);
 
   FOR c IN SELECT * FROM cases WHERE id IN (SELECT case_id FROM case_members WHERE portal_account_id = a AND role = 'lead') ORDER BY id LOOP
     n_cases := n_cases + 1;
@@ -161,7 +182,7 @@ BEGIN
     DELETE FROM case_texts WHERE case_id = c.id; DELETE FROM case_classes WHERE case_id = c.id; DELETE FROM case_drafts WHERE case_id = c.id;
     DELETE FROM case_version_content WHERE version_id IN (SELECT id FROM case_versions WHERE case_id = c.id); DELETE FROM case_version_members WHERE version_id IN (SELECT id FROM case_versions WHERE case_id = c.id);
     DELETE FROM portal_tokens WHERE member_id IN (SELECT id FROM case_members WHERE case_id = c.id);
-    UPDATE case_members SET email = NULL, name = NULL, org = NULL, lead_offered_at = NULL WHERE case_id = c.id;
+    UPDATE case_members SET email = NULL, name = NULL, org = NULL, phone = NULL, lead_offered_at = NULL WHERE case_id = c.id;
     UPDATE cases SET erasing = false, content_erased_at = now(), version = version + 1, due_at = NULL WHERE id = c.id;
     IF c.status NOT IN ('decided', 'followup', 'closed') THEN UPDATE cases SET status = 'closed', status_at = now(), closing_kind = 'author_left' WHERE id = c.id; END IF;
   END LOOP;
@@ -170,7 +191,7 @@ BEGIN
   UPDATE case_version_members SET name = NULL, org = NULL, email = NULL WHERE member_id IN (SELECT id FROM case_members WHERE portal_account_id = a);
   DELETE FROM portal_tokens WHERE member_id IN (SELECT id FROM case_members WHERE portal_account_id = a);
   UPDATE cases SET version = version + 1 WHERE id IN (SELECT case_id FROM case_members WHERE portal_account_id = a AND role = 'member' AND state <> 'removed');
-  UPDATE case_members SET name = NULL, org = NULL, email = NULL, lead_offered_at = NULL, state = 'removed' WHERE portal_account_id = a AND role = 'member';
+  UPDATE case_members SET name = NULL, org = NULL, email = NULL, phone = NULL, lead_offered_at = NULL, state = 'removed' WHERE portal_account_id = a AND role = 'member';
 
   FOR p IN SELECT * FROM problems WHERE proposer_id = a ORDER BY id FOR UPDATE LOOP
     n_problems := n_problems + 1;
@@ -182,7 +203,7 @@ BEGIN
   END LOOP;
 
   DELETE FROM portal_sessions WHERE account_id = a; DELETE FROM portal_tokens WHERE account_id = a; DELETE FROM portal_notifications WHERE account_id = a; DELETE FROM portal_idempotency WHERE account_id = a;
-  UPDATE portal_accounts SET email = NULL, name = NULL, org = NULL, password_hash = NULL, email_verified_at = NULL, status = 'erased', version = version + 1 WHERE id = a;
+  UPDATE portal_accounts SET email = NULL, name = NULL, org = NULL, phone = NULL, password_hash = NULL, email_verified_at = NULL, status = 'erased', version = version + 1 WHERE id = a;
   INSERT INTO erasure_log (request_id, cases, problems, files) VALUES (req, n_cases, n_problems, n_files); RETURN true;
 END $$;
 

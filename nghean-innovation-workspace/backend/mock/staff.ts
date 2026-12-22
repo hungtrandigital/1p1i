@@ -13,7 +13,7 @@ import {allowed, sameVersion, step} from '../core/allowed.ts';
 import type {Config} from '../core/config.ts';
 import {clearToken, newToken, readToken, setToken} from '../core/cookies.ts';
 import {decodeCursor, page} from '../core/cursor.ts';
-import {Problem} from '../core/errors.ts';
+import {fails, Problem} from '../core/errors.ts';
 import {loginName, phone} from '../core/identity.ts';
 import {newPassword} from '../core/password.ts';
 import {createServer, type Handlers} from '../core/server.ts';
@@ -23,7 +23,6 @@ type Ctx = {actor: Actor | null; scope: Scope | null; requestId: string};
 const now = () => new Date().toISOString(), days = (n: number) => new Date(Date.now() + n * 864e5).toISOString();
 const DECISION = ['decision.correct'];
 const missing = (value: Record<string, string>, fields: Record<string, {required: boolean}>) => Object.keys(fields).filter(k => fields[k]!.required && !value[k]?.trim());
-const fails = (path: string, code: string) => new Problem('rule_failed', {fields: [{path, code}]});
 
 export function createMock(config: Config, db = seed()) {
   const sessions = new Map<string, {person: string; mfa: boolean; at: string}>(), done = new Map<string, {hash: string; out: unknown}>();

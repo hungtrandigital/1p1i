@@ -10,13 +10,15 @@ const only = (g: Grant, ...u: string[]): Grant => ({...g, u});
 export const TABLES: Record<string, TableRule> = {
   /* Người và đơn vị */
   org_units: {kind: 'S', portal: R, staff: RIU},
-  portal_accounts: {kind: 'S', portal: RIU, staff: {r: ['id', 'email', 'name', 'org', 'email_verified_at', 'status', 'version', 'created_at']}},
+  portal_accounts: {kind: 'S', portal: RIU, staff: {r: ['id', 'email', 'name', 'org', 'phone', 'email_verified_at', 'status', 'version', 'created_at']}},
   portal_sessions: {kind: 'S', portal: RIUD, staff: {r: ['expires_at'], d: true}},
   portal_tokens: {kind: 'S', portal: only(R, 'used_at'), staff: {r: ['expires_at'], i: true, d: true}},
-  staff_accounts: {kind: 'S', portal: null, staff: only(RI, 'name', 'email', 'org_unit_id', 'password_hash', 'status', 'version')},
+  staff_accounts: {kind: 'S', portal: null, staff: only(RI, 'name', 'login', 'email', 'org_unit_id', 'password_hash', 'status', 'version')},
   staff_roles: {kind: 'S', portal: null, staff: {r: true, i: true, d: true}},
   staff_totp: {kind: 'S', portal: null, staff: RIUD},
   staff_sessions: {kind: 'S', portal: null, staff: RIUD},
+  staff_login_limits: {kind: 'S', portal: null, staff: RIUD},
+  password_issues: {kind: 'T', portal: null, staff: RI},
   staff_tokens: {kind: 'S', portal: null, staff: only({r: true, i: true, d: true}, 'used_at', 'revoked_at')},
   staff_portal_links: {kind: 'S', portal: null, staff: {r: true, i: true, d: true}},
   experts: {kind: 'S', portal: null, staff: RIU},
