@@ -89,7 +89,7 @@ body[data-account=in] .sign-in,body[data-account=in] .sign-up,body:not([data-acc
 .org-logo-mark.kind-government{background:#17694f;color:#fff}.org-logo-mark.kind-enterprise{background:#f0d48c;color:#4d3908}.org-logo-mark.kind-inspiration{background:#dcebdf;color:#17694f}
 .brief{position:relative;display:grid;grid-template-columns:minmax(220px,3fr) minmax(0,6fr) minmax(200px,3fr);gap:8px 40px;padding:26px 0;border-top:1px solid #cbdccf}
 .brief-list{border-bottom:1px solid #cbdccf}
-.brief-who{display:flex;gap:14px;align-items:flex-start;font-size:15px;line-height:1.4}.brief-who b{display:block;font-weight:600;color:#17342f}.brief-who span:not(.org-logo-mark){color:#536e5c}
+.brief-who{display:flex;gap:14px;align-items:flex-start;font-size:15px;line-height:1.4}.brief-who b{display:block;font-weight:600;color:#17342f}.brief-who span:not(.org-logo-mark){color:#536e5c}.brief-who small{display:block;font-size:13px;color:#5f7567}
 .brief h3,.brief-lead h3{margin:0;text-wrap:balance}.brief h3{font-size:22px;line-height:1.28;letter-spacing:-.015em}
 .brief .card-body,.brief-lead .card-body{display:inline;padding:0;border:0;background:none;font:inherit;letter-spacing:inherit;color:#17342f;text-align:left;width:auto;height:auto}
 .brief .card-body:after,.brief-lead .card-body:after{content:"";position:absolute;inset:0}

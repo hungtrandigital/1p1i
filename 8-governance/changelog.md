@@ -4,6 +4,7 @@ For each change, record the date, reason, affected paths, and verification.
 
 | Date | Change | Verification |
 |---|---|---|
+| 2026-12-22 | Challenge rows and the featured challenge now say when an entry is a sample or closed reference material. | `node --test`; browser check in both languages |
 | 2026-12-22 | Rehearsed staging recovery and documented it in `nghean-innovation-workspace/deploy/README.md`: automatic restore after a broken build, database restore, code rollback, and what to do after a database structure change. The deploy script now also checks the restored build. | Broken build and database restore in a temporary container; `--rollback` on staging and back |
 | 2026-12-22 | Replaced the portal's challenge cards with ruled rows (who needs it, what they need, how it is measured) and one featured challenge on the home page. | `node --test`; browser check of filter, search, load more, open and back at 1440, 920 and 375px |
 | 2026-12-22 | Admin page: experts get their own workspace (My tasks by deadline, side-by-side scoring with running total, draft state and a review step, sent reviews, own profile) and can pause and resume their own availability. Experts no longer see the shared case list. Wording about expert availability is more respectful ("Đang sẵn sàng"). | Full test suite; browser at 1440 and 375 px; independent review, findings fixed |
