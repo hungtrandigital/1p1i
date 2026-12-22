@@ -64,6 +64,7 @@ Mở http://localhost:8137/admin.html và đổi vai trò ở góc trên bên ph
 - Hai cán bộ sửa cùng lúc: thao tác trên mục vừa bị người khác đổi được chặn để xem lại, không ghi đè. Nhật ký ghi tài khoản đã thao tác.
 - Kho chỉ giữ tham chiếu tới nội dung hồ sơ gửi từ cổng (`slim` trong `admin-core.js`); nội dung từng phiên bản đọc từ bảng `submissions` của máy chủ qua `/api/submissions?after=`. Bài toán được chép vào kho khi cán bộ bắt đầu xử lý. Hạn mức từng tài khoản đặt ở `server/submissions.js`.
 - Tài khoản chuyên gia (`/api/me` trả `user.expert`): trang quản trị chỉ hiện phần của chuyên gia đó, đọc `/api/expert/state` và ghi qua `/api/expert/action`, không đọc hay ghi kho chung. Quyền do máy chủ kiểm; hợp đồng ở `server/EXPERT-API.md`.
+- Trang quản trị hỏi lại `/api/me` mỗi phút, khi quay lại tab và khi mở lại bằng nút Back. Đã đăng xuất, đổi tài khoản hoặc mất quyền thì trang xóa hết dữ liệu; phần chưa lưu chỉ trả lại cho đúng tài khoản đã gõ.
 - Tài khoản xem thử (`/api/me` trả `user.demo: true`): trang dùng dữ liệu mẫu trong trình duyệt, ở ngăn lưu riêng, và không gọi API cán bộ nào.
 - Chỉ phục vụ tĩnh, và chỉ trên máy phát triển (`localhost` hoặc mở file; tên miền thật sẽ báo lỗi): dữ liệu nằm trong trình duyệt, kèm hồ sơ minh họa; hồ sơ gửi từ cổng chỉ tới nếu mở **cùng trình duyệt**.
 - Chạy bằng `server/server.js`: chỉ tài khoản được cấp quyền (`cli.js staff`) mở được trang, trừ khi đặt `ADMIN_OPEN=1`. Chỉ phục vụ tĩnh `dist/` (nginx, `python -m http.server`): không có đăng nhập, ai có đường dẫn cũng mở được.
