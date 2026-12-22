@@ -20,6 +20,13 @@ test('lĩnh vực, địa bàn và kho tri thức có bản dịch', () => {
   for (const c of base) for (const k of ['sector', 'area']) assert.ok(Object.hasOwn(EN, c[k]), c[k]);
   for (const k of ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8']) assert.ok(KNOWLEDGE_EN[k].body && KNOWLEDGE_EN[k].desc, k);
 });
+test('mục lịch sử và sáng kiến xứ Nghệ có đủ hai ngôn ngữ và nguồn', () => {
+  const h = vm.runInNewContext(read('data-heritage.js') + ';HERITAGE');
+  for (const x of [...h.past, ...h.recent]) {
+    for (const k of ['when', 'name', 'place', 'text', 'by']) assert.ok(x[k].length === 2 && x[k][0] && x[k][1], x.name[0] + ': ' + k);
+    assert.ok(x.src.length && x.src.every(s => s[0] && /^https:\/\//.test(s[1])), x.name[0]);
+  }
+});
 test('không còn câu tiếng Việt nào nằm ngoài T()', () => {
   const app = read('app.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''), body = app.slice(app.indexOf('const freshState')).replace(/\bT\('(?:[^'\\]|\\.)*'/g, '').replace(/const aiLabel=.*/, '');
   assert.deepEqual([...body.matchAll(/'((?:[^'\\]|\\.)*)'/g)].map(m => m[1]).filter(x => VN.test(x)).filter(x => !['Hạn chế', 'Nạp điểm mô phỏng', 'Nguyễn Thanh Hải Hà Tĩnh', 'Lê Nguyễn Nhật Long', 'Chờ bổ sung yêu cầu', 'Chờ xác nhận nguồn dữ liệu'].includes(x)), []);
