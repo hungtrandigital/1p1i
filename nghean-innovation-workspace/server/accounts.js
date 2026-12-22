@@ -12,7 +12,7 @@ async function scryptAsync(...args) {
   hashing++; try { return await scryptRaw(...args); } finally { hashing--; }
 }
 
-const DAY = 864e5, SESSION_DAYS = 30, RESET_HOURS = 24;
+const DAY = 864e5, SESSION_DAYS = 30, RESET_HOURS = 24, STAFF_HOURS = 12;
 const ROLES = ['Nhà sáng tạo', 'Sinh viên', 'Giảng viên', 'Doanh nghiệp', 'Đơn vị chính quyền'];
 const COMMON = new Set(['12345678', '123456789', '1234567890', '11111111', '00000000', '88888888', 'password', 'password1', 'password123', 'matkhau1', 'matkhau123', 'qwertyui', 'qwerty123', 'abc12345', 'abcd1234', 'iloveyou', 'nghean123', 'innovationworks']);
 const SCRYPT = {N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024};
@@ -31,13 +31,15 @@ async function checkPassword(pw, stored) {
   return timingSafeEqual(await scryptAsync(pw.normalize('NFKC'), salt, 32, SCRYPT), key);
 }
 
-/* demoEmail: tài khoản xem thử, mật khẩu công khai. Dữ liệu vẫn lưu nhưng không vào sổ nhận hồ sơ. */
-function createAccounts(file, {now, demoEmail} = {}) {
+/* demoEmail: tài khoản xem thử, mật khẩu công khai. Dữ liệu vẫn lưu nhưng không vào sổ nhận hồ sơ.
+   split: trang quản trị có địa chỉ và phiên riêng. */
+function createAccounts(file, {now, demoEmail, split = false} = {}) {
   const isDemo = email => !!demoEmail && normEmail(email) === normEmail(demoEmail);
   const db = new DatabaseSync(file);
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000; PRAGMA secure_delete=ON;
   CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, role TEXT NOT NULL, org TEXT NOT NULL DEFAULT '', lang TEXT NOT NULL DEFAULT 'vi', password TEXT NOT NULL, staff INTEGER NOT NULL DEFAULT 0, consent_at TEXT NOT NULL, created_at TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS staff_sessions(hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL, pw TEXT NOT NULL, ended TEXT);
   CREATE TABLE IF NOT EXISTS resets(hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS reset_requests(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, at TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS states(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, rev INTEGER NOT NULL, data TEXT NOT NULL);`);
@@ -45,7 +47,7 @@ function createAccounts(file, {now, demoEmail} = {}) {
   const get = (sql, ...a) => db.prepare(sql).get(...a), run = (sql, ...a) => db.prepare(sql).run(...a), all = (sql, ...a) => db.prepare(sql).all(...a);
   const view = u => u && {id: u.id, email: u.email, name: u.name, role: u.role, org: u.org, lang: u.lang, staff: !!u.staff, createdAt: u.created_at, ...(isDemo(u.email) && {demo: true}), ...(experts.idOf(u) && {expert: experts.idOf(u)})};
   const byEmail = email => get('SELECT * FROM users WHERE email=?', normEmail(email));
-  const dummy = hashPassword(token()), admin = createAdminState(db, now), inbox = createSubmissions(db, now, id => isDemo(get('SELECT email FROM users WHERE id=?', id)?.email || '')), experts = createExperts(db, admin, {now, isDemo});
+  const dummy = hashPassword(token()), admin = createAdminState(db, now), inbox = createSubmissions(db, now, id => isDemo(get('SELECT email FROM users WHERE id=?', id)?.email || '')), experts = createExperts(db, admin, {now, isDemo, onUnlink: id => endRights(id)});
 
   /* Chữ đã xóa còn nằm trong file WAL cho tới khi file này được dọn. */
   const sweepLog = () => { try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (e) { console.error('Chưa dọn được WAL', e.message); } };
@@ -67,13 +69,35 @@ function createAccounts(file, {now, demoEmail} = {}) {
     run('INSERT INTO sessions VALUES(?,?,?)', sha(t), userId, Date.now() + SESSION_DAYS * DAY);
     return t;
   }
+  /* ---------- Phiên ở địa chỉ quản trị ----------
+     pw: dấu của mật khẩu lúc đăng nhập. Bản mã cũ không biết bảng này, nên mật khẩu đổi trong lúc lùi bản vẫn làm phiên hết hiệu lực.
+     ended: đã mất quyền. Dòng ở lại tới lúc hết hạn chỉ để trả lời lý do, không bao giờ dùng lại được, kể cả khi được cấp lại quyền. */
+  const clock = now || Date.now, mayManage = u => !!u.staff || !!experts.idOf(u);
+  function openStaff(u) {
+    const t = token();
+    run('DELETE FROM staff_sessions WHERE expires<=?', clock());
+    run('INSERT INTO staff_sessions(hash,user_id,expires,pw) VALUES(?,?,?,?)', sha(t), u.id, clock() + STAFF_HOURS * 36e5, sha(u.password));
+    return t;
+  }
+  /* asked: tài khoản mà trang đang mở. Trình duyệt giữ phiên của người khác thì không nói lý do, để trang của người trước không coi là mình bị gỡ quyền. */
+  function staffSession(t, asked) {
+    const s = t && get('SELECT * FROM staff_sessions WHERE hash=? AND expires>?', sha(t), clock()), u = s && row(s.user_id);
+    if (!u || s.pw !== sha(u.password)) return {};
+    if (!s.ended && !mayManage(u)) run("UPDATE staff_sessions SET ended='removed' WHERE hash=?", s.hash); // quyền bị gỡ bởi bản mã cũ
+    return s.ended || !mayManage(u) ? asked && asked !== u.id ? {} : {ended: 'removed'} : {user: u};
+  }
+  function endRights(userId) {
+    run("UPDATE staff_sessions SET ended='removed' WHERE user_id=?", userId);
+    if (split) run('DELETE FROM sessions WHERE user_id=?', userId);
+  }
+  const signOutAll = userId => { for (const x of ['sessions', 'staff_sessions']) run('DELETE FROM ' + x + ' WHERE user_id=?', userId); };
   async function confirm(user, pw) {
     if (typeof pw !== 'string' || pw.length > 200 || !await checkPassword(pw, user.password)) throw new Problem(403, 'password_wrong');
   }
   const row = id => get('SELECT * FROM users WHERE id=?', id);
 
   return {
-    db, credits, admin, experts, close: () => db.close(), sessionSeconds: SESSION_DAYS * 86400,
+    db, credits, admin, experts, close: () => db.close(), sessionSeconds: SESSION_DAYS * 86400, staffSeconds: STAFF_HOURS * 3600, staffSession,
     user: t => t ? get('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.hash=? AND s.expires>?', sha(t), Date.now()) : undefined,
     view,
     async register(p) {
@@ -88,13 +112,15 @@ function createAccounts(file, {now, demoEmail} = {}) {
       credits.open(id);
       return {user: view(row(id)), token: open(id)};
     },
-    async login(p) {
+    async login(p, staffSide = false) {
       const u = byEmail(p.email), pw = typeof p.password === 'string' && p.password.length <= 200 ? p.password : '';
       // Luôn băm một lần để thời gian trả lời không cho biết email có tồn tại hay không.
       const ok = await checkPassword(pw, u ? u.password : await dummy);
       if (!u || !ok) throw new Problem(401, 'login');
-      return {user: view(u), token: open(u.id)};
+      if (staffSide && !mayManage(u)) throw new Problem(403, 'no_access');
+      return {user: view(u), token: staffSide ? openStaff(u) : open(u.id)};
     },
+    staffLogout: t => { if (t) run('DELETE FROM staff_sessions WHERE hash=?', sha(t)); },
     logout: t => { if (t) run('DELETE FROM sessions WHERE hash=?', sha(t)); },
     update(user, p) {
       const i = profile(p);
@@ -105,7 +131,7 @@ function createAccounts(file, {now, demoEmail} = {}) {
     async changePassword(user, p) {
       await confirm(user, p.current); strong(p.password, user.email);
       run('UPDATE users SET password=? WHERE id=?', await hashPassword(p.password), user.id);
-      run('DELETE FROM sessions WHERE user_id=?', user.id); run('DELETE FROM resets WHERE user_id=?', user.id);
+      signOutAll(user.id); run('DELETE FROM resets WHERE user_id=?', user.id);
       return open(user.id);
     },
     async remove(user, p) { await confirm(user, p.password); db.exec('BEGIN IMMEDIATE'); try { experts.drop(user.id); run('DELETE FROM users WHERE id=?', user.id); admin.forget(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); admin.reset(); throw e; } sweepLog(); },
@@ -127,7 +153,7 @@ function createAccounts(file, {now, demoEmail} = {}) {
       strong(p.password, u.email);
       const hash = await hashPassword(p.password);
       if (!run('DELETE FROM resets WHERE hash=?', h).changes) throw new Problem(400, 'reset_link');
-      run('UPDATE users SET password=? WHERE id=?', hash, u.id); run('DELETE FROM sessions WHERE user_id=?', u.id);
+      run('UPDATE users SET password=? WHERE id=?', hash, u.id); signOutAll(u.id);
       return {user: view(u), token: open(u.id)};
     },
     state(user) { const s = get('SELECT rev,data FROM states WHERE user_id=?', user.id); return s ? {rev: s.rev, state: JSON.parse(s.data)} : {rev: 0, state: null}; },
@@ -153,7 +179,7 @@ function createAccounts(file, {now, demoEmail} = {}) {
     /* Phần tác giả được biết, kèm mã những mục máy chủ chưa nhận vì vượt hạn mức. */
     results: user => ({...admin.resultsFor(user.id), refused: inbox.refused(user.id)}),
     /* Cán bộ không vừa quản lý vừa chấm: được cấp quyền thì mất liên kết chuyên gia. */
-    setStaff(email, on) { const u = byEmail(email); if (!u) return false; run('UPDATE users SET staff=? WHERE id=?', on ? 1 : 0, u.id); if (on) experts.drop(u.id); return true; },
+    setStaff(email, on) { const u = byEmail(email); if (!u) return false; run('UPDATE users SET staff=? WHERE id=?', on ? 1 : 0, u.id); if (on) experts.drop(u.id); else if (u.staff) endRights(u.id); return true; },
     list: () => all('SELECT email,name,role,org,staff,created_at FROM users ORDER BY created_at DESC'),
     pendingResets: () => all('SELECT u.email,r.at FROM reset_requests r JOIN users u ON u.id=r.user_id ORDER BY r.at')
   };

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Đăng nhập · Quản trị InnovationWorks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="staff-login.css?v=20261222-12">
+</head>
+<body>
+<header>
+  <p class="brand"><span class="mark"><i></i><i></i><i></i><i></i></span><b>Innovation<em>Works</em></b></p>
+  <p class="who">Trang làm việc của ban tổ chức và chuyên gia thẩm định.</p>
+</header>
+<main>
+  <h1>Đăng nhập</h1>
+  <p class="lead">Dùng email và mật khẩu của tài khoản InnovationWorks. Trang này có phiên đăng nhập riêng với cổng.</p>
+  <p class="notice" id="ended" role="status" hidden>Phiên trước đã kết thúc vì tài khoản không còn quyền vào trang này. Hãy liên hệ người vận hành hoặc điều phối viên nếu bạn cần tiếp tục.</p>
+  <section class="demo" id="demo" hidden>
+    <h2>Tài khoản xem thử</h2>
+    <dl><dt>Email</dt><dd id="demo-email"></dd><dt>Mật khẩu</dt><dd id="demo-password"></dd></dl>
+    <button type="button" class="secondary" id="fill">Điền sẵn</button>
+  </section>
+  <form id="login" method="post" novalidate>
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" autocomplete="username" maxlength="200" required>
+    <label for="password">Mật khẩu</label>
+    <div class="password"><input id="password" name="password" type="password" autocomplete="current-password" maxlength="200" required><button type="button" id="show" aria-pressed="false" aria-controls="password">Hiện</button></div>
+    <p class="error" id="error" role="alert" hidden></p>
+    <button type="submit" class="primary">Đăng nhập</button>
+  </form>
+  <p class="foot"><a href="index.html#forgot">Quên mật khẩu?</a> <a href="index.html">Về cổng công khai</a></p>
+</main>
+<script src="staff-login.js?v=20261222-12"></script>
+<script src="logo.js?v=20261222-12"></script>
+</body>
+</html>

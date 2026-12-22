@@ -33,7 +33,7 @@ function readSheet(p, whole) {
 }
 const toReview = d => ({scores: Object.fromEntries(CRITERIA.map(k => [k, {score: Number(d['s_' + k]), reason: d['r_' + k]}])), recommend: d.recommend, comment: d.comment});
 
-function createExperts(db, admin, {now = Date.now, isDemo = () => false} = {}) {
+function createExperts(db, admin, {now = Date.now, isDemo = () => false, onUnlink = () => {}} = {}) {
   db.exec(`CREATE TABLE IF NOT EXISTS expert_accounts(expert_id TEXT PRIMARY KEY, user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE, linked_at TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS expert_invites(expert_id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL, created_at TEXT NOT NULL, created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, revoked INTEGER NOT NULL DEFAULT 0);
   CREATE TABLE IF NOT EXISTS expert_unlinks(expert_id TEXT PRIMARY KEY, at TEXT NOT NULL);
@@ -150,7 +150,7 @@ function createExperts(db, admin, {now = Date.now, isDemo = () => false} = {}) {
   function unlink(userId) {
     const id = linkOf(userId); if (!id) return false;
     run('INSERT INTO expert_unlinks VALUES(?,?) ON CONFLICT(expert_id) DO UPDATE SET at=excluded.at', id, iso());
-    run('DELETE FROM expert_drafts WHERE user_id=?', userId); run('DELETE FROM expert_accounts WHERE user_id=?', userId); return true;
+    run('DELETE FROM expert_drafts WHERE user_id=?', userId); run('DELETE FROM expert_accounts WHERE user_id=?', userId); onUnlink(userId); return true;
   }
 
   return {

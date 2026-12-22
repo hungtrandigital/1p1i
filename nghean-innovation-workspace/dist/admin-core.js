@@ -243,12 +243,12 @@ function importPortal({userId = '', author, problems, ideas}, room = Infinity) {
    Có máy chủ tài khoản: mọi cán bộ dùng chung một kho, không ghi hồ sơ thật vào trình duyệt.
    Phục vụ tĩnh (không có /api): giữ kho trong trình duyệt như trước.
    Ở chế độ này db không bao giờ bị sửa tại chỗ: thao tác chạy trên bản sao, máy chủ nhận rồi mới thay db. */
-let remote = null, queue = Promise.resolve();
+let remote = null, queue = Promise.resolve(), apart = false; // apart: trang quản trị có địa chỉ và phiên đăng nhập riêng
 const fail = (status, code) => Object.assign(new Error('api ' + status), {status, code});
 async function request(method, path, body, wait = 30000) {
   let res;
   try {
-    res = await fetch('/api' + path, {method, cache: 'no-store', signal: globalThis.AbortSignal?.timeout?.(wait), ...(body && {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})});
+    res = await fetch('/api' + path, {method, cache: 'no-store', signal: globalThis.AbortSignal?.timeout?.(wait), headers: {...(body && {'Content-Type': 'application/json'}), ...(remote && {'X-Account': remote.user})}, ...(body && {body: JSON.stringify(body)})});
   } catch (e) { throw fail(0); }
   if (!res.ok) { const p = await res.json().catch(() => null), e = Object.assign(fail(res.status, p?.error), {field: p?.field}); if (remote && ([401, 403].includes(e.status) || switched(e))) remote.denied = e; throw e; }
   // Máy chủ tĩnh có thể trả trang HTML cho mọi đường dẫn.
@@ -266,7 +266,7 @@ const REFUSED = {
   sheet: 'Phiếu còn thiếu hoặc sai ở một ô.', reason: 'Lý do cần từ 10 đến 5.000 ký tự, riêng lý do tạm ngừng tối đa 500 ký tự.',
   expert: 'Không tìm thấy hồ sơ chuyên gia này trong kho chung.', expert_linked: 'Chuyên gia này đã có tài khoản.'
 };
-const explain = e => REFUSED[e.code] ? REFUSED[e.code] : switched(e) ? 'Trình duyệt đã chuyển sang tài khoản khác. Tải lại trang rồi làm tiếp.' : ({0: 'Mất kết nối với máy chủ.', 401: 'Phiên đăng nhập đã hết. Đăng nhập lại ở cổng rồi mở lại trang này.', 404: 'Máy chủ chưa sẵn sàng cho trang quản trị. Báo người vận hành.', 403: 'Tài khoản này không có quyền vào trang quản trị.', 409: 'Nhiều người đang lưu cùng lúc. Thử lại sau ít giây.', 429: 'Thao tác quá nhanh. Thử lại sau ít phút.', 413: 'Kho dữ liệu đã đầy. Báo người vận hành.'})[e.status] || 'Máy chủ chưa xử lý được yêu cầu.';
+const explain = e => REFUSED[e.code] ? REFUSED[e.code] : switched(e) ? 'Trình duyệt đã chuyển sang tài khoản khác. Tải lại trang rồi làm tiếp.' : ({0: 'Mất kết nối với máy chủ.', 401: 'Phiên đăng nhập đã hết. Đăng nhập lại rồi mở lại trang này.', 404: 'Máy chủ chưa sẵn sàng cho trang quản trị. Báo người vận hành.', 403: 'Tài khoản này không có quyền vào trang quản trị.', 409: 'Nhiều người đang lưu cùng lúc. Thử lại sau ít giây.', 429: 'Thao tác quá nhanh. Thử lại sau ít phút.', 413: 'Kho dữ liệu đã đầy. Báo người vận hành.'})[e.status] || 'Máy chủ chưa xử lý được yêu cầu.';
 /* Việc xếp hàng cho một phiên thì không chạy khi phiên đó đã kết thúc: trang sắp hoặc vừa bỏ remote. */
 const serial = job => {
   const own = remote, run = async () => { if (own && (own.out || remote !== own)) throw Object.assign(fail(401), {over: true}); try { return await job(); } finally { await settle(); } };
@@ -275,7 +275,7 @@ const serial = job => {
 /* Trình duyệt còn đúng tài khoản đã mở trang này không. ok, ended: đã đăng xuất, switched: người khác, gone: mất quyền, unknown: chưa hỏi được. */
 async function session() {
   let me; try { me = await request('GET', '/me', undefined, 8000); } catch (e) { return e.status === 401 ? 'ended' : 'unknown'; }
-  if (!me.user) return 'ended';
+  if (!me.user) return me.ended === 'removed' ? 'gone' : 'ended';
   if (me.user.id !== remote.user) return 'switched';
   return (remote.expert ? me.user.expert === remote.expert : me.user.staff) ? 'ok' : 'gone';
 }
@@ -294,6 +294,7 @@ async function connect() {
   if (location.protocol === 'file:') return loadStore();
   let me;
   try { me = await request('GET', '/me'); } catch (e) { if (e.status === 404 && isLocal()) return loadStore(); throw e; }
+  apart = me.apart === true;
   if (!me.user) throw fail(401);
   if (!me.user.staff && !me.user.expert) throw fail(403);
   if (me.user.demo === true) { demo = true; ADMIN_KEY = 'innovationworks-admin-demo'; return loadStore(); } // chỉ tin cờ này, không suy từ lỗi mạng hay 403

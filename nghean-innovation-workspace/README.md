@@ -20,6 +20,7 @@ Commit nguồn: `4f8956452eb0ed06def3add732821117025f0db8`.
 - `server/` — máy chủ Node 24 không cần cài thư viện: phục vụ `dist/` và API tài khoản, dữ liệu trong SQLite.
 - `deploy/compose.yaml` — cấu hình Docker mẫu.
 - `dist/admin.html`, `admin.js`, `admin.css` — trang quản trị cho ban tổ chức.
+- `dist/staff-login.*` — trang đăng nhập của địa chỉ quản trị riêng, chỉ có khi đặt `STAFF_URL`.
 - `dist/admin-core.js` — quy tắc nghiệp vụ của trang quản trị: vai trò, trạng thái, tiêu chí, dữ liệu mẫu.
 - `tests/` — kiểm thử quy tắc nghiệp vụ.
 - `dist/style.css` — CSS cơ sở.
@@ -39,6 +40,15 @@ node server/server.js
 Mở http://localhost:8137/. Dữ liệu nằm ở `data/innovationworks.db`. Đặt `ADMIN_OPEN=1` nếu muốn mở trang quản trị trên máy mà không cần cấp quyền.
 
 Đặt cả `DEMO_EMAIL` và `DEMO_PASSWORD` để hiện khung "Tài khoản xem thử" ở form đăng nhập trang quản trị. Ai mở trang cũng đọc được mật khẩu này, nên chỉ dùng một tài khoản riêng, không dùng tài khoản của người thật. Khi bật, tài khoản đó không đọc được hồ sơ người khác, không lưu dữ liệu, không sửa thông tin, đổi hay đặt lại mật khẩu hoặc xóa được qua web; API mới mặc định bị chặn (`DEMO_API` trong `server/server.js`); `cli.js reset` vẫn dùng được.
+
+### Địa chỉ quản trị riêng
+
+Đặt `STAFF_URL` cạnh `SITE_URL` (dạng `https://ten-mien`, không có `/` cuối) thì trang của cán bộ và chuyên gia chuyển sang địa chỉ đó, vẫn cùng một máy chủ và cơ sở dữ liệu. Bỏ trống thì mọi thứ chạy chung một địa chỉ. Khai sai thì máy chủ không khởi động.
+
+- Máy chủ chọn trang theo `Host`, nên proxy phải giữ nguyên `Host` của cả hai tên. Tên lạ nhận 421, riêng `/healthz` trả lời ở mọi tên.
+- Mỗi địa chỉ có phiên và cookie riêng. Phiên quản trị dài 12 giờ, nằm ở bảng `staff_sessions`.
+- Đường API mới phải được thêm vào `PORTAL_API` hoặc `STAFF_API` trong `server/server.js`, nếu không thì trả 404 khi đã tách.
+- Thử trên máy: `SITE_URL=http://portal.localhost:8137 STAFF_URL=http://staff.localhost:8137`.
 
 ## Đưa vào repo / deploy
 

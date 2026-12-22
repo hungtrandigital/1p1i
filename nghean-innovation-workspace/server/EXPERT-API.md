@@ -120,6 +120,13 @@ Giới hạn: 240 lần mỗi phút cho đọc, 120 lần cho ghi. Tạm ngừng
 ### Ghi cùng lúc với cán bộ
 Máy chủ đọc bản mới nhất, sửa đúng phần của chuyên gia rồi tăng `rev` trong một giao dịch, nên chuyên gia không gặp `state_conflict`. Cán bộ đang giữ `rev` cũ nhận 409 `state_conflict`, tải lại và chạy lại thao tác như hiện nay.
 
+## Khi trang quản trị ở địa chỉ riêng (`STAFF_URL`)
+API của cán bộ và chuyên gia chỉ có ở địa chỉ quản trị, `check` và `accept` chỉ có ở cổng; gọi nhầm địa chỉ thì nhận 404. Phiên hai nơi tách nhau. `POST /expert-invites` trả thêm `site`, là địa chỉ cổng để ghép liên kết mời.
+
+`GET /me` ở địa chỉ quản trị có `apart: true`, ở cổng có `split: true`. Phiên quản trị mất quyền thì `/me` trả `{"user": null, "apart": true, "ended": "removed"}`, mọi đường khác trả 401. Cấp lại quyền không làm phiên đó dùng lại được. Trang gửi mã tài khoản đang mở trong `X-Account`; không khớp với phiên thì máy chủ không trả `ended`.
+
+Chuyên gia đăng nhập hoặc nhận lời mời ở cổng thì ở lại cổng và thấy liên kết sang trang thẩm định. Phần dưới đây là khi không đặt `STAFF_URL`.
+
 ## Vào trang thẩm định
 
 Trên cổng, tài khoản có `expert` vào thẳng `/admin.html` ngay sau khi đăng nhập hoặc nhận lời mời. Đang làm dở việc khác trên cổng (ví dụ gửi hồ sơ của mình) thì đăng nhập xong quay lại đúng việc đó.
