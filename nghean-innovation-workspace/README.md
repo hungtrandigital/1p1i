@@ -47,8 +47,15 @@ Mở http://localhost:8137/. Dữ liệu nằm ở `data/innovationworks.db`. Đ
 
 - Máy chủ chọn trang theo `Host`, nên proxy phải giữ nguyên `Host` của cả hai tên. Tên lạ nhận 421, riêng `/healthz` trả lời ở mọi tên.
 - Mỗi địa chỉ có phiên và cookie riêng. Phiên quản trị dài 12 giờ, nằm ở bảng `staff_sessions`.
+- Đăng xuất xóa sạch mọi tab quản trị, kể cả phần chữ đang chờ sao lại sau khi bị gỡ quyền. Đây là lựa chọn có chủ ý: chữ chấm có thể chứa nội dung hồ sơ, không để lại trên máy dùng chung.
 - Đường API mới phải được thêm vào `PORTAL_API` hoặc `STAFF_API` trong `server/server.js`, nếu không thì trả 404 khi đã tách.
 - Thử trên máy: `SITE_URL=http://portal.localhost:8137 STAFF_URL=http://staff.localhost:8137`.
+
+### https và máy tìm kiếm
+
+- Khi `TRUST_PROXY=1` và `SITE_URL` là https: proxy báo `X-Forwarded-Proto: http` thì trang được chuyển (302) sang https, còn yêu cầu gửi dữ liệu nhận 403 `https`. Đích lấy từ `SITE_URL` hoặc `STAFF_URL`. Thiếu header, giá trị lạ hoặc nhiều giá trị thì xử lý như thường. `/healthz` không bị chuyển.
+- Yêu cầu qua https nhận `Strict-Transport-Security` 1 ngày, chỉ cho đúng tên miền đó.
+- `NOINDEX=1` thêm `X-Robots-Tag: noindex, nofollow` vào mọi trả lời, dùng cho môi trường không muốn máy tìm kiếm đưa vào kết quả.
 
 ## Đưa vào repo / deploy
 
