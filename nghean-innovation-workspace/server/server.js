@@ -8,7 +8,7 @@ const BASE = {
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY',
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 };
-const MAX_BODY = 1024 * 1024;
+const MAX_BODY = 1024 * 1024, MAX_ADMIN_BODY = 8 * MAX_BODY;
 
 function limiter() {
   const hits = new Map();
@@ -27,10 +27,10 @@ function network(ip) {
   const full = tail === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b];
   return full.slice(0, 4).map(x => (parseInt(x, 16) || 0).toString(16)).join(':') + '::/64';
 }
-function readBody(req) {
+function readBody(req, max = MAX_BODY) {
   return new Promise((ok, fail) => {
     let size = 0; const parts = [];
-    req.on('data', d => { size += d.length; if (size > MAX_BODY) { fail(new Problem(413, 'too_large')); req.resume(); req.removeAllListeners('data'); } else parts.push(d); });
+    req.on('data', d => { size += d.length; if (size > max) { fail(new Problem(413, 'too_large')); req.resume(); req.removeAllListeners('data'); } else parts.push(d); });
     req.on('end', () => { try { const v = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}'); v && typeof v === 'object' && !Array.isArray(v) ? ok(v) : fail(new Problem(400, 'json')); } catch { fail(new Problem(400, 'json')); } });
     req.on('error', fail);
   });
@@ -39,7 +39,7 @@ function readBody(req) {
 /* Không có PUT /state: cổng tự gửi bản nháp trên máy lên tài khoản, mà tài khoản xem thử thì ai cũng mở được. */
 const DEMO_API = new Set(['POST /lang', 'GET /state', 'POST /credits/visit', 'POST /credits/spend', 'POST /credits/topup']);
 function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustProxy = false, adminOpen = false, demoEmail = '', demoPassword = '', now}) {
-  const accounts = createAccounts(dbFile, {now}), limit = limiter(), cache = new Map();
+  const accounts = createAccounts(dbFile, {now, demoEmail: demoPassword && demoEmail}), limit = limiter(), cache = new Map(); accounts.catchUp();
   // Tài khoản xem thử: ai cũng đọc được mật khẩu, nên không cho đổi, đặt lại hay xóa qua web. Lệnh reset trong cli.js vẫn dùng được.
   const demo = demoEmail && demoPassword ? {email: demoEmail, password: demoPassword} : null, isDemo = email => !!demo && normEmail(email) === normEmail(demo.email);
   const cookieOf = req => /(?:^|;\s*)iw_session=([\w-]+)/.exec(req.headers.cookie || '')?.[1];
@@ -51,12 +51,14 @@ function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustP
   async function api(req, res, route) {
     const ip = network(ipOf(req)), key = req.method + ' ' + route, sid = cookieOf(req);
     let body = {};
+    const staff = () => { const u = accounts.user(sid); if (!u) throw new Problem(401, 'signed_out'); if (!u.staff) throw new Problem(403, 'staff_only'); if (isDemo(u.email)) throw new Problem(403, 'demo_locked'); };
     if (req.method !== 'GET') {
       // Chặn trang khác gửi yêu cầu thay người dùng.
       let origin; try { origin = new URL(req.headers.origin).host; } catch { }
       if (origin !== req.headers.host) throw new Problem(403, 'origin');
       if (!/^application\/json\b/.test(req.headers['content-type'] || '')) throw new Problem(415, 'json');
-      body = await readBody(req);
+      // Kho của ban tổ chức lớn hơn, nên kiểm tra quyền trước khi nhận dữ liệu.
+      if (key === 'PUT /admin-state') { staff(); body = await readBody(req, MAX_ADMIN_BODY); } else body = await readBody(req);
     }
     const signIn = r => json(res, 200, {user: r.user}, {'Set-Cookie': cookie(req, r.token, accounts.sessionSeconds)});
     // Giới hạn theo IP để rộng vì cả lớp học có thể dùng chung một mạng.
@@ -75,7 +77,7 @@ function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustP
     if (key === 'GET /me') return json(res, 200, {user: user ? accounts.view(user) : null});
     if (!user) throw new Problem(401, 'signed_out');
     // Trình duyệt có thể đang hiện tài khoản khác với cookie: chỉ sửa khi hai bên khớp.
-    if (['PATCH /me', 'DELETE /me', 'POST /lang', 'POST /password', 'POST /credits/visit', 'POST /credits/spend', 'POST /credits/topup'].includes(key) && body.user !== user.id) throw new Problem(409, 'account_changed');
+    if (['PATCH /me', 'DELETE /me', 'POST /lang', 'POST /password', 'POST /credits/visit', 'POST /credits/spend', 'POST /credits/topup', 'PUT /admin-state'].includes(key) && body.user !== user.id) throw new Problem(409, 'account_changed');
     // Tài khoản xem thử chỉ dùng được các API trong DEMO_API. API mới, nhất là API cán bộ, mặc định bị chặn.
     if (isDemo(user.email) && !DEMO_API.has(key)) throw new Problem(403, 'demo_locked');
     if (key === 'PATCH /me') return json(res, 200, {user: accounts.update(user, body)});
@@ -85,9 +87,18 @@ function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustP
     if (key === 'POST /credits/visit') { limit('visit ' + user.id, 60, 1); return json(res, 200, accounts.credits.visit(user.id)); }
     if (key === 'POST /credits/spend') { limit('spend ' + user.id, 120, 1); return json(res, 200, accounts.credits.spend(user.id, body.step, body.ref)); }
     if (key === 'POST /credits/topup') { limit('topup ' + user.id, 60, 60); return json(res, 200, accounts.credits.topup(user.id, body.amount, body.ref)); }
+    // Đồng bộ bình thường khoảng một lần mỗi giây khi đang gõ, kể cả vài tab cùng mở.
+    if (['GET /state', 'PUT /state', 'GET /my-results'].includes(key)) limit(key + ' ' + user.id, 240, 1);
     if (key === 'GET /state') return json(res, 200, {user: user.id, ...accounts.state(user)});
     if (key === 'PUT /state') return json(res, 200, accounts.saveState(user, body));
-    if (key === 'GET /submissions') { if (!user.staff) throw new Problem(403, 'staff_only'); return json(res, 200, {submissions: accounts.submissions()}); }
+    if (key === 'GET /my-results') return json(res, 200, accounts.results(user));
+    if (key === 'GET /admin-state') { staff(); return json(res, 200, accounts.admin.read()); }
+    if (key === 'PUT /admin-state') { staff(); return json(res, 200, accounts.admin.save(body, user)); }
+    if (key === 'GET /submissions') {
+      staff(); const after = new URL(req.url, 'http://x').searchParams.get('after');
+      if (after !== null) { if (!/^\d{1,15}$/.test(after)) throw new Problem(400, 'after'); return json(res, 200, accounts.submissionsSince(+after)); }
+      return json(res, 200, {submissions: accounts.submissions()});
+    }
     throw new Problem(404, 'not_found');
   }
 
@@ -125,7 +136,7 @@ function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustP
       json(res, e instanceof Problem ? e.status : 500, {error: e instanceof Problem ? e.code : 'server'}, e.retry ? {'Retry-After': e.retry} : {});
     }
   });
-  server.on('close', () => accounts.close());
+  server.once('close', () => accounts.close());
   return Object.assign(server, {accounts});
 }
 module.exports = {createServer};

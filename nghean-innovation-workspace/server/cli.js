@@ -5,7 +5,7 @@
    node server/cli.js reset <email>             tạo liên kết đặt lại mật khẩu, dùng một lần trong 24 giờ */
 'use strict';
 const path = require('node:path'), {createAccounts} = require('./accounts.js');
-const a = createAccounts(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'innovationworks.db'));
+const a = createAccounts(process.env.DB_FILE || path.join(__dirname, '..', 'data', 'innovationworks.db'), {demoEmail: process.env.DEMO_PASSWORD && process.env.DEMO_EMAIL});
 const [cmd, email, extra] = process.argv.slice(2), site = process.env.SITE_URL || 'http://localhost:8137';
 if (cmd === 'users') console.table(a.list());
 else if (cmd === 'resets') console.table(a.pendingResets());

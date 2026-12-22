@@ -147,8 +147,8 @@ test('tài khoản xem thử có quyền cán bộ vẫn không đọc được 
   const {client, server} = await boot(t, {demoEmail: person.email, demoPassword: person.password}), c = client(), d = client();
   const user = (await c('POST', '/api/register', person)).data.user.id; server.accounts.setStaff(person.email, true);
   await d('POST', '/api/register', {...person, email: 'canbo@example.com'}); server.accounts.setStaff('canbo@example.com', true);
-  assert.equal((await c('GET', '/api/me')).data.user.staff, true);
-  for (const [method, url, body] of [['GET', '/api/submissions'], ['PATCH', '/api/me', {user, name: 'Tên Khác', role: person.role, org: '', lang: 'vi'}], ['PUT', '/api/state', {user, rev: 0, state: {ideas: [{id: 'nhap', title: 'Bản nháp trên máy người xem'}]}}], ['GET', '/api/api-them-sau']]) {
+  assert.equal((await c('GET', '/api/me')).data.user.staff, true); assert.deepEqual([(await c('GET', '/api/me')).data.user.demo, (await d('GET', '/api/me')).data.user.demo], [true, undefined]);
+  for (const [method, url, body] of [['GET', '/api/submissions'], ['GET', '/api/submissions?after=0'], ['GET', '/api/admin-state'], ['PUT', '/api/admin-state', {user, rev: 0, state: {v: 2, cases: [], problems: [], log: []}}], ['PATCH', '/api/me', {user, name: 'Tên Khác', role: person.role, org: '', lang: 'vi'}], ['PUT', '/api/state', {user, rev: 0, state: {ideas: [{id: 'nhap', title: 'Bản nháp trên máy người xem'}]}}], ['GET', '/api/api-them-sau']]) {
     const r = await c(method, url, body); assert.deepEqual([r.status, r.data.error], [403, 'demo_locked'], method + url);
   }
   assert.equal((await c('GET', '/api/me')).data.user.name, person.name);
