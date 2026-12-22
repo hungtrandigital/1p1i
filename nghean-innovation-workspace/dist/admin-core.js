@@ -263,7 +263,7 @@ const REFUSED = {
   own_case: 'Bạn là tác giả của hồ sơ này nên chỉ có thể khai báo xung đột lợi ích.',
   case: 'Hồ sơ này không còn được giao cho bạn.', step: 'Phân công vừa chuyển bước nên thao tác này không còn dùng được.',
   sheet_changed: 'Hồ sơ đã sang phiên bản hoặc vòng thẩm định khác. Mở lại hồ sơ để chấm bản mới.',
-  sheet: 'Phiếu còn thiếu hoặc sai ở một ô.', reason: 'Lý do cần từ 10 đến 5.000 ký tự.',
+  sheet: 'Phiếu còn thiếu hoặc sai ở một ô.', reason: 'Lý do cần từ 10 đến 5.000 ký tự, riêng lý do tạm ngừng tối đa 500 ký tự.',
   expert: 'Không tìm thấy hồ sơ chuyên gia này trong kho chung.', expert_linked: 'Chuyên gia này đã có tài khoản.'
 };
 const explain = e => REFUSED[e.code] ? REFUSED[e.code] : switched(e) ? 'Trình duyệt đã chuyển sang tài khoản khác. Tải lại trang rồi làm tiếp.' : ({0: 'Mất kết nối với máy chủ.', 401: 'Phiên đăng nhập đã hết. Đăng nhập lại ở cổng rồi mở lại trang này.', 404: 'Máy chủ chưa sẵn sàng cho trang quản trị. Báo người vận hành.', 403: 'Tài khoản này không có quyền vào trang quản trị.', 409: 'Nhiều người đang lưu cùng lúc. Thử lại sau ít giây.', 429: 'Thao tác quá nhanh. Thử lại sau ít phút.', 413: 'Kho dữ liệu đã đầy. Báo người vận hành.'})[e.status] || 'Máy chủ chưa xử lý được yêu cầu.';
@@ -335,6 +335,7 @@ async function act(run) {
       if (!e.status || e.status >= 500) { if (!i) continue; return {error: explain(e) + ' Chưa rõ thao tác đã được lưu chưa. Khi có kết nối, bấm lại: thao tác không bị ghi hai lần.', unsure: true}; }
       if (e.code === 'expert_only') remote.gone = true;
       else if (!switched(e) && [404, 409].includes(e.status)) await pullOwn().catch(() => {});
+      if (e.status === 429 && /^(pause|resume)Expert$/.test(remote.action.name)) return {error: 'Bạn đã đổi trạng thái tham gia quá nhiều lần. Thử lại sau tối đa một giờ.'};
       return e.code === 'draft_newer' ? NEWER : {error: explain(e), ...(e.field && {at: e.field})};
     }
   }
@@ -420,7 +421,7 @@ function change(run, op, sent) {
   if (!remote) return Promise.resolve(run());
   if (remote.expert) return serial(() => act(run));
   return serial(async () => {
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 6; i++) {
       const old = doneBefore(op); if (old) return {...old.result, repeated: true, changed: old.sent !== mark(sent)};
       const base = db; let r, next;
       try { db = clone(base); r = run(); next = db; } finally { db = base; }
@@ -429,6 +430,7 @@ function change(run, op, sent) {
       try { const {rev} = await request('PUT', '/admin-state', {user: remote.user, rev: remote.rev, state: slim(next)}); db = next; remote.rev = rev; return r; }
       catch (e) {
         if (switched(e) || [401, 403].includes(e.status)) return {error: explain(e)}; // máy chủ đã từ chối, không phải mất kết nối
+        if (e.status === 409 && i) await new Promise(r => setTimeout(r, Math.random() * 100 * 2 ** i)); // nhiều người cùng lưu: chờ lệch nhau rồi mới tải bản mới
         try { await pullStore(); } catch (e2) { return {error: explain(e2) + ' Chưa rõ thao tác đã được lưu chưa. Khi có kết nối, bấm lại: thao tác không bị ghi hai lần.', unsure: true}; }
         if (e.status !== 409 && !doneBefore(op)) return {error: explain(e) + ' Thao tác chưa được lưu, bạn có thể làm lại.'};
       }
@@ -483,6 +485,8 @@ function readSheet(p) {
   return {review: {scores, recommend: p.recommend, comment: text(p.comment)}};
 }
 const activeAssignments = c => c.assignments.filter(a => !['recused', 'withdrawn'].includes(a.state));
+/* Phiếu trong kho chung không do tài khoản chuyên gia gửi là do cán bộ nhập thay. Kho trong trình duyệt không có tài khoản nên không phân biệt. */
+const standIn = a => !!remote && a.state === 'submitted' && a.via !== 'account';
 const submittedReviews = c => c.assignments.filter(a => a.state === 'submitted');
 function evaluation(c) {
   const done = submittedReviews(c), w = c.evalSetup?.weights;
@@ -659,6 +663,7 @@ function visibleReviews(c, actor) {
 }
 
 /* ---------- Lệnh nghiệp vụ: vai trò, trạng thái cho phép, xử lý ---------- */
+const PAUSE_MAX = 500; // máy chủ cũng giới hạn như vậy với chuyên gia
 const need = (v, label, min = 10) => text(v).length < min ? label + ' cần ít nhất ' + min + ' ký tự.' : '';
 const archiveRound = (c, reason) => {
   if (c.assignments.length || c.decision) c.rounds.push({at: new Date().toISOString(), reason, version: c.evalSetup?.version, evalSetup: c.evalSetup, assignments: c.assignments, minutes: c.minutes, decision: c.decision});
@@ -699,7 +704,7 @@ const COMMANDS = {
   }},
   /* Chuyên gia tự tạm ngừng và tự mở lại phần của mình; điều phối viên đã tạm ngừng thì chỉ điều phối viên mở lại. */
   pauseExpert: {on: 'expert', roles: ['coord', 'expert'], own: true, from: ['active', 'paused'], label: 'Tạm ngừng tham gia', run(e, p, actor) {
-    const stop = need(p.reason, 'Lý do'); if (stop) return {error: stop};
+    const stop = need(p.reason, 'Lý do') || (text(p.reason).length > PAUSE_MAX ? 'Lý do tạm ngừng tối đa ' + PAUSE_MAX + ' ký tự.' : ''); if (stop) return {error: stop};
     e.status = 'paused'; e.pause = {by: actor.id, reason: text(p.reason), at: new Date().toISOString()}; return {detail: text(p.reason)};
   }},
   resumeExpert: {on: 'expert', roles: ['coord', 'expert'], own: true, from: ['paused'], label: 'Tham gia trở lại', run(e) { e.status = 'active'; e.pause = null; }},

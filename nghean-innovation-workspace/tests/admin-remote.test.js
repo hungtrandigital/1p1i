@@ -40,7 +40,7 @@ function browser(srv, hostname = 'localhost') {
     return out(404, {error: 'not_found'});
   };
   const localStorage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k)};
-  const api = vm.runInNewContext(source + ';({get db(){return db},get remote(){return remote},connect,pull,change,execute,findCase,findProblem,findActor,outdated,aiFindings,MOVED,manage,accountState,hasAccount,sheetKey,expertTasks,CRITERIA,DIMS,loadStore,bulk:globalThis.bulk})', {console, TextEncoder, localStorage, fetch, location: {protocol: 'https:', hostname}});
+  const api = vm.runInNewContext(source + ';({get db(){return db},get remote(){return remote},connect,pull,change,execute,findCase,findProblem,findActor,outdated,aiFindings,MOVED,manage,accountState,hasAccount,sheetKey,standIn,expertTasks,CRITERIA,DIMS,loadStore,bulk:globalThis.bulk})', {console, TextEncoder, setTimeout, localStorage, fetch, location: {protocol: 'https:', hostname}});
   /* Như trang thật: base là kho lúc người dùng nhìn thấy trang. */
   const run = (who, cmd, id, p, base = api.db, op) => api.change(() => api.outdated(base, cmd, id) ? api.MOVED : api.execute(cmd, id, p, api.findActor(who)), op, JSON.stringify(p));
   return {api, store, run};
@@ -420,4 +420,18 @@ test('cán bộ: trạng thái lời mời, tạo và gỡ; máy chủ không c�
   assert.equal(a.api.accountState('ex1', Date.parse(soon) + 1), 'expired'); list = [{expert: 'ex1', account: {name: 'A', email: 'a'}, invite: null}, {expert: 'ex2', account: null, invite: {state: 'revoked', expiresAt: soon}}]; assert.equal((await a.api.pull()).changed, true);
   assert.deepEqual([a.api.accountState('ex1'), a.api.hasAccount('ex1'), a.api.accountState('ex2')], ['linked', true, 'revoked']); await a.api.manage('/expert-accounts/unlink', 'ex1'); assert.equal(a.api.accountState('ex1'), 'unlinked');
   srv.expert = null; await a.api.pull(); assert.equal(a.api.remote.accounts, null); assert.equal((await a.run('coord', 'addNote', 'm1', {note: 'Vẫn làm việc được'})).error, undefined); assert.equal(a.api.remote.expert, undefined);
+});
+test('phiếu cán bộ nhập thay: chỉ đánh dấu khi dùng kho chung và phiếu không do tài khoản chuyên gia gửi', async () => {
+  const sheet = {state: 'submitted'}, t = browser(fakeServer(samples)); await t.api.connect();
+  assert.deepEqual([t.api.standIn(sheet), t.api.standIn({...sheet, via: 'account'}), t.api.standIn({state: 'accepted'})], [true, false, false]);
+  const bare = fakeServer(); bare.fail = () => ({status: 404}); const local = browser(bare, 'localhost'); await local.api.connect(); assert.equal(local.api.remote, null); assert.equal(local.api.standIn(sheet), false);
+});
+test('chuyên gia: lý do tạm ngừng tối đa 500 ký tự, đổi quá nhiều lần thì được báo rõ', async () => {
+  const srv = expertServer(), t = browser(srv); await t.api.connect(); const n = srv.calls.length;
+  assert.match((await t.run('ex3', 'pauseExpert', 'ex3', {reason: 'x'.repeat(501)})).error, /500/); assert.equal(srv.calls.length, n);
+  srv.refuse = [429, {error: 'too_many'}]; assert.match((await t.run('ex3', 'pauseExpert', 'ex3', {reason: 'Đi công tác hai tuần'})).error, /một giờ/);
+});
+test('người khác lưu chen năm lần liên tiếp: thao tác vẫn được lưu, không phải bấm lại', async () => {
+  const srv = fakeServer(samples), t = browser(srv); await t.api.connect(); let left = 5; srv.fail = k => { if (k === 'PUT /api/admin-state' && left) { left--; srv.rev++; } return null; };
+  assert.equal((await t.run('coord', 'addNote', 'm1', {note: 'Ghi chú lúc đông người'})).error, undefined); assert.equal(left, 0);
 });
