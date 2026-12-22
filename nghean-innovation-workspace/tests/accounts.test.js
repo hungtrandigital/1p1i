@@ -126,21 +126,48 @@ test('không sửa nhầm tài khoản khi trình duyệt đang hiện người 
   const now = (await b('GET', '/api/me')).data.user; assert.deepEqual([now.name, now.lang], ['Người Khác', 'vi']); assert.equal((await client()('POST', '/api/login', {...person, email: 'khac@example.com'})).status, 200);
 });
 
-test('tài khoản xem thử: chỉ lộ khi bật đủ hai biến, không đổi, đặt lại hay xóa được', async t => {
-  for (const opts of [{}, {demoEmail: person.email}, {demoPassword: person.password}]) assert.deepEqual((await (await boot(t, opts)).client()('GET', '/api/demo-login')).data, {});
-  const {client, server} = await boot(t, {demoEmail: ' Lam@Example.com', demoPassword: person.password}), c = client();
+const DEMO = {demoEmail: ' Lam@Example.com', demoPassword: person.password};
+test('tài khoản xem thử chỉ lộ khi bật đủ hai biến; không bật thì mọi thứ như cũ', async t => {
+  for (const opts of [{}, {demoEmail: person.email}, {demoPassword: person.password}]) {
+    const {client, server} = await boot(t, opts), c = client();
+    assert.deepEqual((await c('GET', '/api/demo-login')).data, {});
+    const user = (await c('POST', '/api/register', person)).data.user.id; server.accounts.setStaff(person.email, true);
+    assert.equal((await c('GET', '/api/submissions')).status, 200);
+    assert.equal((await c('PATCH', '/api/me', {...person, user, name: 'Tên mới'})).data.user.name, 'Tên mới');
+    assert.equal((await c('PUT', '/api/state', {user, rev: 0, state: {ideas: []}})).status, 200);
+    assert.equal((await c('POST', '/api/password', {user, current: person.password, password: 'mat-khau-moi-khac'})).status, 200);
+    assert.equal((await client()('POST', '/api/forgot', {email: person.email})).status, 200);
+    assert.equal((await c('DELETE', '/api/me', {user, password: 'mat-khau-moi-khac'})).status, 200);
+  }
+});
+
+test('tài khoản xem thử mở được trang quản trị nhưng không đọc dữ liệu thật, không sửa được gì', async t => {
+  const {client, server} = await boot(t, DEMO), other = client(), c = client();
   assert.equal((await c('GET', '/api/demo-login')).data.password, person.password);
-  const user = (await c('POST', '/api/register', person)).data.user.id;
-  assert.equal((await c('POST', '/api/password', {user, current: person.password, password: 'mat-khau-moi-khac'})).data.error, 'demo_locked');
-  assert.equal((await c('DELETE', '/api/me', {user, password: person.password})).data.error, 'demo_locked');
-  assert.equal((await client()('POST', '/api/forgot', {email: person.email.toUpperCase()})).data.error, 'demo_locked');
-  assert.equal(server.accounts.pendingResets().length, 0);
+  const real = (await other('POST', '/api/register', {...person, email: 'khac@example.com', name: 'Người Thật'})).data.user.id;
+  await other('PUT', '/api/state', {user: real, rev: 0, state: {ideas: [{id: 'gui', submitted: '22/12/2026', submission: {version: 1, data: {title: 'Đã gửi'}}}], customChallenges: []}});
+  await client()('POST', '/api/register', person); server.accounts.setStaff(person.email, true);
+  // Viết hoa hay thêm khoảng trắng lúc đăng nhập vẫn là tài khoản xem thử.
+  const user = (await c('POST', '/api/login', {email: ' LAM@EXAMPLE.com ', password: person.password})).data.user.id;
+  assert.equal((await c('GET', '/admin.html')).status, 200); assert.equal((await c('GET', '/admin.js')).status, 200);
+  assert.equal((await c('GET', '/api/me')).status, 200); assert.equal((await c('GET', '/api/state')).status, 200);
+  for (const [method, url, body] of [['GET', '/submissions'], ['PATCH', '/me', {...person, user}], ['DELETE', '/me', {user, password: person.password}], ['POST', '/password', {user, current: person.password, password: 'mat-khau-moi-khac'}],
+    ['PUT', '/state', {user, rev: 0, state: {ideas: []}}], ['POST', '/lang', {user, lang: 'en'}], ['POST', '/credits/visit', {user}], ['POST', '/credits/spend', {user}], ['POST', '/credits/topup', {user}], ['GET', '/api-them-sau-nay'], ['POST', '/api-them-sau-nay', {}]]) {
+    const r = await c(method, '/api' + url, body); assert.deepEqual([r.status, r.data], [403, {error: 'demo'}], method + ' ' + url);
+  }
   assert.equal((await client()('POST', '/api/login', person)).status, 200);
-  // Liên kết do người vận hành tạo bằng cli.js vẫn dùng được.
+  // Cán bộ khác vẫn đọc được hồ sơ và vẫn sửa được tài khoản của mình.
+  server.accounts.setStaff('khac@example.com', true); assert.equal((await other('GET', '/api/submissions')).data.submissions[0].author.name, 'Người Thật');
+  assert.equal((await other('POST', '/api/password', {user: real, current: person.password, password: 'mat-khau-moi-khac'})).status, 200);
+});
+
+test('trang Quên mật khẩu không cấp liên kết; chỉ liên kết do người vận hành tạo mới đặt lại được', async t => {
+  const {client, server} = await boot(t, DEMO), count = () => server.accounts.db.prepare('SELECT COUNT(*) n FROM resets').get().n;
+  await client()('POST', '/api/register', person); await client()('POST', '/api/register', {...person, email: 'khac@example.com'});
+  const demo = await client()('POST', '/api/forgot', {email: person.email.toUpperCase()}), normal = await client()('POST', '/api/forgot', {email: 'khac@example.com'});
+  assert.deepEqual([demo.status, demo.data], [403, {error: 'demo'}]); assert.deepEqual(normal.data, {ok: true}); assert.equal(count(), 0);
+  assert.equal((await client()('POST', '/api/reset', {token: 'doan-mo', password: 'mat-khau-moi-khac'})).data.error, 'reset_link');
   assert.equal((await client()('POST', '/api/reset', {token: server.accounts.issueReset(person.email), password: 'mat-khau-moi-khac'})).status, 200);
-  // Tài khoản khác không bị ảnh hưởng.
-  const d = client(), other = (await d('POST', '/api/register', {...person, email: 'khac@example.com'})).data.user.id;
-  assert.equal((await d('POST', '/api/password', {user: other, current: person.password, password: 'mat-khau-moi-khac'})).status, 200);
 });
 
 test('người gõ sai không khóa người khác dùng chung tài khoản xem thử', async t => {

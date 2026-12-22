@@ -9,6 +9,9 @@ const BASE = {
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 };
 const MAX_BODY = 1024 * 1024;
+/* Phiên của tài khoản xem thử chỉ gọi được các đường dẫn này (cùng với xem phiên, đăng nhập, đăng xuất). API mới mặc định bị chặn.
+   PUT /state cũng bị chặn: bản nháp trên máy người xem không được đưa vào tài khoản mà ai cũng mở được. */
+const DEMO_ALLOWED = new Set(['GET /state']);
 
 function limiter() {
   const hits = new Map();
@@ -38,7 +41,7 @@ function readBody(req) {
 
 function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustProxy = false, adminOpen = false, demoEmail = '', demoPassword = '', now}) {
   const accounts = createAccounts(dbFile, {now}), limit = limiter(), cache = new Map();
-  // Tài khoản xem thử: ai cũng đọc được mật khẩu, nên không cho đổi, đặt lại hay xóa qua web. Lệnh reset trong cli.js vẫn dùng được.
+  // Tài khoản xem thử: ai cũng đọc được mật khẩu, nên chỉ mở được trang quản trị với dữ liệu mẫu. Lệnh reset trong cli.js vẫn dùng được.
   const demo = demoEmail && demoPassword ? {email: demoEmail, password: demoPassword} : null, isDemo = email => !!demo && normEmail(email) === normEmail(demo.email);
   const cookieOf = req => /(?:^|;\s*)iw_session=([\w-]+)/.exec(req.headers.cookie || '')?.[1];
   const ipOf = req => (trustProxy && req.headers['cf-connecting-ip']) || req.socket.remoteAddress;
@@ -66,15 +69,15 @@ function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustP
       const r = await accounts.login(body); clear(); accounts.logout(sid); return signIn(r);
     }
     if (key === 'GET /demo-login') return json(res, 200, demo || {});
-    if (key === 'POST /forgot') { limit('forgot ' + ip, 60, 60); if (isDemo(body.email)) throw new Problem(403, 'demo_locked'); accounts.requestReset(body.email); return json(res, 200, {ok: true}); }
+    if (key === 'POST /forgot') { limit('forgot ' + ip, 60, 60); if (isDemo(body.email)) throw new Problem(403, 'demo'); accounts.requestReset(body.email); return json(res, 200, {ok: true}); }
     if (key === 'POST /reset') { limit('reset ' + ip, 60, 60); return signIn(await accounts.reset(body)); }
     if (key === 'POST /logout') { accounts.logout(sid); return json(res, 200, {ok: true}, {'Set-Cookie': cookie(req, '', 0)}); }
     const user = accounts.user(sid);
     if (key === 'GET /me') return json(res, 200, {user: user ? accounts.view(user) : null});
     if (!user) throw new Problem(401, 'signed_out');
+    if (isDemo(user.email) && !DEMO_ALLOWED.has(key)) throw new Problem(403, 'demo');
     // Trình duyệt có thể đang hiện tài khoản khác với cookie: chỉ sửa khi hai bên khớp.
     if (['PATCH /me', 'DELETE /me', 'POST /lang', 'POST /password', 'POST /credits/visit', 'POST /credits/spend', 'POST /credits/topup'].includes(key) && body.user !== user.id) throw new Problem(409, 'account_changed');
-    if (['POST /password', 'DELETE /me'].includes(key) && isDemo(user.email)) throw new Problem(403, 'demo_locked');
     if (key === 'PATCH /me') return json(res, 200, {user: accounts.update(user, body)});
     if (key === 'POST /lang') { accounts.setLang(user, body.lang); return json(res, 200, {ok: true}); }
     if (key === 'POST /password') { limit('pw ' + user.id, 10, 15); const t = await accounts.changePassword(user, body); return json(res, 200, {ok: true}, {'Set-Cookie': cookie(req, t, accounts.sessionSeconds)}); }
