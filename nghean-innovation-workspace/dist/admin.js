@@ -7,7 +7,7 @@ const num = (n, d = 1) => Number(n).toLocaleString('vi-VN', {maximumFractionDigi
 const lines = v => esc(v).replace(/\n/g, '<br>');
 
 let actor = OFFICERS[0]; // đọc lại từ kho ở mỗi lần vẽ, vì hồ sơ chuyên gia sửa được
-let tab = 'dossier', shownCase = null, dirty = false, detailOpen = false, toastTimer;
+let tab = 'dossier', shownCase = null, detailOpen = false, toastTimer;
 const NO_FILTER = {q: '', status: '', sector: '', late: false, sort: '', pq: '', pstatus: '', lq: '', lactor: '', rsector: '', handler: '', pkind: '', eq: '', esector: '', eload: ''};
 const filters = {...NO_FILTER, period: '0', dim: 'sector'};
 
@@ -90,7 +90,7 @@ function periodCases() {
   return db.cases.filter(c => !d || Date.now() - Date.parse(c.receivedAt) <= d * DAY);
 }
 function groupBy(list, pick) {
-  const out = {};
+  const out = Object.create(null); // tên do người dùng nhập, có thể là 'constructor'
   for (const x of list) (out[pick(x)] ??= []).push(x);
   return Object.entries(out).sort((a, b) => b[1].length - a[1].length);
 }
@@ -188,7 +188,7 @@ function viewEvaluation() {
 
 /* ---------- Chuyên gia ---------- */
 const LOAD_TONE = {free: 'green', busy: 'blue', full: 'amber', paused: 'gray'};
-const personForm = (e = {}) => `<p class="hint">Chỉ lưu trên trình duyệt này; máy khác chưa thấy.</p>` + input('name', EXPERT_FIELDS.name, e.name, 'required maxlength="160"') + '<div class="fields">' + ['title', 'org', 'field'].map(k => input(k, EXPERT_FIELDS[k], e[k], 'maxlength="160"')).join('') + input('email', 'Email (không bắt buộc)', e.email, 'type="email" maxlength="160"') + '</div>'
+const personForm = (e = {}) => `<p class="hint">${remote ? 'Lưu vào kho dùng chung của ban tổ chức.' : 'Chỉ lưu trên trình duyệt này; máy khác chưa thấy.'}</p>` + input('name', EXPERT_FIELDS.name, e.name, 'required maxlength="160"') + '<div class="fields">' + ['title', 'org', 'field'].map(k => input(k, EXPERT_FIELDS[k], e[k], 'maxlength="160"')).join('') + input('email', 'Email (không bắt buộc)', e.email, 'type="email" maxlength="160"') + '</div>'
   + `<fieldset><legend>Lĩnh vực nhận thẩm định</legend><div class="fields picks">${DIMS.sector[1].map(v => `<label class="check"><input type="checkbox" name="sectors" value="${esc(v)}" ${e.sectors?.includes(v) ? 'checked' : ''}> <span>${esc(v)}</span></label>`).join('')}</div></fieldset>`;
 const avatar = name => `<span class="avatar" aria-hidden="true">${esc(name.split(' ').slice(-2).map(w => w[0]).join(''))}</span>`;
 function expertRows() {
@@ -232,7 +232,7 @@ function viewCase(id) {
   const tabs = [['dossier', 'Hồ sơ'], ['classify', 'Phân loại'], ['ai', 'AI hỗ trợ' + (actor.role === 'coord' && aiPending(c) ? ` (${aiPending(c)})` : '')], ['evaluate', 'Thẩm định'], ['result', 'Kết quả'], ['history', 'Lịch sử']];
   if (!tabs.some(t => t[0] === tab)) tab = 'dossier';
   const body = {dossier: tabDossier, classify: tabClassify, ai: tabAI, evaluate: tabEvaluate, result: tabResult, history: tabHistory}[tab](c);
-  return `<a class="back" href="#cases">Hồ sơ sáng kiến</a>${pageHead(versionFor(c, actor).data.title, c.code + ' · Phiên bản ' + versionFor(c, actor).n + ' · Nhận ngày ' + day(c.receivedAt), `<div class="row">${c.urgent ? tag('Ưu tiên', 'red') : ''}${statusTag(c)}${dueTag(c)}${[['setHandler', c.handler ? 'Phụ trách: ' + STAFF[c.handler] : 'Giao phụ trách'], ['extendDue', 'Gia hạn'], ['addNote', 'Thêm ghi chú']].filter(([n]) => allowed(n, c, actor)).map(([n, l]) => askButton(n, c.id, l)).join('')}</div>`)}`
+  return `<a class="back" href="#cases">Hồ sơ sáng kiến</a>${pageHead(versionFor(c, actor).data.title, c.code + ' · Phiên bản ' + versionFor(c, actor).n + ' · Nhận ngày ' + day(c.receivedAt) + (versionFor(c, actor).sentAt ? ' · Gửi ngày ' + day(versionFor(c, actor).sentAt) : versionFor(c, actor).claimedAt ? ' · Tác giả ghi gửi ngày ' + day(versionFor(c, actor).claimedAt) : ''), `<div class="row">${c.urgent ? tag('Ưu tiên', 'red') : ''}${statusTag(c)}${dueTag(c)}${[['setHandler', c.handler ? 'Phụ trách: ' + STAFF[c.handler] : 'Giao phụ trách'], ['extendDue', 'Gia hạn'], ['addNote', 'Thêm ghi chú']].filter(([n]) => allowed(n, c, actor)).map(([n, l]) => askButton(n, c.id, l)).join('')}</div>`)}`
     + `<ol class="steps">${caseSteps(c).map(x => `<li class="step-${x.state}" ${x.state === 'now' ? 'aria-current="step"' : ''}>${x.label}${x.state === 'skipped' ? '<span class="sr"> (không qua bước này)</span>' : ''}</li>`).join('')}</ol>`
     + nextStep(c)
     + `<div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === tab}" data-act="tab" data-value="${k}">${l}</button>`).join('')}</div><div class="case-body">${body}</div>`;
@@ -252,7 +252,7 @@ function nextStep(c) {
   else if (c.status === 'evaluating') msg = c.minutes ? 'Đã có biên bản, chờ người có thẩm quyền quyết định.' : c.returned ? 'Biên bản bị trả lại: ' + c.returned : readyForMinutes(c) ? 'Đã đủ phiếu đánh giá, có thể lập biên bản.' : 'Đã nhận ' + submittedReviews(c).length + '/' + Math.max(activeAssignments(c).length, c.evalSetup.minReviews) + ' phiếu đánh giá.';
   else if (c.status === 'decided') { msg = 'Kết quả thẩm định: ' + OUTCOME[c.decision.outcome] + '.'; if (c.decision.outcome !== 'rejected' && can('startFollow')) buttons.push(askButton('startFollow', c.id, 'Chuyển theo dõi', 'primary')); if (can('reopen') && !c.records.some(r => r.type === 'recognition')) buttons.push(askButton('reopen', c.id, 'Mở lại để xem xét')); }
   else if (c.status === 'followup') { msg = 'Theo dõi hỗ trợ, thử nghiệm và chuyển giao.'; if (can('addFollow')) buttons.push(askButton('addFollow', c.id, 'Cập nhật theo dõi', 'primary')); }
-  else { msg = (c.closing.kind === 'withdrawn' ? 'Tác giả rút hồ sơ: ' : 'Đã kết thúc: ') + c.closing.reason; if (can('reopen') && !c.records.some(r => r.type === 'recognition')) buttons.push(askButton('reopen', c.id, 'Mở lại')); }
+  else { msg = (c.closing.kind === 'withdrawn' ? 'Tác giả rút hồ sơ: ' : 'Đã kết thúc: ') + c.closing.reason; if (can('purgeCase') && canPurge(c)) buttons.push(askButton('purgeCase', c.id, 'Xóa nội dung', 'quiet')); if (can('reopen') && !c.purged && !c.authorGone && !c.records.some(r => r.type === 'recognition')) buttons.push(askButton('reopen', c.id, 'Mở lại')); }
   if (can('requestSupplement') && !c.minutes) buttons.push(askButton('requestSupplement', c.id, 'Yêu cầu bổ sung', miss.length && c.status === 'review' ? 'primary' : 'secondary'));
   if (can('closeCase')) buttons.push(askButton('closeCase', c.id, 'Kết thúc hồ sơ', 'quiet'));
   return `<section class="next"><p>${esc(msg)}</p>${buttons.length ? `<div class="row">${buttons.join('')}</div>` : ''}</section>`;
@@ -262,7 +262,7 @@ const tabDossier = c => { const [fields, info] = dossier(c); return `<div class=
 function dossier(c) {
   const version = versionFor(c, actor), d = version.data, p = findProblem(c.problemId), optional = Object.keys(CASE_FIELDS).filter(k => !REQUIRED.includes(k)), filled = keys => keys.filter(k => text(d[k])).length + '/' + keys.length,
     summary = c.ai?.version === version.n ? c.ai.summary?.text : '';
-  return [`<section class="panel reads">${Object.entries(CASE_FIELDS).map(([k, l]) => `<div class="read"><h3>${l}${REQUIRED.includes(k) ? '' : ' <span class="muted">(tùy chọn)</span>'}</h3>${d[k] ? `<p>${lines(d[k])}</p>` : `<p class="${REQUIRED.includes(k) ? 'missing' : 'muted'}">${REQUIRED.includes(k) ? 'Còn thiếu' : 'Chưa cung cấp'}</p>`}</div>`).join('')}</section>`,
+  return [(version.cut ? `<p class="notice">Nội dung quá dài nên bị cắt ở ${num(FIELD_MAX)} ký tự: ${version.cut.map(k => k === 'title' ? 'Tên' : CASE_FIELDS[k]).join(', ')}. Bản đầy đủ vẫn ở tài khoản của tác giả.</p>` : '') + `<section class="panel reads">${Object.entries(CASE_FIELDS).map(([k, l]) => `<div class="read"><h3>${l}${REQUIRED.includes(k) ? '' : ' <span class="muted">(tùy chọn)</span>'}</h3>${d[k] ? `<p>${lines(d[k])}</p>` : `<p class="${REQUIRED.includes(k) ? 'missing' : 'muted'}">${REQUIRED.includes(k) ? 'Còn thiếu' : 'Chưa cung cấp'}</p>`}</div>`).join('')}</section>`,
     `${summary ? `<section class="panel"><h2>Tóm tắt đã xác nhận</h2><p>${lines(summary)}</p><p class="hint">Nháp tự động, điều phối viên đã kiểm tra.</p></section>` : ''}${actor.role !== 'expert' && c.notes?.length ? `<section class="panel"><h2>Ghi chú nội bộ</h2><ul class="plain">${c.notes.slice().reverse().map(n => `<li>${lines(n.note)}<small>${esc(actorName(n.by))} · ${moment(n.at)}</small></li>`).join('')}</ul><p class="hint">Tác giả và chuyên gia không thấy ghi chú này.</p></section>` : ''}<aside class="panel"><h2>Thông tin chung</h2>${facts([['Mức đầy đủ', `${filled(REQUIRED)} mục bắt buộc<br>${filled(optional)} mục tùy chọn`], ['Tác giả / nhóm', esc(c.author.name || 'Chưa cung cấp')], ['Đơn vị', esc(c.author.org || 'Chưa cung cấp')], actor.role === 'coord' && ['Liên hệ', esc(c.author.email || 'Chưa cung cấp')], ['Luồng tiếp nhận', p ? 'Giải bài toán' : 'Sáng kiến tự đề xuất'], p && ['Bài toán', actor.role === 'expert' ? esc(p.code + ' · ' + p.data.title) : `<a href="#problem/${esc(p.id)}">${esc(p.code)} · ${esc(p.data.title)}</a>`], ['Loại giải pháp', esc(d.type || 'Chưa chọn')], ['Nguồn', SOURCE[c.source]]])}<h2>Phiên bản</h2><ul class="plain">${c.versions.slice().reverse().map(v => `<li>Phiên bản ${v.n}<small>${moment(v.at)}${c.evalSetup?.version === v.n ? ' · đang dùng để thẩm định' : ''}</small></li>`).join('')}</ul>${c.evalSetup && c.evalSetup.version < current(c).n && actor.role !== 'expert' ? '<p class="hint">Có phiên bản mới hơn bản đang thẩm định.' + (actor.role === 'coord' ? ' Muốn đánh giá bản mới, dùng “Yêu cầu bổ sung” hoặc “Mở lại để xem xét”.' : '') + '</p>' : ''}</aside>`];
 }
 function tabClassify(c) {
@@ -373,25 +373,29 @@ function sheetStatus(f = sheetForm()) {
   setText($('[data-saved-text]'), `Xong ${s.done}/${CRITERIA.length} tiêu chí · ` + (f.dataset.unsaved ? 'Có thay đổi chưa lưu' : f.dataset.saved ? 'Đã lưu nháp ' + moment(f.dataset.saved) : f.dataset.had ? 'Đã có nháp' : 'Chưa có nháp'));
 }
 /* Lưu nháp không vẽ lại trang, để giữ chỗ đang đọc và con trỏ. over: đè lên bản nháp mới hơn của tab khác, chỉ khi người dùng bấm. */
-function saveSheet(f, over) {
-  const r = execute('saveDraft', f.dataset.id, {...sheetData(f), ...(over ? {} : {base: f.dataset.saved})}, actor), box = f.querySelector('.error');
+async function saveSheet(f, over) {
+  const p = sheetData(f), id = f.dataset.id, by = actor, box = f.querySelector('.error');
+  const r = await change(() => execute('saveDraft', id, {...p, ...(over ? {} : {base: f.dataset.saved})}, by));
   if (r.error) {
     box.innerHTML = esc(r.error) + (r.newer ? ' <button type="button" class="btn secondary" data-act="draft-over">Lưu đè bằng bản đang mở</button>' : '');
     toast('Chưa lưu được nháp. ' + r.error, true); return r;
   }
-  box.textContent = '';
-  delete f.dataset.unsaved; f.dataset.saved = assignmentOf(findCase(f.dataset.id), actor).draftAt; dirty = false; sheetStatus(f);
-  toast('Đã lưu nháp'); return r;
+  box.textContent = ''; toast('Đã lưu nháp');
+  if (!f.isConnected) { stale = true; catchUp(); return r; }
+  f.dataset.saved = assignmentOf(findCase(id), by).draftAt;
+  for (const e of f.elements) if (e.type === 'radio') e.defaultChecked = p[e.name] === e.value; else if (e.options) for (const o of e.options) o.defaultSelected = o.value === p[e.name]; else if (e.name) e.defaultValue = p[e.name];
+  if (!fieldsOf(f).some(x => x.changed)) delete f.dataset.unsaved; // có thể đã gõ thêm trong lúc lưu
+  sheetStatus(f); return r;
 }
-/* Rời trang khi phiếu có thay đổi: lưu nháp trước khi trang được vẽ lại. Không lưu được thì trả lại phần chữ để hiện cho người chấm. */
-function keepSheet() {
+/* Rời trang khi phiếu có thay đổi: gửi lưu trước khi trang được vẽ lại. Không lưu được thì trả lại phần chữ để hiện cho người chấm. */
+async function keepSheet() {
   const f = sheetForm(); if (!f?.dataset.unsaved) return '';
-  const p = sheetData(f), r = saveSheet(f); if (!r.error) return '';
+  const p = sheetData(f), r = await saveSheet(f); if (!r.error) return '';
   return r.error + '\n\n' + [...CRITERIA.map(k => `${k.name}: ${p['s_' + k.id] === undefined ? 'chưa chọn điểm' : p['s_' + k.id] + '/5'}\n${p['r_' + k.id]}`), 'Khuyến nghị: ' + (OUTCOME[p.recommend] || 'chưa chọn'), p.comment && 'Ý kiến khác: ' + p.comment].filter(Boolean).join('\n\n');
 }
 function showRescue(lost) {
   if (!lost) return;
-  $('#main').insertAdjacentHTML('afterbegin', `<section class="panel"><h2>Phiếu chưa lưu được</h2><p>Sao lại nội dung dưới đây nếu bạn còn cần.</p><textarea class="rescue" readonly aria-label="Nội dung phiếu chưa lưu">${esc(lost)}</textarea><div class="row gap"><button type="button" class="btn secondary" data-act="drop-rescue">Đóng</button></div></section>`);
+  $('#main').insertAdjacentHTML('afterbegin', `<section class="panel"><h2>Nội dung chưa lưu được</h2><p>Sao lại nội dung dưới đây nếu bạn còn cần.</p><textarea class="rescue" readonly aria-label="Nội dung chưa lưu">${esc(lost)}</textarea><div class="row gap"><button type="button" class="btn secondary" data-act="drop-rescue">Đóng</button></div></section>`);
 }
 function previewSheet(f) {
   sheetStatus(f); if (f.querySelector('.sheet-bar button').disabled) return;
@@ -408,7 +412,8 @@ function tabResult(c) {
   return `<div class="two"><div class="stack"><section class="panel"><h2>Kết quả thẩm định</h2>${facts([['Kết quả', tag(OUTCOME[c.decision.outcome], TONE[c.decision.outcome])], ['Căn cứ', lines(c.decision.reason)], ['Số văn bản', esc(c.decision.ref || 'Chưa nhập')], ['Ngày ghi nhận', day(c.decision.at)]])}</section>${c.follow.length ? `<section class="panel"><h2>Theo dõi sau đánh giá</h2><ul class="plain">${c.follow.slice().reverse().map(f => `<li><b>${FOLLOW[f.result]}</b><small>${day(f.at)}</small><p>${lines(f.note)}</p></li>`).join('')}</ul></section>` : ''}</div>`
     + `<section class="panel"><h2>Bản ghi liên quan</h2><p class="hint">Công nhận, ghi danh, bảo hộ và hỗ trợ là các bản ghi riêng, không tự sinh từ kết quả thẩm định.</p><ul class="plain">${Object.entries(RECORDS).map(([k, l]) => { const rs = c.records.filter(r => r.type === k); return `<li><b>${l}</b>${rs.length ? rs.map(r => `<p>${esc(r.ref)} · ${day(r.date)}${r.note ? ' · ' + esc(r.note) : ''}</p>`).join('') : '<small>Chưa có</small>'}</li>`; }).join('')}</ul>${allowed('addRecord', c, actor) ? `<form data-cmd="addRecord" data-id="${esc(c.id)}">${select('type', 'Thêm bản ghi', types, '', 'Chọn loại')}${input('ref', 'Số hoặc mã đối chiếu')}${input('date', 'Ngày văn bản', '', 'type="date"')}${input('note', 'Ghi chú, liên kết chứng cứ')}<button class="btn secondary">Lưu bản ghi</button></form>` : ''}</section></div>` + pastRounds(c);
 }
-const logRow = l => `<li><span><b>${esc(l.action)}</b>${l.detail && actor.role !== 'tech' ? `<span class="detail">${esc(l.detail)}</span>` : ''}</span><small>${esc(actorName(l.actor))} · ${moment(l.at)}</small></li>`;
+const whoDid = l => actorName(l.actor) + (l.account ? ' (tài khoản ' + l.account + ')' : '');
+const logRow = l => `<li><span><b>${esc(l.action)}</b>${l.detail && actor.role !== 'tech' ? `<span class="detail">${esc(l.detail)}</span>` : ''}</span><small>${esc(whoDid(l))} · ${moment(l.at)}</small></li>`;
 const tabHistory = c => `<section class="panel"><ul class="plain">${db.log.filter(l => l.ref === c.id).reverse().map(logRow).join('')}</ul></section>`;
 
 /* ---------- Bài toán ---------- */
@@ -441,7 +446,7 @@ function logRows() {
   const q = filters.lq.toLowerCase().trim(), open = actor.role !== 'tech';
   const list = db.log.filter(l => (!filters.lactor || l.actor === filters.lactor) && (!q || [l.code, l.action, open ? l.detail : ''].join(' ').toLowerCase().includes(q)));
   if (!list.length) return `<section class="panel">${empty('Không có thao tác phù hợp bộ lọc.')}</section>`;
-  return `<p class="muted count">${list.length} thao tác${list.length > 200 ? ', hiển thị 200 thao tác gần nhất' : ''}</p><div class="panel flush">${table(['Thời điểm', 'Người thực hiện', 'Mã', 'Thao tác', ...(open ? ['Chi tiết'] : [])], list.slice(-200).reverse().map(l => [moment(l.at), esc(actorName(l.actor)), esc(l.code), esc(l.action), ...(open ? [esc(l.detail)] : [])]), 'list log')}</div>`;
+  return `<p class="muted count">${list.length} thao tác${list.length > 200 ? ', hiển thị 200 thao tác gần nhất' : ''}</p><div class="panel flush">${table(['Thời điểm', 'Người thực hiện', 'Mã', 'Thao tác', ...(open ? ['Chi tiết'] : [])], list.slice(-200).reverse().map(l => [moment(l.at), esc(whoDid(l)), esc(l.code), esc(l.action), ...(open ? [esc(l.detail)] : [])]), 'list log')}</div>`;
 }
 function viewLog() {
   const who = [...new Set(db.log.map(l => l.actor))].map(id => [id, actorName(id)]);
@@ -455,7 +460,7 @@ function viewConfig() {
   const g = db.config, edit = allowed('saveRules', null, actor), dis = edit ? '' : 'disabled';
   return pageHead('Cấu hình', 'Giá trị thử nghiệm theo đề án, chưa phải quy chế thẩm định của tỉnh.')
     + `<div class="two"><section class="panel"><form data-cmd="saveRules"><h2>Trọng số tiêu chí (%)</h2><div class="grid">${CRITERIA.map(k => input('w_' + k.id, k.name, g.weights[k.id], 'type="number" min="0" max="100" ' + dis)).join('')}</div><h2>Thời hạn từng bước (ngày)</h2><div class="grid">${Object.keys(g.sla).map(k => input('d_' + k, STATUS[k], g.sla[k], 'type="number" min="1" max="90" ' + dis)).join('')}</div><h2>Thẩm định</h2><div class="grid">${input('minReviews', 'Số chuyên gia tối thiểu', g.minReviews, 'type="number" min="1" max="3" ' + dis)}</div>${edit ? '<button class="btn primary">Lưu cấu hình</button>' : '<p class="hint">Tiêu chí và thời hạn do điều phối viên cấu hình.</p>'}<p class="hint">Hồ sơ đang thẩm định giữ trọng số tại thời điểm phân công.</p></form></section>`
-    + `<div class="stack"><section class="panel"><h2>Dữ liệu minh họa</h2><p>Đưa trang quản trị về dữ liệu minh họa ban đầu. Hồ sơ đã gửi trên cổng sẽ được nhận lại từ đầu.</p><button type="button" class="btn quiet" data-act="reset">Khôi phục dữ liệu minh họa</button></section></div></div>`
+    + '<div class="stack">' + (remote ? '' : `<section class="panel"><h2>Dữ liệu minh họa</h2><p>Đưa trang quản trị về dữ liệu minh họa ban đầu. Hồ sơ đã gửi trên cổng sẽ được nhận lại từ đầu.</p><button type="button" class="btn quiet" data-act="reset">Khôi phục dữ liệu minh họa</button></section>`) + '</div></div>'
     + `<div class="two"><section class="panel"><h2>Quyền theo vai trò</h2>${permissionTable()}<p class="hint">Chuyên gia chỉ thao tác trên hồ sơ được giao. Quyền xem hồ sơ: điều phối viên và người có thẩm quyền xem tất cả, quản trị kỹ thuật không xem.</p></section>`
     + `<div class="stack"><section class="panel"><h2>Tài khoản mô phỏng</h2><ul class="plain">${actors().map(a => `<li class="split"><span>${esc(a.name)}${a.field ? `<small>${esc(a.field)}</small>` : ''}</span><span class="muted">${ROLES[a.role]}</span></li>`).join('')}</ul><p class="hint">Vai trò chọn ở góc trên bên phải, chưa gắn với tài khoản đăng nhập. Mười chuyên gia có sẵn là hư cấu.</p></section><section class="panel"><h2>Danh mục phân loại</h2>${Object.values(DIMS).map(([l, v]) => `<div class="read"><h3>${l}</h3><p>${v.map(esc).join('; ')}</p></div>`).join('')}</section></div></div>`;
 }
@@ -470,9 +475,10 @@ const ASK = {
   withdrawAssign: c => select('expert', 'Chuyên gia', c.assignments.filter(a => ['pending', 'accepted'].includes(a.state)).map(a => [a.expert, actorName(a.expert)]), '', 'Chọn chuyên gia') + area('reason', 'Lý do'),
   createCase: () => '<p class="hint">Dùng cho hồ sơ giấy, email hoặc nộp tại quầy. Mục còn trống sẽ được yêu cầu bổ sung ở bước rà soát.</p>' + input('title', 'Tên sáng kiến') + '<div class="fields">' + input('author', 'Tác giả / nhóm') + input('org', 'Đơn vị') + input('email', 'Liên hệ') + select('type', 'Loại giải pháp', DIMS.solution[1], '', 'Chưa xác định') + '</div>' + select('problemId', 'Giải bài toán', db.problems.filter(p => ['published', 'testing'].includes(p.status)).map(p => [p.id, p.code + ' · ' + p.data.title]), '', 'Sáng kiến tự đề xuất') + caseForm({}),
   createProblem: () => input('title', 'Tên bài toán') + '<div class="fields">' + ['org', 'contact', 'sector', 'area'].map(k => input(k, PROBLEM_FIELDS[k])).join('') + '</div>' + area('desc', PROBLEM_FIELDS.desc) + area('need', PROBLEM_FIELDS.need),
-  recuse: () => area('reason', 'Lý do xung đột lợi ích'), requestSupplement: c => (c.status === 'evaluating' ? '<p class="notice">Các phiếu đã chấm được lưu thành vòng cũ. Bản bổ sung sẽ được phân công thẩm định lại.</p>' : '') + area('message', 'Nội dung tác giả cần bổ sung', 'Tác giả sẽ thấy nội dung này trên cổng', acceptedAsks(c).length ? 'Đề nghị bổ sung:\n- ' + acceptedAsks(c).join('\n- ') : missingFields(c).length ? 'Bổ sung: ' + missingFields(c).map(k => k === 'title' ? 'Tên' : CASE_FIELDS[k]).join(', ') + '.' : ''),
+  recuse: () => area('reason', 'Lý do xung đột lợi ích'), requestSupplement: c => (c.status === 'evaluating' ? '<p class="notice">Các phiếu đã chấm được lưu thành vòng cũ. Bản bổ sung sẽ được phân công thẩm định lại.</p>' : '') + area('message', 'Nội dung tác giả cần bổ sung', c.source === 'direct' ? 'Hồ sơ nộp trực tiếp: hãy tự báo cho tác giả' : 'Tác giả sẽ thấy nội dung này trên cổng', acceptedAsks(c).length ? 'Đề nghị bổ sung:\n- ' + acceptedAsks(c).join('\n- ') : missingFields(c).length ? 'Bổ sung: ' + missingFields(c).map(k => k === 'title' ? 'Tên' : CASE_FIELDS[k]).join(', ') + '.' : ''),
   returnMinutes: () => area('reason', 'Lý do trả lại'), startFollow: () => area('plan', 'Hướng hỗ trợ tiếp theo', 'Hoàn thiện, thử nghiệm, ghi danh 1PERSON1IP hoặc chuyển giao'),
   addFollow: () => select('result', 'Loại cập nhật', Object.entries(FOLLOW), 'note') + area('note', 'Nội dung, minh chứng'), reopen: () => area('reason', 'Lý do mở lại'),
+  purgeCase: () => '<p class="notice">Nội dung, ghi chú và phiếu của hồ sơ này bị xóa hẳn khỏi kho, không khôi phục được. Mã hồ sơ và nhật ký vẫn còn. Bản của tác giả trên cổng không đổi.</p>' + area('reason', 'Lý do xóa'),
   closeCase: () => select('kind', 'Hình thức', [['done', 'Kết thúc xử lý'], ['withdrawn', 'Tác giả rút hồ sơ']], 'done') + area('reason', 'Lý do'),
   askOwner: () => area('message', 'Nội dung cần đơn vị bổ sung'), rejectPublish: () => area('reason', 'Lý do trả lại'), ownerResponse: () => area('note', 'Nội dung phản hồi'),
   createExpert: () => personForm(), saveExpert: personForm, pauseExpert: e => `<p>${e.id === actor.id ? 'Bạn' : esc(e.name)} sẽ không hiện trong ô phân công và gợi ý. Hồ sơ đang thẩm định vẫn giữ nguyên.</p>` + area('reason', 'Lý do'),
@@ -480,6 +486,7 @@ const ASK = {
   startTest: p => select('caseId', 'Phương án đã được chấp thuận', db.cases.filter(c => c.problemId === p.id && c.decision?.outcome === 'approved' && c.status !== 'closed').map(c => [c.id, c.code + ' · ' + current(c).data.title]), '', 'Chọn phương án'), closeProblem: () => area('reason', 'Lý do')
 };
 function openAsk(name, id) {
+  dialogBase = shown; // bản người dùng đang nhìn thấy, không phải bản vừa tải ngầm
   const target = {case: findCase, problem: findProblem, expert: findExpert}[COMMANDS[name].on]?.(id);
   $('#dialog').innerHTML = `<form data-cmd="${name}" data-id="${esc(id)}"><h2 id="dialog-title">${esc(COMMANDS[name].label)}</h2>${ASK[name](target)}<p class="error" role="alert"></p><div class="row end"><button type="button" class="btn secondary" data-act="cancel">Hủy</button><button class="btn primary">Xác nhận</button></div></form>`;
   $('#dialog').classList.toggle('wide', ['createCase', 'createProblem', 'enterSupplement', 'createExpert', 'saveExpert', 'assign'].includes(name));
@@ -501,6 +508,7 @@ function exportCSV() {
 /* ---------- Điều hướng, sự kiện ---------- */
 const PARENT = {case: 'cases', problem: 'problems', expert: 'experts'};
 function render() {
+  shown = db; stale = false;
   actor = findActor(actor.id) || OFFICERS[0];
   if (location.hash === '#reports') history.replaceState(null, '', '#dashboard'); // đường dẫn cũ
   const [route, id] = location.hash.slice(1).split('/'), pages = NAV.filter(n => n[2].includes(actor.role));
@@ -509,32 +517,67 @@ function render() {
   const active = page === 'case' ? section : PARENT[page] || page;
   $('.brand small').textContent = actor.role === 'expert' ? 'Chuyên gia thẩm định' : 'Ban tổ chức';
   if (page !== 'case') shownCase = null;
-  dirty = false;
   $('#nav').innerHTML = groups.map(g => `<div><p>${g}</p>${pages.filter(n => n[3] === g).map(n => { const k = ['cases', 'work'].includes(n[0]) ? db.cases.filter(todo).length : n[0] === 'problems' && actor.role === 'auth' ? db.problems.filter(p => p.status === 'pending').length : n[0] === 'assistant' && actor.role === 'coord' ? db.cases.filter(aiPending).length : 0; return `<a href="#${n[0]}" ${active === n[0] ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${n[4]}"/></svg>${n[1]}${k ? `<span title="Việc cần xử lý">${k}</span>` : ''}</a>`; }).join('')}</div>`).join('');
   $('#actor').innerHTML = [['Ban tổ chức', OFFICERS], ['Chuyên gia', db.experts]].map(([l, list]) => `<optgroup label="${l}">${options(list.map(a => [a.id, a.name + (a.status === 'paused' ? ' (tạm ngừng)' : a.field ? ' (' + a.field + ')' : '')]), actor.id)}</optgroup>`).join('');
-  $('#main').innerHTML = {work: viewWork, done: viewDone, me: viewMe, dashboard: viewDashboard, evaluation: viewEvaluation, experts: viewExperts, expert: () => viewExpert(id), assistant: viewAssistant, results: viewResults, cases: viewCases, case: () => viewCase(id), problems: viewProblems, problem: () => viewProblem(id), log: viewLog, config: viewConfig}[page]();
+  $('#main').innerHTML = legacyNote() + {work: viewWork, done: viewDone, me: viewMe, dashboard: viewDashboard, evaluation: viewEvaluation, experts: viewExperts, expert: () => viewExpert(id), assistant: viewAssistant, results: viewResults, cases: viewCases, case: () => viewCase(id), problems: viewProblems, problem: () => viewProblem(id), log: viewLog, config: viewConfig}[page]();
   sheetStatus();
   document.title = ($('#main h1')?.textContent || 'Quản trị') + ' · Quản trị InnovationWorks';
 }
-/* render() dựng lại cả trang, nên giữ nội dung đang nhập ở những biểu mẫu khác biểu mẫu vừa gửi. */
+/* render() dựng lại cả trang. Chữ đang gõ được ghép theo từng ô: ô nào người khác vừa đổi thì hiện bản mới, phần của mình đưa ra để sao lại. */
 const pageForms = () => [...document.querySelectorAll('#main form[data-cmd]')];
 const sameForm = (a, b) => a.dataset.cmd === b.dataset.cmd && a.dataset.id === b.dataset.id;
+const isPick = e => ['checkbox', 'radio'].includes(e.type);
+const startOf = e => isPick(e) ? e.defaultChecked : e.options ? ([...e.options].find(o => o.defaultSelected) || e.options[0])?.value : e.defaultValue;
+const nowOf = e => isPick(e) ? e.checked : e.value;
+const fieldsOf = f => [...f.elements].filter(e => e.name && e.type !== 'submit').map(e => ({name: e.name, value: e.value, pick: isPick(e), start: startOf(e), now: nowOf(e), changed: startOf(e) !== nowOf(e), label: (e.closest('.field, .check')?.querySelector('span') || e.closest('fieldset')?.querySelector('legend'))?.textContent.trim() || e.name}));
+const typing = () => pageForms().some(f => fieldsOf(f).some(x => x.changed));
 function keepDrafts(sent) {
-  const saved = dirty ? pageForms().filter(f => f !== sent).map(f => ({form: f, fields: [...f.elements].filter(e => e.name && e.type !== 'submit').map(e => ({name: e.name, value: e.value, checked: e.checked, pick: ['checkbox', 'radio'].includes(e.type)}))})) : [];
-  return () => saved.forEach(({form, fields}) => {
-    const now = pageForms().find(f => sameForm(f, form));
-    if (!now) return;
+  const saved = pageForms().filter(f => f !== sent).map(f => ({form: f, fields: fieldsOf(f).filter(x => x.changed)})).filter(x => x.fields.length);
+  return () => saved.flatMap(({form, fields}) => {
+    const now = pageForms().find(f => sameForm(f, form)), lost = [];
     for (const x of fields) {
-      const e = [...now.elements].find(y => y.name === x.name && (!x.pick || y.value === x.value));
-      if (e && x.pick) e.checked = x.checked; else if (e) e.value = x.value;
+      const e = now && [...now.elements].find(y => y.name === x.name && (!x.pick || y.value === x.value));
+      if (e && nowOf(e) === x.now) continue;
+      if (!e || startOf(e) !== x.start) { if (!x.pick || x.now) lost.push(x.label + ': ' + x.value); }
+      else if (x.pick) e.checked = x.now; else e.value = x.now;
     }
-    dirty = true;
-  });
+    if (now && now === sheetForm() && fieldsOf(now).some(x => x.changed)) { now.dataset.unsaved = '1'; sheetStatus(now); }
+    return lost;
+  }).join('\n\n');
 }
-function runCommand(name, id, payload, form) {
-  const r = execute(name, id, payload, actor);
+/* shown: kho lúc vẽ trang. dialogBase: bản đang hiện khi mở hộp thoại. stale: trang đang hiện dữ liệu cũ vì người dùng đang nhập. */
+let saving = false, shown, dialogBase, stale = false;
+const newOp = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
+const busy = on => { for (const x of [$('#main'), $('#dialog')]) x.inert = on; document.body.classList.toggle('saving', on); };
+async function save(run, op) {
+  if (saving) return null;
+  const focus = document.activeElement;
+  saving = true; if (remote) busy(true);
+  try { return await change(run, op); }
+  catch (e) { console.error(e); return {error: 'Không thực hiện được thao tác.'}; }
+  finally { saving = false; if (remote) { busy(false); if (focus?.isConnected) focus.focus(); } }
+}
+function staleNote() {
+  stale = true;
+  if (!$('#stale')) $('#main').insertAdjacentHTML('afterbegin', '<p class="notice split" id="stale" role="status"><span>Có dữ liệu mới. Phần bạn đang nhập vẫn được giữ.</span><button type="button" class="btn secondary" data-act="reload-view">Tải bản mới</button></p>');
+}
+function catchUp() { if (!stale || $('#dialog').open) return; if (typing()) staleNote(); else render(); }
+$('#dialog').addEventListener('close', catchUp);
+async function runCommand(name, id, payload, form) {
+  const by = actor, inDialog = !!form?.closest('dialog'), base = inDialog ? dialogBase : shown, sent = JSON.stringify(payload);
+  const op = form ? form.dataset.op ||= newOp() : newOp(), before = form?.dataset.sent;
+  if (form) form.dataset.sent = sent;
+  const r = await save(() => outdated(base, name, id) ? MOVED : execute(name, id, payload, by), op);
+  if (!r) return;
+  if (r.repeated && before && before !== sent) { delete form.dataset.op; r.ok = false; r.error = 'Lần gửi trước đã được lưu với nội dung cũ. Phần bạn vừa sửa thêm chưa được lưu.'; }
   if (r.duplicate && form && !form.elements.same) form.querySelector('.error').insertAdjacentHTML('beforebegin', '<label class="check"><input type="checkbox" name="same" value="yes"> <span>Đây là người khác, vẫn lưu</span></label>');
-  if (r.error) { if (name === 'submitReview' && $('#dialog').open) $('#dialog').close(); const box = form?.querySelector('.error'); if (box) box.textContent = r.error; else toast(r.error, true); return; }
+  if (r.error) {
+    if (name === 'submitReview' && $('#dialog').open) $('#dialog').close();
+    if (db !== shown) stale = true;
+    if (r.moved) r.error += inDialog ? ' Sao lại nội dung đang nhập, rồi đóng hộp thoại để xem bản mới.' : form ? ' Bấm “Tải bản mới” ở đầu trang.' : '';
+    const box = form?.isConnected && form.querySelector('.error'); if (box) box.textContent = r.error; else toast(r.error, true);
+    catchUp(); return;
+  }
   if ($('#dialog').open) $('#dialog').close();
   const c = COMMANDS[name].on === 'case' && findCase(id);
   if (c && ['startReview', 'markEligible', 'decide', 'startFollow', 'reopen', 'simulateSupplement', 'enterSupplement'].includes(name)) tab = canView(c, actor) ? defaultTab(c) : 'dossier';
@@ -545,19 +588,25 @@ function runCommand(name, id, payload, form) {
   if (name === 'createExpert') location.hash = 'expert/' + r.id;
   if (name === 'createProblem') location.hash = 'problem/' + r.id;
   render();
-  restore();
+  showRescue(restore());
   if (name === 'acceptReview') $('#sheet-title')?.focus();
   if (payload?.key) $(`[data-key="${payload.key}"][data-verdict="${payload.verdict}"]`)?.focus();
   toast(r.label + ': đã ghi nhận');
 }
-function runBulk(name) {
+async function runBulk(name) {
   const ids = [...document.querySelectorAll('[name=pick]:checked')].map(x => x.value), handler = $('#bulk-handler').value;
   if (!ids.length) return toast('Chọn ít nhất một hồ sơ.', true);
   if (name === 'setHandler' && !handler) return toast('Chọn cán bộ phụ trách.', true);
-  const failed = ids.filter(id => execute(name, id, {handler}, actor).error);
+  const by = actor, base = shown, r = await save(() => bulk(base, name, ids, {handler}, by), newOp());
+  if (!r) return;
   render();
-  toast(`${COMMANDS[name].label}: ${ids.length - failed.length}/${ids.length} hồ sơ` + (failed.length ? '. Bỏ qua ' + failed.map(id => findCase(id).code).join(', ') + ' vì không ở bước phù hợp.' : ''), failed.length === ids.length);
+  if (r.error) return toast(r.error, true);
+  const code = list => list.map(id => findCase(id)?.code || id).join(', '), bad = r.failed.length + r.moved.length;
+  toast(`${COMMANDS[name].label}: ${ids.length - bad}/${ids.length} hồ sơ` + (r.failed.length ? '. Bỏ qua ' + code(r.failed) + ' vì không ở bước phù hợp' : '') + (r.moved.length ? '. Bỏ qua ' + code(r.moved) + ' vì vừa có thay đổi, hãy xem lại' : '') + '.', bad > 0);
 }
+/* Trình duyệt từng dùng trang khi chưa có kho chung: dữ liệu cũ không tự nhập lên, nhưng không để mất âm thầm. */
+function download(name, body, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([body], {type})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+const legacyNote = () => remote && actor.role === 'coord' && localStorage.getItem(ADMIN_KEY) ? '<section class="notice"><p>Trình duyệt này còn dữ liệu quản trị từ trước khi có kho dùng chung. Dữ liệu đó không nằm trong kho chung.</p><div class="row gap"><button type="button" class="btn secondary" data-act="legacy-save">Tải về tệp JSON</button><button type="button" class="btn quiet" data-act="legacy-drop">Xóa khỏi trình duyệt</button></div></section>' : '';
 /* Đổi hồ sơ trong hộp tạo lượt thẩm định: danh sách chuyên gia và gợi ý theo hồ sơ mới, giữ người đã chọn. */
 document.addEventListener('change', e => {
   const f = e.target.closest('#dialog form[data-cmd=assign]'); if (!f || e.target.name !== 'caseId') return;
@@ -584,7 +633,7 @@ document.addEventListener('click', e => {
   else if (act === 'all-jobs') { Object.assign(filters, NO_FILTER, {period: '0'}); location.hash = 'cases'; }
   else if (act === 'case-status' || act === 'problem-status') { filters[act === 'case-status' ? 'status' : 'pstatus'] = value; render(); $('.chips [aria-pressed=true]')?.focus(); }
   else if (act === 'draft') saveSheet(b.closest('form'));
-  else if (act === 'send-sheet') { const f = sheetForm(); runCommand('submitReview', f.dataset.id, sheetData(f), f); sheetStatus(); }
+  else if (act === 'send-sheet') { const f = sheetForm(); runCommand('submitReview', f.dataset.id, sheetData(f), f).then(() => sheetStatus()); }
   else if (act === 'draft-over') saveSheet(b.closest('form'), true);
   else if (act === 'drop-rescue') b.closest('section').remove();
   else if (act === 'to-sheet') $('#sheet-title').focus();
@@ -592,7 +641,10 @@ document.addEventListener('click', e => {
   else if (act === 'bulk') runBulk(value);
   else if (act === 'print') window.print();
   else if (act === 'export') exportCSV();
-  else if (act === 'reset' && confirm('Xóa mọi thao tác quản trị trên trình duyệt này và khôi phục dữ liệu minh họa?')) { localStorage.removeItem(ADMIN_KEY); loadStore(); render(); toast('Đã khôi phục dữ liệu minh họa'); }
+  else if (act === 'reload-view') { const restore = keepDrafts(); render(); showRescue(restore()); }
+  else if (act === 'legacy-save') download('du-lieu-quan-tri-cu.json', localStorage.getItem(ADMIN_KEY), 'application/json');
+  else if (act === 'legacy-drop' && confirm('Xóa hẳn dữ liệu quản trị cũ trên trình duyệt này? Hãy tải tệp về trước nếu còn cần.')) { localStorage.removeItem(ADMIN_KEY); b.closest('section').remove(); }
+  else if (act === 'reset' && !remote && confirm('Xóa mọi thao tác quản trị trên trình duyệt này và khôi phục dữ liệu minh họa?')) { localStorage.removeItem(ADMIN_KEY); loadStore(); render(); toast('Đã khôi phục dữ liệu minh họa'); }
 });
 document.addEventListener('toggle', e => { if (e.target.id === 'detail') detailOpen = e.target.open; }, true);
 /* Bảng số liệu đang thu gọn vẫn phải có trong bản in. */
@@ -611,26 +663,54 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('input', e => {
   const k = e.target.dataset.filter;
-  if (!k) { const f = e.target.closest('form'); if (f) dirty = true; if (f && f === sheetForm()) { f.dataset.unsaved = '1'; sheetStatus(f); } return; }
+  if (!k) { const f = e.target.closest('form'); if (f && f === sheetForm()) { f.dataset.unsaved = '1'; sheetStatus(f); } return; }
   filters[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
   const rows = {pq: problemRows, pkind: problemRows, lq: logRows, lactor: logRows, eq: expertRows, esector: expertRows, eload: expertRows}[k] || caseRows;
   if (['period', 'rsector', 'dim'].includes(k)) { render(); $(`[data-filter=${k}]`)?.focus(); } else $('#results').innerHTML = rows();
 });
 $('#actor').addEventListener('change', e => {
+  if (!db) return;
   const lost = keepSheet();
   actor = findActor(e.target.value); sessionStorage.setItem('admin-actor', actor.id);
-  shownCase = null; Object.assign(filters, NO_FILTER); render(); showRescue(lost);
+  shownCase = null; Object.assign(filters, NO_FILTER); render(); lost.then(showRescue);
 });
-window.addEventListener('beforeunload', e => { if (sheetForm()?.dataset.unsaved) e.preventDefault(); });
-window.addEventListener('hashchange', () => { if ($('#dialog').open) $('#dialog').close(); const lost = keepSheet(); render(); showRescue(lost); scrollTo(0, 0); });
+window.addEventListener('beforeunload', e => { if (saving || sheetForm()?.dataset.unsaved) e.preventDefault(); });
+window.addEventListener('hashchange', () => { if (!db) return; if ($('#dialog').open) $('#dialog').close(); const lost = keepSheet(); render(); lost.then(showRescue); scrollTo(0, 0); });
 window.addEventListener('storage', e => {
+  if (remote || !db) return;
   if (e.key !== ADMIN_KEY && e.key !== PORTAL_KEY) return;
   const before = db.cases.length;
   const latest = readJSON(ADMIN_KEY); if (latest?.v === 2) db = latest;
   if (e.key === PORTAL_KEY && syncPortal()) { persist(); if (db.cases.length > before) toast('Có hồ sơ mới từ cổng'); }
   sheetStatus();
-  if (dirty || $('#dialog').open) toast('Dữ liệu vừa thay đổi ở tab khác. Nội dung bạn đang nhập vẫn được giữ.'); else render();
+  if (typing() || $('#dialog').open) staleNote(); else render();
 });
-loadStore();
-actor = findActor(sessionStorage.getItem('admin-actor')) || OFFICERS[0];
-render();
+/* Hồ sơ mới từ máy khác và thao tác của cán bộ khác: tải lại mỗi phút và khi quay lại trang. */
+let lastNote = '';
+const noteOnce = m => { if (m && m !== lastNote) toast(m, true); lastNote = m; };
+async function refresh() {
+  if (!remote || !db || saving || document.hidden) return;
+  try {
+    const r = await serial(pull);
+    noteOnce(remote.warning);
+    if (r.changed && db !== shown) stale = true;
+    if (!stale) { shown = db; return; }
+    sheetStatus();
+    if (saving) return;
+    const idle = !typing() && !$('#dialog').open; catchUp();
+    if (idle && r.added) toast('Có ' + r.added + ' hồ sơ mới từ cổng');
+  } catch (e) { noteOnce(explain(e)); }
+}
+setInterval(refresh, 60000);
+document.addEventListener('visibilitychange', refresh);
+connect().then(() => {
+  actor = findActor(sessionStorage.getItem('admin-actor')) || OFFICERS[0];
+  $('.poc').textContent = remote ? 'Kho dùng chung, tài khoản ' + remote.account + '. Có thông tin thật của người gửi hồ sơ.' : 'Dữ liệu minh họa, tên người và đơn vị là hư cấu. Thao tác chỉ lưu trên trình duyệt này.';
+  render();
+  if (remote) noteOnce(remote.warning);
+}).catch(e => {
+  console.error(e);
+  $('.poc').textContent = '';
+  $('#main').innerHTML = `<section class="panel"><h1>Chưa mở được trang quản trị</h1><p>${esc(explain(e))}</p><button type="button" class="btn secondary" id="retry">Tải lại trang</button></section>`;
+  $('#retry').onclick = () => location.reload();
+});

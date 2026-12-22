@@ -59,9 +59,12 @@ Mở http://localhost:8137/admin.html và đổi vai trò ở góc trên bên ph
 | Người có thẩm quyền | Quyết định kết quả, công nhận, duyệt công bố bài toán |
 | Quản trị kỹ thuật | Bật/tắt gợi ý, xem nhật ký; không xem hồ sơ |
 
-- Hồ sơ gửi từ cổng tự vào trang quản trị nếu mở trên **cùng trình duyệt**; trạng thái và yêu cầu bổ sung hiện lại ở Hall of Fame.
+- Chạy bằng `server/server.js`: dữ liệu quản trị nằm trong một kho dùng chung trên máy chủ (`/api/admin-state`). Hồ sơ gửi từ mọi máy tự vào kho khi cán bộ mở trang và mỗi phút; tác giả xem trạng thái, yêu cầu bổ sung ở tài khoản của mình trên máy bất kỳ. Kho bắt đầu không có hồ sơ và chuyên gia mẫu.
+- Hai cán bộ sửa cùng lúc: thao tác trên mục vừa bị người khác đổi được chặn để xem lại, không ghi đè. Nhật ký ghi tài khoản đã thao tác.
+- Hạn mức mỗi tài khoản và mỗi ô 10.000 ký tự nằm ở `LIMIT`, `FIELD_MAX` trong `admin-core.js`. Khi kho đầy, kết thúc hồ sơ rồi chọn "Xóa nội dung".
+- Chỉ phục vụ tĩnh: dữ liệu nằm trong trình duyệt, kèm hồ sơ minh họa; hồ sơ gửi từ cổng chỉ tới nếu mở **cùng trình duyệt**.
 - Chạy bằng `server/server.js`: chỉ tài khoản được cấp quyền (`cli.js staff`) mở được trang, trừ khi đặt `ADMIN_OPEN=1`. Chỉ phục vụ tĩnh `dist/` (nginx, `python -m http.server`): không có đăng nhập, ai có đường dẫn cũng mở được.
-- Cả hai cách, vai trò trong trang vẫn là mô phỏng: ai đã mở được trang đều chọn được mọi vai trò. Không nhập dữ liệu thật.
+- Cả hai cách, vai trò trong trang vẫn là mô phỏng: ai đã mở được trang đều chọn được mọi vai trò và thấy mọi hồ sơ. Chỉ cấp quyền cho người của ban tổ chức, chưa cấp cho chuyên gia bên ngoài.
 - Các trang: Tổng quan (thẻ KPI, biểu đồ, xuất CSV, in; đã gộp Báo cáo, đường dẫn `#reports` cũ chuyển về đây), Hồ sơ, Thẩm định, Chuyên gia, Kết quả ứng dụng, Bài toán, Trợ lý AI, Nhật ký, Cấu hình.
 - Màu theo nghĩa: xanh dương tiếp nhận, tím đang xử lý, vàng cần chú ý, đỏ quá hạn, xanh lá có kết quả; luôn kèm nhãn chữ.
 - Trợ lý AI là mô phỏng bằng quy tắc: tóm tắt, phát hiện thiếu sót kèm câu hỏi, gợi ý phân loại, tìm hồ sơ gần giống. Cán bộ xác nhận hoặc bác bỏ từng gợi ý; chưa gọi mô hình AI nào. Muốn thay bằng mô hình thật, bắt đầu từ `draftSummary` và `aiFindings` trong `admin-core.js`, và cần thêm máy chủ giữ khóa API.

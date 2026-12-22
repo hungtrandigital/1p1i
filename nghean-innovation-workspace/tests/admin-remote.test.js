@@ -1,0 +1,262 @@
+// Trang quản trị với kho dùng chung trên máy chủ. Chạy: node --test tests/admin-remote.test.js
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const read = f => fs.readFileSync(path.join(__dirname, '../dist', f), 'utf8');
+const source = read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js');
+const copy = v => JSON.parse(JSON.stringify(v));
+
+/* Máy chủ giả theo đúng hợp đồng: rev phải khớp, lệch thì 409. */
+const fakeServer = state => ({rev: state ? 1 : 0, state: state ? copy(state) : null, submissions: [], me: {id: 's1', name: 'Cán bộ A', staff: true}, puts: 0, fail: null, before: null});
+function browser(srv) {
+  const store = new Map();
+  const fetch = async (url, {method, body}) => {
+    const key = method + ' ' + url, out = (status, data) => ({ok: status < 400, status, headers: {get: () => 'application/json'}, json: async () => copy(data)});
+    if (srv.down) { srv.down--; throw new Error('offline'); }
+    if (srv.fail?.(key)) { const s = srv.fail(key); if (s.cut) return {...out(200, {}), json: async () => { throw new Error('đứt giữa chừng'); }}; if (s.html) return {...out(200, {}), headers: {get: () => 'text/html'}}; if (!s.status) throw new Error('offline'); return out(s.status, {error: 'x'}); }
+    if (key === 'GET /api/me') return out(200, {user: srv.me});
+    if (key === 'GET /api/admin-state') return out(200, {rev: srv.rev, state: srv.state});
+    if (key === 'GET /api/submissions') return out(200, {submissions: srv.submissions});
+    if (key === 'PUT /api/admin-state') {
+      const hook = srv.before; srv.before = null; await hook?.();
+      const p = JSON.parse(body); if (p.user !== undefined && p.user !== srv.me.id) return out(409, {error: 'account_changed'}); if (p.rev !== srv.rev) return out(409, {error: 'state_conflict'});
+      srv.state = p.state; srv.puts++; srv.rev++; if (srv.loseReply) { srv.loseReply = false; srv.down = srv.downAfter || 0; throw new Error('mất phản hồi'); } return out(200, {rev: srv.rev});
+    }
+    return out(404, {error: 'not_found'});
+  };
+  const localStorage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k)};
+  const api = vm.runInNewContext(source + ';({get db(){return db},get remote(){return remote},connect,pull,change,execute,findCase,findProblem,findActor,outdated,aiFindings,MOVED,loadStore,bulk:globalThis.bulk})', {console, TextEncoder, localStorage, fetch, location: {protocol: 'https:'}});
+  /* Như trang thật: base là kho lúc người dùng nhìn thấy trang. */
+  const run = (who, cmd, id, p, base = api.db, op) => api.change(() => api.outdated(base, cmd, id) ? api.MOVED : api.execute(cmd, id, p, api.findActor(who)), op);
+  return {api, store, run};
+}
+const idea = (over = {}, data = {}) => ({id: 'x1', submitted: '22/12/2026', submission: {version: 1, at: new Date().toISOString(), author: {name: 'A', email: 'a@example.com'}, data: {title: 'T', problem: 'P', solution: 'S', challenge: 'na1', ...data}}, ...over});
+const from = (userId, ideas, customChallenges = []) => ({userId, author: {name: userId}, ideas, customChallenges});
+
+/* Kho có sẵn hồ sơ mẫu, chỉ để thử thao tác. */
+const samples = (() => { const b = browser(fakeServer()); b.api.loadStore(); return copy(b.api.db); })();
+
+test('hai tài khoản trùng mã ý tưởng thành hai hồ sơ; không ghi hồ sơ thật vào trình duyệt', async () => {
+  const srv = fakeServer(); srv.submissions = [from('u1', [idea()]), from('u2', [idea()])];
+  const a = browser(srv); await a.api.connect();
+  assert.deepEqual(copy(a.api.db.cases.filter(c => c.userId).map(c => [c.id, c.userId, c.ideaId]).sort()), [['p-u1-x1', 'u1', 'x1'], ['p-u2-x1', 'u2', 'x1']]);
+  assert.equal(srv.rev, 1);
+  assert.equal(srv.state.log.filter(l => l.account).length, 0, 'nhật ký minh họa không mang tên cán bộ');
+  await a.api.pull(); assert.equal(srv.rev, 1, 'không có gì mới thì không ghi');
+  assert.equal(a.store.size, 0);
+});
+
+test('bài toán riêng không đè đề mẫu, không tự công bố được', async () => {
+  const srv = fakeServer(); srv.submissions = [from('u1', [idea()], [{id: 'na1', title: 'Của tôi', status: 'published', kind: '"><b>'}])];
+  const a = browser(srv); await a.api.connect();
+  const mine = a.api.findProblem('p-u1-na1');
+  assert.deepEqual([mine.status, mine.kind, mine.portalId, mine.userId], ['proposed', undefined, 'na1', 'u1']);
+  assert.notEqual(a.api.findProblem('na1').data.title, 'Của tôi');
+  assert.equal(a.api.findCase('p-u1-x1').problemId, 'p-u1-na1');
+});
+
+test('dữ liệu hỏng của một tài khoản không chặn hồ sơ khác', async () => {
+  const bad = [null, 5, {id: 'n', submitted: 1, submission: {version: 1, data: null}}, {id: '"><img>', submitted: 1, submission: idea().submission}, idea({id: 'odd', submission: {version: 'x', at: 'hôm qua', data: {title: {a: 1}, challenge: 7}}}), idea({id: 'late', submission: {version: 1, at: '2999-01-01', data: {title: 'z'}}}), idea({id: 'poison'}, {title: {toString: null}, problem: [1]}), idea({id: ['arr']}), idea({id: {toString: null}})];
+  const srv = fakeServer(); srv.submissions = [null, {userId: 'u"1', ideas: [idea()]}, from('u1', bad, [{id: 'q', title: {toString: null}, org: {toString: null}}]), from('u2', [idea()])];
+  const a = browser(srv); await a.api.connect();
+  assert.deepEqual(copy(a.api.db.cases.filter(c => c.userId).map(c => c.id).sort()), ['p-u1-late', 'p-u1-odd', 'p-u1-poison', 'p-u2-x1']);
+  assert.ok(Date.parse(a.api.findCase('p-u1-late').receivedAt) <= Date.now());
+  assert.equal(a.api.findCase('p-u1-odd').versions[0].n, 1);
+});
+
+test('hai cán bộ lưu cùng lúc: giữ cả hai thao tác', async () => {
+  const srv = fakeServer(); srv.submissions = [from('u1', [idea()]), from('u2', [idea()])];
+  const a = browser(srv), b = browser(srv); await a.api.connect(); const meA = srv.me, meB = {id: 's2', name: 'Cán bộ B', staff: true}; srv.me = meB; await b.api.connect(); srv.me = meA;
+  // Mỗi người một phiên đăng nhập, nên đổi srv.me theo người đang gửi.
+  srv.before = async () => { srv.me = meB; await b.run('coord', 'startReview', 'p-u2-x1'); srv.me = meA; };
+  const r = await a.run('coord', 'startReview', 'p-u1-x1');
+  assert.equal(r.error, undefined);
+  const st = id => srv.state.cases.find(c => c.id === id).status;
+  assert.deepEqual([st('p-u1-x1'), st('p-u2-x1')], ['review', 'review']);
+  assert.deepEqual(srv.state.log.filter(l => l.action === srv.state.log.at(-1).action).slice(-2).map(l => l.account), ['Cán bộ B', 'Cán bộ A']);
+});
+
+test('hai cán bộ làm cùng một bước: người sau được báo, không chạy hai lần', async () => {
+  const srv = fakeServer(); srv.submissions = [from('u1', [idea()])];
+  const a = browser(srv), b = browser(srv); await a.api.connect(); await b.api.connect();
+  srv.before = () => b.run('coord', 'startReview', 'p-u1-x1');
+  assert.ok((await a.run('coord', 'startReview', 'p-u1-x1')).error);
+  assert.equal(a.api.findCase('p-u1-x1').status, 'review');
+  assert.equal(srv.state.log.filter(l => l.ref === 'p-u1-x1').length, 2);
+});
+
+test('mất mạng khi lưu: báo lỗi và trả dữ liệu về như cũ', async () => {
+  const srv = fakeServer(); srv.submissions = [from('u1', [idea()])];
+  const a = browser(srv); await a.api.connect();
+  srv.fail = k => k.startsWith('PUT') && {};
+  assert.match((await a.run('coord', 'startReview', 'p-u1-x1')).error, /Mất kết nối/);
+  assert.equal(a.api.findCase('p-u1-x1').status, 'received');
+  srv.fail = () => ({status: 401});
+  assert.match((await a.run('coord', 'startReview', 'p-u1-x1')).error, /Đăng nhập lại/);
+  srv.fail = null;
+  assert.equal((await a.run('coord', 'startReview', 'p-u1-x1')).error, undefined);
+});
+
+test('kho đầy khi nhận hồ sơ mới: vẫn mở được dữ liệu đã lưu', async () => {
+  const srv = fakeServer(), a = browser(srv); await a.api.connect();
+  srv.submissions = [from('u1', [idea()])]; srv.fail = k => k.startsWith('PUT') && {status: 413};
+  const b = browser(srv); await b.api.connect();
+  assert.equal(b.api.findCase('p-u1-x1'), undefined); assert.match(b.api.remote.warning, /đầy/);
+});
+
+test('không có /api thì dùng kho trình duyệt; lỗi máy chủ thì không', async () => {
+  for (const fail of [() => ({status: 404}), () => ({html: true})]) {
+    const srv = fakeServer(); srv.fail = fail; const a = browser(srv); await a.api.connect();
+    assert.equal(a.api.remote, null); assert.ok(a.store.has('innovationworks-admin-v1'));
+  }
+  for (const fail of [() => ({}), () => ({status: 503}), k => k.includes('admin-state') && {cut: true}, k => k.includes('submissions') && {}]) {
+    const srv = fakeServer(); srv.fail = fail; const a = browser(srv);
+    await assert.rejects(a.api.connect()); assert.equal(a.store.size, 0); assert.equal(a.api.db, undefined);
+  }
+});
+
+test('tác giả gửi bản bổ sung thì hồ sơ quay lại rà soát', async () => {
+  const srv = fakeServer(); srv.submissions = [from('u1', [idea()])];
+  const a = browser(srv); await a.api.connect();
+  await a.run('coord', 'startReview', 'p-u1-x1');
+  const r = await a.run('coord', 'requestSupplement', 'p-u1-x1', {message: 'Bổ sung số liệu hiện trạng của khu dân cư', fields: 'problem'});
+  assert.equal(r.error, undefined);
+  assert.equal(srv.state.cases.find(c => c.userId === 'u1').status, 'supplement');
+  srv.submissions[0].ideas[0].submission.version = 2;
+  await a.api.pull();
+  const c = srv.state.cases.find(x => x.userId === 'u1');
+  assert.deepEqual([c.status, c.versions.length, c.supplement], ['review', 2, null]);
+});
+
+test('tác giả và thời điểm nhận lấy từ máy chủ, không theo dữ liệu người dùng ghi', async () => {
+  const srv = fakeServer(); srv.submissions = [from('u1', [idea({submission: {...idea().submission, at: '1990-01-01T00:00:00Z', author: {name: 'Mạo danh'}}})])];
+  const a = browser(srv); await a.api.connect(); const c = a.api.findCase('p-u1-x1');
+  assert.equal(c.author.name, 'u1'); assert.ok(Date.now() - Date.parse(c.receivedAt) < 60000);
+});
+
+test('một tài khoản gửi quá nhiều không chặn hồ sơ của người khác', async () => {
+  const srv = fakeServer(), a = browser(srv), big = 'ă'.repeat(20000), fat = {title: 'T', problem: big, solution: big, users: big, risks: big, tests: big};
+  await a.api.connect();
+  for (let v = 1; v <= 12; v++) {
+    srv.submissions = [from('u1', Array.from({length: 9}, (_, i) => idea({id: 'i' + v + '-' + i}, fat))), from('u2', [idea()])];
+    await a.api.pull();
+  }
+  assert.ok(a.api.findCase('p-u2-x1')); assert.match(a.api.remote.warning, /hạn mức/);
+  assert.ok(JSON.stringify(srv.state.cases.filter(c => c.userId === 'u1')).length < 4e5);
+  for (let v = 2; v < 60; v++) { srv.submissions = [from('u3', [idea({submission: {...idea().submission, version: v}})])]; await a.api.pull(); }
+  assert.equal(a.api.findCase('p-u3-x1').versions.length, 1, 'chưa ai xem thì chỉ giữ bản mới nhất');
+});
+
+test('nội dung rất dài không làm đứng trang', async () => {
+  const srv = fakeServer(), long = 'a'.repeat(10000), data = Object.fromEntries(['title', 'problem', 'solution', 'users', 'assumptions', 'evidence', 'risks', 'outcome', 'milestones', 'resources', 'deliverables', 'tests', 'links'].map(k => [k, long]));
+  srv.submissions = [from('u1', [idea({}, data)])]; const a = browser(srv); await a.api.connect();
+  const t = Date.now(); a.api.aiFindings(a.api.findCase('p-u1-x1')); assert.ok(Date.now() - t < 200, Date.now() - t + 'ms');
+});
+
+test('mục đã đổi sau khi mở trang: không lưu đè, không duyệt bản chưa xem', async () => {
+  const srv = fakeServer(samples); srv.submissions = [from('u1', [idea()])];
+  const a = browser(srv), b = browser(srv); await a.api.connect(); await b.api.connect();
+  const seen = a.api.db, form = kpi => ({title: 'Tên mới', org: 'O', kpi});
+  await b.run('coord', 'standardize', 'na1', {}); // có thể không hợp lệ, không ảnh hưởng phép thử
+  const p = b.api.db.problems.find(x => x.status === 'proposed' || x.status === 'standardizing').id;
+  assert.equal((await b.run('coord', 'saveProblem', p, form('KPI của B'))).error, undefined);
+  assert.equal((await a.run('coord', 'saveProblem', p, form(''), seen)).moved, true);
+  assert.equal(srv.state.problems.find(x => x.id === p).data.kpi, 'KPI của B');
+  const before = srv.state.config.ai; await a.api.pull(); await b.api.pull(); const both = a.api.db;
+  await b.run('coord', 'toggleAI', ''); assert.equal((await a.run('coord', 'toggleAI', '', {}, both)).moved, true);
+  assert.equal(srv.state.config.ai, !before);
+});
+
+test('chuyên gia gửi phiếu không bị chặn khi hồ sơ có phiếu của người khác', async () => {
+  const srv = fakeServer(samples), a = browser(srv), b = browser(srv); await a.api.connect(); await b.api.connect();
+  await a.run('coord', 'assign', 'm5', {experts: ['ex4', 'ex6']}); await b.api.pull(); const seen = a.api.db;
+  assert.equal((await b.run('ex6', 'acceptReview', 'm5')).error, undefined);
+  assert.equal((await a.run('ex4', 'acceptReview', 'm5', {}, seen)).error, undefined);
+  assert.deepEqual(srv.state.cases.find(c => c.id === 'm5').assignments.map(x => x.state), ['accepted', 'accepted']);
+});
+
+test('chưa lưu xong thì trang chưa hiện kết quả; tải lại và lưu xếp hàng, không mất hồ sơ', async () => {
+  const srv = fakeServer(); srv.submissions = [from('u1', [idea()])];
+  const a = browser(srv); await a.api.connect();
+  let during; srv.before = () => { during = a.api.findCase('p-u1-x1').status; };
+  const save = a.run('coord', 'startReview', 'p-u1-x1'); srv.submissions.push(from('u2', [idea()]));
+  await Promise.all([save, a.run('coord', 'addNote', 'p-u1-x1', {note: 'Ghi chú đủ dài để lưu'})]);
+  assert.equal(during, 'received');
+  await a.api.pull(); assert.ok(srv.state.cases.some(c => c.id === 'p-u2-x1')); assert.equal(a.api.remote.rev, srv.rev);
+});
+
+test('chưa đăng nhập hoặc không phải cán bộ: báo lỗi, không mở kho trình duyệt', async () => {
+  for (const me of [null, {name: 'X', staff: false}]) { const srv = fakeServer(); srv.me = me; const a = browser(srv); await assert.rejects(a.api.connect(), e => [401, 403].includes(e.status)); assert.equal(a.store.size, 0); }
+});
+
+/* ---------- Lỗi của lượt review vòng một ---------- */
+test('kho chung bắt đầu không có hồ sơ và chuyên gia hư cấu, vẫn có danh mục bài toán', async () => {
+  const srv = fakeServer(), a = browser(srv); await a.api.connect();
+  assert.deepEqual([srv.state.cases.length, srv.state.experts.length], [0, 0]); assert.ok(srv.state.problems.length > 20);
+  await a.api.pull(); assert.equal(srv.state.experts.length, 0);
+});
+test('đã là cán bộ thì 404 của kho hay hồ sơ gửi đến là lỗi, không quay về kho trình duyệt', async () => {
+  for (const part of ['admin-state', 'submissions']) {
+    const srv = fakeServer(); srv.fail = k => k.includes(part) && {status: 404}; const a = browser(srv);
+    await assert.rejects(a.api.connect()); assert.deepEqual([a.store.size, a.api.db, a.api.remote], [0, undefined, null]);
+  }
+});
+test('hàng loạt: không đè người phụ trách vừa đổi, không rà soát bản chưa xem', async () => {
+  const srv = fakeServer(); srv.submissions = [from('u1', [idea(), idea({id: 'x2'})])]; const a = browser(srv), b = browser(srv); await a.api.connect(); await b.api.connect();
+  const seen = a.api.db, all = (name, p) => a.api.change(() => a.api.bulk(seen, name, ['p-u1-x1', 'p-u1-x2'], p, a.api.findActor('coord')));
+  await b.run('coord', 'setHandler', 'p-u1-x1', {handler: 'cb1'}); const r = await all('setHandler', {handler: 'cb2'});
+  assert.deepEqual([copy(r.moved), srv.state.cases.find(c => c.id === 'p-u1-x1').handler, srv.state.cases.find(c => c.id === 'p-u1-x2').handler], [['p-u1-x1'], 'cb1', 'cb2']);
+  srv.submissions = [from('u1', [idea({submission: {...idea().submission, version: 2, data: {title: 'KHÁC'}}}), idea({id: 'x2'})])]; await a.api.pull();
+  assert.ok((await all('startReview', {})).error); assert.ok(srv.state.cases.every(c => c.status === 'received'));
+});
+test('đổi tài khoản ở tab khác: thao tác bị từ chối, nhật ký không mang tên người trước', async () => {
+  const srv = fakeServer(); srv.submissions = [from('u1', [idea()])]; const a = browser(srv); await a.api.connect();
+  srv.me = {id: 's2', name: 'Cán bộ B', staff: true}; const r = await a.run('coord', 'startReview', 'p-u1-x1');
+  assert.match(r.error, /tài khoản khác/); assert.equal(srv.state.cases[0].status, 'received'); assert.equal(srv.state.log.some(l => l.account), false);
+});
+test('mất phản hồi rồi gửi lại: chỉ ghi một lần', async () => {
+  for (const [cmd, id, p] of [['addNote', 'p-u1-x1', {note: 'Ghi chú đủ dài để lưu'}], ['createCase', '', {title: 'Hồ sơ giấy mới', author: 'Nguyễn A'}], ['createProblem', '', {title: 'Bài toán mới', org: 'Đơn vị A'}]]) for (const downAfter of [0, 2]) {
+    const srv = fakeServer(); srv.submissions = [from('u1', [idea()])]; const a = browser(srv); await a.api.connect();
+    const size = () => [srv.state.cases.length, srv.state.problems.length, srv.state.cases.find(c => c.userId).notes?.length || 0].reduce((x, y) => x + y), before = size();
+    Object.assign(srv, {loseReply: true, downAfter}); const first = await a.run('coord', cmd, id, p, a.api.db, 'op-1');
+    assert.equal(!!first.ok, !downAfter, cmd); // có mạng lại ngay thì tự nhận ra đã lưu
+    const again = await a.run('coord', cmd, id, p, a.api.db, 'op-1'); assert.ok(again.ok); assert.equal(size(), before + 1, cmd); if (cmd !== 'addNote') assert.ok(again.id);
+  }
+});
+test('một tài khoản gửi lại nhiều lần không làm nhật ký phình', async () => {
+  const srv = fakeServer(), a = browser(srv); await a.api.connect(); const size = () => JSON.stringify(srv.state).length;
+  const send = v => { srv.submissions = [from('u1', Array.from({length: 20}, (_, i) => idea({id: 'i' + i, submission: {...idea().submission, version: v}})))]; return a.api.pull(); };
+  await send(1); const first = size(); for (let v = 2; v <= 40; v++) await send(v);
+  assert.ok(size() < first * 1.05, first + ' → ' + size());
+});
+test('ghi chú của cán bộ không tính vào hạn mức; nội dung bị cắt có đánh dấu; người vượt hạn mức được nêu tên', async () => {
+  const srv = fakeServer(); srv.submissions = [from('u1', [idea({}, {problem: 'x'.repeat(12000)})])]; const a = browser(srv); await a.api.connect();
+  assert.deepEqual(copy(a.api.findCase('p-u1-x1').versions[0].cut), ['problem']);
+  srv.state.cases[0].notes = [{note: 'g'.repeat(3e5), at: '', by: 'coord'}]; srv.rev++; srv.submissions = [from('u1', [idea(), idea({id: 'x2'})])]; await a.api.pull();
+  assert.ok(a.api.findCase('p-u1-x2'));
+  const big = 'ă'.repeat(10000); srv.submissions.push(from('u9', Array.from({length: 9}, (_, i) => idea({id: 'b' + i}, {problem: big, solution: big, users: big})))); await a.api.pull();
+  assert.match(a.api.remote.warning, /u9/); assert.doesNotMatch(a.api.remote.warning, /u1/);
+});
+test('ghi chú của người khác không chặn thao tác, thay đổi khác thì chặn', async () => {
+  const srv = fakeServer(); srv.submissions = [from('u1', [idea()])]; const a = browser(srv), b = browser(srv); await a.api.connect(); await b.api.connect(); const seen = a.api.db;
+  await b.run('coord', 'addNote', 'p-u1-x1', {note: 'Ghi chú đủ dài để lưu'}); assert.equal((await a.run('coord', 'startReview', 'p-u1-x1', {}, seen)).error, undefined);
+  await b.api.pull(); assert.equal((await b.run('coord', 'closeCase', 'p-u1-x1', {kind: 'withdrawn', reason: 'Lý do đủ dài để lưu'}, seen)).moved, true);
+});
+
+test('xóa nội dung hồ sơ đã kết thúc: giải phóng chỗ, không nhận lại bản cũ, nhận bản mới', async () => {
+  const srv = fakeServer(), long = 'x'.repeat(9000); srv.submissions = [from('u1', [idea({}, {problem: long})])]; const a = browser(srv); await a.api.connect();
+  assert.ok((await a.run('coord', 'purgeCase', 'p-u1-x1', {reason: 'Hồ sơ gửi thử, không dùng'})).error, 'chưa kết thúc');
+  await a.run('coord', 'closeCase', 'p-u1-x1', {kind: 'withdrawn', reason: 'Hồ sơ gửi thử, không dùng'});
+  assert.equal((await a.run('coord', 'purgeCase', 'p-u1-x1', {reason: 'Hồ sơ gửi thử, không dùng'})).error, undefined);
+  await a.api.pull(); assert.equal(JSON.stringify(srv.state.cases).includes(long), false);
+  assert.ok((await a.run('coord', 'reopen', 'p-u1-x1', {reason: 'Lý do đủ dài để lưu'})).error);
+  srv.submissions = [from('u1', [idea({submission: {...idea().submission, version: 2}})])]; await a.api.pull();
+  assert.equal((await a.run('coord', 'reopen', 'p-u1-x1', {reason: 'Lý do đủ dài để lưu'})).error, undefined);
+});
+test('hồ sơ đã có kết quả thì không xóa nội dung được', async () => {
+  const a = browser(fakeServer(samples)); await a.api.connect(); const c = a.api.db.cases.find(c => c.decision); Object.assign(c, {status: 'closed', source: 'direct'});
+  assert.ok(a.api.execute('purgeCase', c.id, {reason: 'Lý do đủ dài để lưu'}, a.api.findActor('coord')).error);
+});
+test('ngày máy chủ ghi và ngày tác giả khai được phân biệt', async () => {
+  const day = '2026-12-01T00:00:00.000Z', sub = x => idea({submission: {...idea().submission, at: day, ...x}});
+  const srv = fakeServer(); srv.submissions = [from('u1', [sub({})]), from('u2', [sub({receivedAt: day})])]; const a = browser(srv); await a.api.connect();
+  const v = id => a.api.findCase(id).versions[0]; assert.deepEqual([v('p-u1-x1').claimedAt, v('p-u1-x1').sentAt, v('p-u2-x1').sentAt, v('p-u2-x1').claimedAt], [day, undefined, day, undefined]);
+});
