@@ -591,7 +591,7 @@ async function runCommand(name, id, payload, form) {
   const r = await save(() => {
     drift = differs(base, name, id);
     return outdated(base, name, id) ? MOVED : execute(name, id, name === 'submitReview' ? {...payload, base: draftBase(form)} : payload, by);
-  }, op, sent);
+  }, op, sent).then(x => x && {...x}); // MOVED, NEWER là hằng số dùng chung, không sửa thẳng
   if (!r) return;
   if (r.repeated && name === 'addNote') drift = differs(base, name, id);
   if (r.changed && form) { delete form.dataset.op; r.ok = false; r.error = 'Lần gửi trước đã được lưu với nội dung cũ. Phần bạn vừa sửa thêm chưa được lưu.'; }
