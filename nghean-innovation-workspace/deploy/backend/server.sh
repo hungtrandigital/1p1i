@@ -145,7 +145,7 @@ check() {
   [ "$x" = "$(printf '%s\n' "web 127.0.0.1:$(get PORTAL_PORT) 8081/tcp" "web 127.0.0.1:$(get STAFF_PORT) 8082/tcp" | sort)" ] || no "cổng mở trên máy chủ khác thiết kế: $(tr '\n' ';' <<<"$x")"
   for a in "portal-web portal web" "staff-web staff web" "portal-db db portal" "staff-db db staff" "edge web" "out staff" "scan staff" "signatures"; do # lệnh run giữ khóa nên không có container tool lúc kiểm
     [ -z "$(docker compose ps -q clamav)" ] || case $a in scan*) a="scan clamav staff";; signatures) a="signatures clamav";; esac
-    x=$(docker network inspect -f '{{range .Containers}}{{.Name}}{{"\n"}}{{end}}' "$(get PROJECT)_${a%% *}" 2>/dev/null | sed "/^$/d; s/^$(get PROJECT)-//; s/-1$//" | sort | xargs)
+    x=$(docker network inspect -f '{{range .Containers}}{{.Name}}{{"\n"}}{{end}}' "$(get PROJECT)_${a%% *}" 2>/dev/null | sed "/^$/d; s/^$(get PROJECT)-//; s/-1$//" | sort | xargs || true) # mạng chưa có thì coi như trống
     [ "$a" = "${a%% *}${x:+ $x}" ] || no "mạng ${a%% *} có: $x"
   done
   [ "$(sql "SELECT has_table_privilege('iw_portal','public.staff_accounts','SELECT') OR has_table_privilege('iw_portal','public.reviews','SELECT') OR EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('iw_owner','iw_portal','iw_staff') AND rolsuper)")" = f ] || no "quyền cơ sở dữ liệu rộng hơn thiết kế"
