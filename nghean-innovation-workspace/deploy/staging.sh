@@ -67,11 +67,14 @@ echo "Sao lưu: ~/$1/$b"; [ $restart = 1 ] && echo "Đã khởi động lại m�
 R
 
 echo "== Kiểm tra trang thật"
+check() {
+  case $1 in admin*) want=302;; *) want=200;; esac
+  got=$(mktemp "$tmp/got.XXXXXX")
+  code=$(curl -s -m 30 -o "$got" -w '%{http_code}' "$SITE/$1?v=$v") || code=000
+  if [ "$code" != $want ] || { [ $want = 200 ] && ! cmp -s "$got" "dist/$1"; }; then echo "Sai: $1 ($code)"; return 1; fi
+}
+export -f check; export tmp SITE v
 bad=0
-while IFS= read -r f; do
-  case $f in admin*) want=302;; *) want=200;; esac
-  code=$(curl -s -m 30 -o "$tmp/got" -w '%{http_code}' "$SITE/$f?v=$v") || code=000
-  if [ "$code" != $want ] || { [ $want = 200 ] && ! cmp -s "$tmp/got" "dist/$f"; }; then echo "Sai: $f ($code)"; bad=1; fi
-done < <(cd dist && find . -type f | sed 's|^\./||')
+(cd dist && find . -type f -printf '%P\0') | xargs -0 -P 6 -I{} bash -c 'check "$1"' _ {} || bad=1
 curl -sf -m 30 "$SITE/healthz" >/dev/null || { echo "Sai: healthz"; bad=1; }
 [ $bad = 0 ] && echo "Xong: $v đang chạy trên $SITE" || { echo "Trang thật chưa khớp với $v."; exit 1; }
