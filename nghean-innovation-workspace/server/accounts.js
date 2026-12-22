@@ -3,7 +3,7 @@
 const {DatabaseSync} = require('node:sqlite');
 const {randomBytes, scrypt, timingSafeEqual, createHash} = require('node:crypto');
 const {promisify} = require('node:util');
-const {Problem} = require('./problem.js'), {createCredits} = require('./credits.js'), {createAdminState} = require('./admin-state.js'), {createSubmissions} = require('./submissions.js');
+const {Problem} = require('./problem.js'), {createCredits} = require('./credits.js'), {createAdminState} = require('./admin-state.js'), {createSubmissions} = require('./submissions.js'), {createExperts} = require('./experts.js');
 const scryptRaw = promisify(scrypt), MAX_HASHES = 60;
 let hashing = 0;
 /* Băm mật khẩu tốn CPU: quá nhiều yêu cầu cùng lúc thì từ chối thay vì xếp hàng không giới hạn. */
@@ -43,9 +43,9 @@ function createAccounts(file, {now, demoEmail} = {}) {
   CREATE TABLE IF NOT EXISTS states(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, rev INTEGER NOT NULL, data TEXT NOT NULL);`);
   const credits = createCredits(db, now); credits.openAll();
   const get = (sql, ...a) => db.prepare(sql).get(...a), run = (sql, ...a) => db.prepare(sql).run(...a), all = (sql, ...a) => db.prepare(sql).all(...a);
-  const view = u => u && {id: u.id, email: u.email, name: u.name, role: u.role, org: u.org, lang: u.lang, staff: !!u.staff, createdAt: u.created_at, ...(isDemo(u.email) && {demo: true})};
+  const view = u => u && {id: u.id, email: u.email, name: u.name, role: u.role, org: u.org, lang: u.lang, staff: !!u.staff, createdAt: u.created_at, ...(isDemo(u.email) && {demo: true}), ...(experts.idOf(u) && {expert: experts.idOf(u)})};
   const byEmail = email => get('SELECT * FROM users WHERE email=?', normEmail(email));
-  const dummy = hashPassword(token()), admin = createAdminState(db, now), inbox = createSubmissions(db, now, id => isDemo(get('SELECT email FROM users WHERE id=?', id)?.email || ''));
+  const dummy = hashPassword(token()), admin = createAdminState(db, now), inbox = createSubmissions(db, now, id => isDemo(get('SELECT email FROM users WHERE id=?', id)?.email || '')), experts = createExperts(db, admin, {now, isDemo});
 
   /* Chữ đã xóa còn nằm trong file WAL cho tới khi file này được dọn. */
   const sweepLog = () => { try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (e) { console.error('Chưa dọn được WAL', e.message); } };
@@ -73,7 +73,7 @@ function createAccounts(file, {now, demoEmail} = {}) {
   const row = id => get('SELECT * FROM users WHERE id=?', id);
 
   return {
-    db, credits, admin, close: () => db.close(), sessionSeconds: SESSION_DAYS * 86400,
+    db, credits, admin, experts, close: () => db.close(), sessionSeconds: SESSION_DAYS * 86400,
     user: t => t ? get('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.hash=? AND s.expires>?', sha(t), Date.now()) : undefined,
     view,
     async register(p) {
@@ -108,7 +108,7 @@ function createAccounts(file, {now, demoEmail} = {}) {
       run('DELETE FROM sessions WHERE user_id=?', user.id); run('DELETE FROM resets WHERE user_id=?', user.id);
       return open(user.id);
     },
-    async remove(user, p) { await confirm(user, p.password); db.exec('BEGIN IMMEDIATE'); try { run('DELETE FROM users WHERE id=?', user.id); admin.forget(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } sweepLog(); },
+    async remove(user, p) { await confirm(user, p.password); db.exec('BEGIN IMMEDIATE'); try { experts.drop(user.id); run('DELETE FROM users WHERE id=?', user.id); admin.forget(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); admin.reset(); throw e; } sweepLog(); },
     requestReset(email) {
       const u = byEmail(email);
       if (u) run('INSERT INTO reset_requests VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET at=excluded.at', u.id, new Date().toISOString());
@@ -148,11 +148,12 @@ function createAccounts(file, {now, demoEmail} = {}) {
     /* Máy chủ gọi khi khởi động: bù những gì bản cũ không biết làm nếu từng lùi mã. */
     catchUp() {
       let intact = true; try { const {state} = admin.read(); if (state && ![state.cases, state.problems, state.log].every(Array.isArray)) throw new Error('thiếu danh sách'); } catch (e) { intact = false; console.error('Kho của ban tổ chức bị hỏng, chưa dọn được. Khôi phục từ bản sao lưu.', e.message); }
-      db.exec('BEGIN IMMEDIATE'); try { inbox.fill(); if (intact) admin.forget(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } sweepLog(); },
+      db.exec('BEGIN IMMEDIATE'); try { inbox.fill(); if (intact) { admin.forget(); experts.tidy(); } db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); admin.reset(); throw e; } sweepLog(); },
     submissions: () => inbox.all(), submissionsSince: after => inbox.since(after),
     /* Phần tác giả được biết, kèm mã những mục máy chủ chưa nhận vì vượt hạn mức. */
     results: user => ({...admin.resultsFor(user.id), refused: inbox.refused(user.id)}),
-    setStaff: (email, on) => run('UPDATE users SET staff=? WHERE email=?', on ? 1 : 0, normEmail(email)).changes > 0,
+    /* Cán bộ không vừa quản lý vừa chấm: được cấp quyền thì mất liên kết chuyên gia. */
+    setStaff(email, on) { const u = byEmail(email); if (!u) return false; run('UPDATE users SET staff=? WHERE id=?', on ? 1 : 0, u.id); if (on) experts.drop(u.id); return true; },
     list: () => all('SELECT email,name,role,org,staff,created_at FROM users ORDER BY created_at DESC'),
     pendingResets: () => all('SELECT u.email,r.at FROM reset_requests r JOIN users u ON u.id=r.user_id ORDER BY r.at')
   };
