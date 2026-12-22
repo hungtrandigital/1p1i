@@ -167,29 +167,32 @@ function syncPortal() {
   return portal ? importPortal(portal).changes : 0;
 }
 /* Nhận hồ sơ, bài toán từ cổng. Có userId khi đọc từ máy chủ: mã do trình duyệt tác giả tạo nên chỉ duy nhất trong một tài khoản.
-   Nội dung do người dùng gửi, có thể sai kiểu hoặc rất lớn: phần tử hỏng bị bỏ qua, mỗi tài khoản có hạn mức, để một người không chặn được người khác. */
+   Nội dung do người dùng gửi, có thể sai kiểu hoặc rất lớn: phần tử hỏng bị bỏ qua. Máy chủ giữ bản gốc và hạn mức từng tài khoản (server/submissions.js). */
 const KINDS = ['government', 'enterprise', 'inspiration'], SAFE_ID = /^[\w-]{1,80}$/;
-const LIMIT = {items: 50, versions: 20, account: 3e5, store: 6e6};
+const LIMIT = {store: 6e6}; // chừa chỗ cho thao tác của cán bộ trong 8 MB máy chủ nhận
+/* Mục từ cổng chưa ai xử lý: kho chung chỉ giữ tham chiếu, nội dung đọc từ sổ nhận của máy chủ. Cán bộ bắt đầu xử lý thì nội dung mới vào kho. */
+const isLight = x => !!x.userId && !x.authorGone && (x.versions ? x.status === 'received' || (x.status === 'closed' && !x.firstResponseAt) : x.status === 'proposed');
+const slimItem = ({lost, ...x}) => !isLight(x) ? x : x.versions ? {...x, versions: x.versions.map(({data, ...v}) => v)} : (({data, ...b}) => b)(x);
+const slim = store => ({...store, cases: store.cases.map(slimItem), problems: store.problems.map(slimItem)});
 const items = v => (Array.isArray(v) ? v : []).filter(x => x && typeof x === 'object' && typeof x.id === 'string' && SAFE_ID.test(x.id));
 const pastDate = v => { const t = typeof v === 'string' ? Date.parse(v) : NaN; return new Date(t <= Date.now() ? t : Date.now()).toISOString(); };
 const bytes = v => new TextEncoder().encode(JSON.stringify(v)).length;
 /* room: số byte còn được nhận vào kho chung; bỏ trống khi đọc từ trình duyệt. */
 function importPortal({customChallenges, ideas, profile, userId = '', author}, room = Infinity) {
-  const own = userId ? 'p-' + userId + '-' : '', mine = list => list.filter(x => x.source === 'portal' && (x.userId || '') === userId);
-  let changes = 0, skipped = 0, used = userId ? mine(db.cases).flatMap(c => c.versions).concat(mine(db.problems).map(p => p.data)).reduce((n, x) => n + bytes(x), 0) : 0, added = 0;
-  /* Chỉ tính phần tác giả gửi, không tính ghi chú và phiếu của cán bộ. */
+  const own = userId ? 'p-' + userId + '-' : '';
+  let changes = 0, skipped = 0, added = 0;
   const fits = x => {
     if (!userId) return true;
-    const n = bytes(x); if (used + n > LIMIT.account || added + n > room) { skipped++; return false; }
-    used += n; added += n; return true;
+    const n = bytes(slimItem(x)) + 300; if (added + n > room) { skipped++; return false; } // 300: dòng nhật ký đi kèm
+    added += n; return true;
   };
   for (const p of items(customChallenges)) {
-    if (findProblem(own + p.id)) continue;
-    if (userId && mine(db.problems).length >= LIMIT.items) { skipped++; continue; }
+    const known = findProblem(own + p.id);
+    if (known) { if (!known.data) known.data = problemData(p); continue; }
     const at = userId ? new Date().toISOString() : pastDate(p.at);
     const b = newProblem({...p, id: own + p.id, source: 'portal', kind: KINDS.includes(p.kind) ? p.kind : undefined, status: 'proposed', at});
     if (userId) Object.assign(b, {userId, portalId: p.id});
-    if (!fits(b.data)) { db.seq.problem--; continue; }
+    if (!fits(b)) { db.seq.problem--; continue; }
     db.problems.unshift(b);
     addLog('system', b.id, b.code, 'Tiếp nhận bài toán từ cổng');
     changes++;
@@ -199,31 +202,27 @@ function importPortal({customChallenges, ideas, profile, userId = '', author}, r
     const sub = idea.submission || {version: 1, author: profile, data: idea};
     if (!sub.data || typeof sub.data !== 'object') continue;
     /* Từ máy chủ: thời hạn tính từ lúc nhận vào kho, vì ngày gửi do trình duyệt tác giả ghi. Tác giả lấy từ tài khoản. */
-    const n = Number.isInteger(sub.version) && sub.version > 0 ? sub.version : 1, at = userId ? new Date().toISOString() : pastDate(sub.at), wanted = text(sub.data.challenge), who = (userId ? author : sub.author) || {}, next = {n, at, data: pickData(sub.data)}, cut = cutFields(sub.data);
-    if (cut.length) next.cut = cut;
+    const n = Number.isInteger(sub.version) && sub.version > 0 ? sub.version : 1, at = userId ? new Date().toISOString() : pastDate(sub.at), wanted = text(sub.data.challenge), who = (userId ? author : sub.author) || {}, next = {n, at, data: pickData(sub.data)};
     if (userId && (sub.receivedAt || sub.at)) Object.assign(next, sub.receivedAt ? {sentAt: pastDate(sub.receivedAt)} : {claimedAt: pastDate(sub.at)}); // ngày máy chủ ghi, hoặc ngày do trình duyệt tác giả khai
     let c = db.cases.find(x => x.ideaId === idea.id && (x.userId || '') === userId);
     if (!c) {
-      if (userId && mine(db.cases).length >= LIMIT.items) { skipped++; continue; }
       c = newCase({id: 'p-' + (userId && userId + '-') + idea.id, ideaId: idea.id, source: 'portal', problemId: [own + wanted, wanted].find(findProblem) || '', author: who, at});
       if (userId) c.userId = userId;
       c.versions.push(next);
-      if (!fits(next)) { db.seq.case--; continue; }
+      if (!fits(c)) { db.seq.case--; continue; }
       db.cases.unshift(c);
       addLog('system', c.id, c.code, 'Tiếp nhận hồ sơ từ cổng', 'Phiên bản ' + n, at);
       changes++;
     } else if (n > current(c).n) {
-      const replace = userId && c.status === 'received'; // chưa ai xem: thay bản cũ, không cộng dồn
-      if (userId && !replace && c.versions.length >= LIMIT.versions) { skipped++; continue; }
-      if (replace) used -= bytes(current(c));
-      if (!fits(next)) continue;
+      const replace = isLight(c); // chưa ai xem: thay bản cũ, không cộng dồn
+      if (!replace && !fits(next)) continue;
       if (replace) c.versions.pop();
-      c.versions.push(next); delete c.purged;
+      c.versions.push(next);
       if (!replace) addLog('author', c.id, c.code, 'Gửi phiên bản mới', 'Phiên bản ' + n, at); // bản thay khi chưa ai xem không ghi, để nhật ký không phình
       c.author = who;
       if (['supplement', 'eligible'].includes(c.status)) { c.supplement = null; setStatus(c, 'review', at); }
       changes++;
-    }
+    } else if (!current(c).data) current(c).data = next.data;
   }
   return {changes, skipped, added};
 }
@@ -260,36 +259,39 @@ async function connect() {
     remote = null; db = undefined; throw e; // đã biết là cán bộ thì mọi lỗi đều là lỗi, không quay về kho trình duyệt
   }
 }
+const LOST = 'Chưa tải được nội dung';
 /* Tải kho mới nhất rồi nhận hồ sơ mới. Trả {changed, added}. */
 async function pull() {
+  let full = false; // kho đầy: vẫn mở dữ liệu đã lưu, không nhận mục mới
   for (let i = 0; i < 5; i++) {
-    const [store, inbox] = await Promise.all([request('GET', '/admin-state'), request('GET', '/submissions')]);
+    const store = await request('GET', '/admin-state'), inbox = await request('GET', '/submissions'); // đọc sổ nhận sau, để không thiếu nội dung của mục đã có trong kho
     if (store.state && store.state.v !== 2) throw fail(500);
-    const old = db, known = remote.rev, saved = store.state && clone(store.state);
-    let next, changes = store.state ? 0 : 1, skipped = 0, before;
-    const names = [];
+    const old = db, known = remote.rev;
+    let next, missing = 0, changes = store.state ? 0 : 1, skipped = 0, before;
     try {
       db = store.state || emptyStore(); before = db.cases.length;
       for (const c of baseChallenges) if (!findProblem(c.id)) { db.problems.push(sampleProblem(c)); changes++; }
-      let room = LIMIT.store - bytes(db);
+      let room = full ? 0 : LIMIT.store - bytes(db);
       for (const s of Array.isArray(inbox.submissions) ? inbox.submissions : []) {
         if (typeof s?.userId !== 'string' || !SAFE_ID.test(s.userId)) continue;
         const r = importPortal(s, room); changes += r.changes; room -= r.added;
-        if (r.skipped) { skipped += r.skipped; names.push(text(s.author?.name) || s.userId); }
+        skipped += r.skipped;
       }
+      for (const c of db.cases) if (!current(c).data) { current(c).data = pickData({title: LOST}); c.lost = true; missing++; }
+      for (const b of db.problems) if (!b.data) { b.data = problemData({title: LOST}); b.lost = true; missing++; }
       next = db;
     } finally { db = old; }
-    const warning = skipped ? 'Có ' + skipped + ' mục gửi từ cổng chưa nhận vì vượt hạn mức dung lượng. Có thể kết thúc rồi xóa nội dung hồ sơ không còn dùng. Tài khoản: ' + names.slice(0, 5).join(', ') + (names.length > 5 ? ' và ' + (names.length - 5) + ' tài khoản khác' : '') + '.' : '';
-    if (!changes) { db = next; remote.rev = store.rev; remote.warning = warning; return {changed: store.rev !== known || !old, added: 0}; }
+    if (missing && i < 4) continue; // tác giả vừa xóa tài khoản giữa hai lần đọc
+    const warning = skipped ? 'Kho gần đầy: ' + skipped + ' mục gửi từ cổng chưa được nhận. Báo người vận hành.' : '';
+    if (!changes || full) { db = next; remote.rev = store.rev; remote.warning = warning; return {changed: store.rev !== known || !old, added: 0}; }
     try {
-      const {rev} = await request('PUT', '/admin-state', {user: remote.user, rev: store.rev, state: next});
+      const {rev} = await request('PUT', '/admin-state', {user: remote.user, rev: store.rev, state: slim(next)});
       db = next; remote.rev = rev; remote.warning = warning;
       return {changed: true, added: next.cases.length - before};
     } catch (e) {
       if (e.status === 409 && !switched(e)) continue;
-      if (!saved || e.status !== 413) throw e;
-      db = saved; remote.rev = store.rev; remote.warning = 'Chưa nhận được hồ sơ mới. ' + explain(e);
-      return {changed: true, added: 0};
+      if (e.status !== 413 || !store.state || full) throw e;
+      full = true;
     }
   }
   throw fail(409);
@@ -299,7 +301,7 @@ const INDEPENDENT = ['acceptReview', 'recuse', 'saveDraft', 'submitReview', 'add
 const targetIn = (store, name, id) => { const on = COMMANDS[name]?.on; return on === 'config' ? store.config : on === 'new' ? null : store[{case: 'cases', problem: 'problems', expert: 'experts'}[on]]?.find(x => x.id === id); };
 /* base là kho lúc người dùng nhìn thấy trang: mục đang sửa đã khác thì dừng, để không duyệt hay ghi đè thứ họ chưa xem. */
 /* Ghi chú nội bộ chỉ thêm vào cuối, không đổi thứ người dùng đang duyệt. */
-const face = x => JSON.stringify(x, (k, v) => k === 'notes' ? undefined : v);
+const face = x => JSON.stringify(x, (k, v) => k === 'notes' ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v); // không phụ thuộc thứ tự trường
 const differs = (base, name, id) => !!remote && face(targetIn(base, name, id)) !== face(targetIn(db, name, id));
 const outdated = (base, name, id) => !INDEPENDENT.includes(name) && differs(base, name, id);
 const MOVED = {error: 'Người khác hoặc tác giả vừa thay đổi mục này. Bạn cần xem bản mới trước khi làm tiếp.', moved: true};
@@ -317,7 +319,7 @@ function change(run, op, sent) {
       try { db = clone(base); r = run(); next = db; } finally { db = base; }
       if (r.error) return r;
       if (op) next.ops = [...(next.ops || []), {op, sent: mark(sent), result: r}].slice(-200);
-      try { const {rev} = await request('PUT', '/admin-state', {user: remote.user, rev: remote.rev, state: next}); db = next; remote.rev = rev; return r; }
+      try { const {rev} = await request('PUT', '/admin-state', {user: remote.user, rev: remote.rev, state: slim(next)}); db = next; remote.rev = rev; return r; }
       catch (e) {
         if (switched(e)) return {error: explain(e)};
         try { await pull(); } catch (e2) { return {error: explain(e2) + ' Chưa rõ thao tác đã được lưu chưa. Khi có kết nối, bấm lại: thao tác không bị ghi hai lần.', unsure: true}; }
@@ -327,9 +329,8 @@ function change(run, op, sent) {
     return {error: explain({status: 409})};
   });
 }
-const FIELD_MAX = 10000;
-const pickData = d => Object.fromEntries(['title', 'type', ...Object.keys(CASE_FIELDS)].map(k => [k, text(d[k]).slice(0, FIELD_MAX)]));
-const cutFields = d => Object.keys(CASE_FIELDS).concat('title').filter(k => text(d[k]).length > FIELD_MAX);
+const pickData = d => Object.fromEntries(['title', 'type', ...Object.keys(CASE_FIELDS)].map(k => [k, text(d[k])]));
+const problemData = p => Object.fromEntries(Object.keys(PROBLEM_FIELDS).map(k => [k, text(p[k])]));
 function newCase({id, ideaId = null, source, problemId = '', author, at}) {
   return {id, ideaId, source, problemId, author, code: nextCode('case'), status: 'received', receivedAt: at, statusAt: at, firstResponseAt: null,
     versions: [], cls: {}, similar: {}, supplement: null, supplementCount: 0, assignments: [], evalSetup: null, minutes: null, decision: null,
@@ -338,7 +339,7 @@ function newCase({id, ideaId = null, source, problemId = '', author, at}) {
 function newProblem(p) {
   const at = p.at || new Date().toISOString();
   return {id: p.id, code: nextCode('problem'), source: p.source, kind: p.kind, status: p.status || 'proposed', statusAt: at, createdAt: at, note: '', responses: [],
-    data: Object.fromEntries(Object.keys(PROBLEM_FIELDS).map(k => [k, text(p[k]).slice(0, FIELD_MAX)]))};
+    data: problemData(p)};
 }
 
 /* ---------- Tính toán ---------- */
@@ -573,7 +574,6 @@ function readExpert(p, self) {
   if ((twin || mail) && p.same !== 'yes') return {error: twin ? 'Đã có ' + twin.name + (twin.org ? ' ở ' + twin.org : ', chưa ghi đơn vị') + ' trong danh sách.' : 'Email này đang dùng cho ' + mail.name + '.', duplicate: true};
   return {data};
 }
-const canPurge = c => c.status === 'closed' && c.source !== 'sample' && !c.purged && !c.authorGone && !c.decision && !c.records.length && !(c.rounds || []).some(r => r.decision);
 const NEWER = {error: 'Tab hoặc máy khác đã lưu một bản nháp mới hơn. Mở lại hồ sơ để xem bản đó.', newer: true};
 const COMMANDS = {
   createExpert: {on: 'new', roles: ['coord'], label: 'Thêm chuyên gia', run(_, p) {
@@ -785,17 +785,8 @@ const COMMANDS = {
     c.follow.push({result: p.result, note: text(p.note), at: new Date().toISOString()});
     return {detail: FOLLOW[p.result]};
   }},
-  /* Giải phóng dung lượng. Giữ lại số phiên bản để lần tải sau không nhận lại đúng nội dung vừa xóa. */
-  purgeCase: {on: 'case', roles: ['coord'], from: ['closed'], label: 'Xóa nội dung hồ sơ', run(c, p) {
-    if (!canPurge(c)) return {error: 'Chỉ xóa được nội dung hồ sơ đã kết thúc và chưa từng có kết quả thẩm định.'};
-    const e = need(p.reason, 'Lý do'); if (e) return {error: e};
-    const last = current(c);
-    Object.assign(c, {purged: true, versions: [{n: last.n, at: last.at, data: {...pickData({}), title: 'Nội dung đã xóa'}}], author: {...c.author, email: ''}, cls: {}, similar: {}, notes: [], assignments: [], rounds: [], minutes: null, evalSetup: null});
-    delete c.ai;
-    return {detail: text(p.reason)};
-  }},
   reopen: {on: 'case', roles: ['coord'], from: ['decided', 'closed'], label: 'Mở lại để xem xét', run(c, p) {
-    if (c.purged || c.authorGone) return {error: 'Hồ sơ không còn nội dung nên không mở lại được.'};
+    if (c.authorGone) return {error: 'Hồ sơ không còn nội dung nên không mở lại được.'};
     const e = need(p.reason, 'Lý do'); if (e) return {error: e};
     if (c.records.some(r => r.type === 'recognition')) return {error: 'Hồ sơ đã có quyết định công nhận, không thể mở lại.'};
     archiveRound(c, text(p.reason)); c.closing = null; setStatus(c, 'review');
@@ -874,6 +865,7 @@ function execute(name, id, payload, actor) {
   actor = findActor(actor?.id);
   const k = COMMANDS[name], target = {case: findCase, problem: findProblem, expert: findExpert}[k?.on]?.(id) || null;
   if (!allowed(name, target, actor)) return {error: 'Vai trò hiện tại không thực hiện được thao tác này ở trạng thái của hồ sơ.'};
+  if (target?.lost) return {error: LOST + ' của mục này. Tải lại trang rồi thử lại.'};
   const logged = db.log.length, backup = clone(db), result = k.run(target, payload || {}, actor) || {};
   if (result.error) { db = backup; return result; }
   const done = target || result.target;
