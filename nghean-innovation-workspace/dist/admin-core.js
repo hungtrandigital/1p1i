@@ -330,7 +330,7 @@ async function act(run) {
   try { db = clone(base); r = run(); } finally { db = base; }
   if (r.error || !remote.action) return r;
   for (let i = 0; ; i++) {
-    try { const res = await request('POST', '/expert/action', {user: remote.user, ...remote.action}); db = ownStore(res); remote.rev = res.rev; return {...r, ...(res.at && {at: res.at})}; }
+    try { const res = await request('POST', '/expert/action', {user: remote.user, ...remote.action}); db = ownStore({...res, user: remote.user, expert: remote.expert}); remote.rev = res.rev; /* phản hồi thao tác không kèm user, expert; máy chủ đã đối chiếu user */ return {...r, ...(res.at && {at: res.at})}; }
     catch (e) {
       if (!e.status || e.status >= 500) { if (!i) continue; return {error: explain(e) + ' Chưa rõ thao tác đã được lưu chưa. Khi có kết nối, bấm lại: thao tác không bị ghi hai lần.', unsure: true}; }
       if (e.code === 'expert_only') remote.gone = true;

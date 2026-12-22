@@ -383,7 +383,7 @@ const expertServer = (over = {}) => {
     if (p.name === 'saveDraft') { a.draft = p.payload; at = a.draftAt = 'GIỜ MÁY CHỦ'; }
     if (p.name === 'submitReview') { if (a.state !== 'submitted') srv.written = (srv.written || 0) + 1; a.state = 'submitted'; a.review = {scores: Object.fromEntries(Object.keys(cs.evalSetup.weights).map(k => [k, {score: 4, reason: p.payload['r_' + k]}])), recommend: 'approved', comment: '', at: '2026-12-22T00:00:00.000Z'}; srv.own.rev++; }
     if (srv.loseReply) { srv.loseReply--; return {cut: true}; }
-    return [200, {...state(), at}];
+    const {rev, state: own} = state(); return [200, {at, rev, state: own}]; // đúng hợp đồng: phản hồi thao tác không kèm user, expert
   };
   return srv;
 };
