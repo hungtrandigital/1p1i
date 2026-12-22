@@ -10,10 +10,34 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Đăng nhập
+         * Đăng nhập. Đúng mật khẩu nhưng tài khoản bị khóa thì account_suspended
          * @description Ai gọi được: Mọi người.
          */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nơi chuyên gia liên hệ khi quên mật khẩu hoặc bị khóa; gọi được trước khi đăng nhập
+         * @description Ai gọi được: Mọi người.
+         */
+        get: operations["getSupport"];
+        /**
+         * Sửa nơi liên hệ; có hiệu lực ngay, có ghi nhật ký. Để null là ẩn
+         * @description Ai gọi được: Người có thẩm quyền.
+         */
+        put: operations["updateSupport"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -894,7 +918,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Tải lên bản quét phiếu giấy; tối đa 20 MB
+         * Tải lên bản quét phiếu giấy; tối đa 20 MB. Tệp này không nằm trong files của hồ sơ; đính kèm vào phân công rồi thì xem ở /reviews/{id}/paper
          * @description Ai gọi được: Điều phối viên.
          */
         post: operations["uploadCaseFile"];
@@ -912,7 +936,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Tải tệp của hồ sơ
+         * Tải tệp của hồ sơ. Bản quét phiếu giấy cần quyền xem phiếu, nên người có thẩm quyền chỉ tải được khi vòng đã có biên bản
          * @description Ai gọi được: Điều phối viên, Người có thẩm quyền.
          */
         get: operations["downloadFile"];
@@ -1118,7 +1142,7 @@ export interface paths {
         get: operations["listMinutes"];
         put?: never;
         /**
-         * Lập biên bản
+         * Lập biên bản. Chỉ khi vòng bật separateMinutesDecision: không còn ai khác quyết định được thì rule_failed, actor, no_decider_left
          * @description Ai gọi được: Điều phối viên.
          */
         post: operations["createMinutes"];
@@ -1857,6 +1881,18 @@ export interface components {
                 title: string | null;
             } | null;
             sector: ("public_service" | "environment" | "agriculture" | "health" | "education" | "tourism" | "production" | "urban" | "other") | null;
+            /** @description Vòng đang tính: đang chấm, đã có biên bản hoặc đã quyết định. null khi chưa có vòng, vòng bị dừng, hoặc hồ sơ đã mở lại */
+            round: {
+                /** Format: uuid */
+                id: string;
+                n: number;
+                /** @enum {unknown} */
+                state: "open" | "minuted" | "decided" | "void";
+                /** @description Vòng đang chấm và mọi phiếu đã đủ để lập biên bản. Không kèm số phiếu hay điểm */
+                ready: boolean;
+                /** @description Số phiên bản đang xem; lệch thì 409 version_conflict */
+                version: number;
+            } | null;
             erased: boolean;
             /** @description Số phiên bản đang xem; lệch thì 409 version_conflict */
             version: number;
@@ -1905,6 +1941,18 @@ export interface components {
                 title: string | null;
             } | null;
             sector: ("public_service" | "environment" | "agriculture" | "health" | "education" | "tourism" | "production" | "urban" | "other") | null;
+            /** @description Vòng đang tính: đang chấm, đã có biên bản hoặc đã quyết định. null khi chưa có vòng, vòng bị dừng, hoặc hồ sơ đã mở lại */
+            round: {
+                /** Format: uuid */
+                id: string;
+                n: number;
+                /** @enum {unknown} */
+                state: "open" | "minuted" | "decided" | "void";
+                /** @description Vòng đang chấm và mọi phiếu đã đủ để lập biên bản. Không kèm số phiếu hay điểm */
+                ready: boolean;
+                /** @description Số phiên bản đang xem; lệch thì 409 version_conflict */
+                version: number;
+            } | null;
             erased: boolean;
             /** @description Số phiên bản đang xem; lệch thì 409 version_conflict */
             version: number;
@@ -1918,6 +1966,7 @@ export interface components {
             current: number;
             versions: components["schemas"]["VersionInfo"][];
             content: components["schemas"]["CaseContent"] | null;
+            /** @description Tệp của phiên bản hiện tại. Bản quét phiếu giấy không nằm ở đây */
             files: components["schemas"]["FileInfo"][];
             classes: components["schemas"]["Classes"] | null;
             missing: string[];
@@ -1927,15 +1976,6 @@ export interface components {
                 at: string;
             } | null;
             supplementCount: number;
-            round: {
-                /** Format: uuid */
-                id: string;
-                n: number;
-                /** @enum {unknown} */
-                state: "open" | "minuted" | "decided" | "void";
-                /** @description Số phiên bản đang xem; lệch thì 409 version_conflict */
-                version: number;
-            } | null;
             decision: {
                 /** @enum {unknown} */
                 outcome: "approved" | "improve" | "rejected";
@@ -2001,7 +2041,7 @@ export interface components {
         };
         Error: {
             /** @enum {unknown} */
-            code: "invalid_request" | "cursor_invalid" | "idempotency_required" | "token_invalid" | "unauthenticated" | "forbidden" | "mfa_required" | "origin_refused" | "own_case" | "not_found" | "account_changed" | "version_conflict" | "state_conflict" | "duplicate" | "idempotency_in_progress" | "too_large" | "unsupported_type" | "wrong_host" | "rule_failed" | "idempotency_mismatch" | "too_many" | "internal" | "not_implemented" | "unavailable";
+            code: "invalid_request" | "cursor_invalid" | "idempotency_required" | "token_invalid" | "unauthenticated" | "account_suspended" | "forbidden" | "mfa_required" | "origin_refused" | "own_case" | "not_found" | "account_changed" | "version_conflict" | "state_conflict" | "duplicate" | "idempotency_in_progress" | "too_large" | "unsupported_type" | "wrong_host" | "rule_failed" | "idempotency_mismatch" | "too_many" | "internal" | "not_implemented" | "unavailable";
             message: string;
             requestId: string;
             fields?: {
@@ -2039,6 +2079,8 @@ export interface components {
                 /** Format: date-time */
                 at: string;
             } | null;
+            /** @description Tên lệnh (operationId) người gọi làm được lúc này */
+            actions: ("updateExpert" | "pauseExpert" | "resumeExpert" | "createExpertAccount" | "reissueExpertPassword" | "suspendExpertAccount" | "restoreExpertAccount" | "inviteExpert" | "revokeExpertInvite" | "unlinkExpert")[];
             /** @description Số phiên bản đang xem; lệch thì 409 version_conflict */
             version: number;
         };
@@ -2370,6 +2412,89 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffMe"];
+                };
+            };
+            /** @description Lỗi; rẽ nhánh theo `code` */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getSupport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Thành công */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string | null;
+                        phone: string | null;
+                        email: string | null;
+                        /** @description Số phiên bản đang xem; lệch thì 409 version_conflict */
+                        version: number;
+                    };
+                };
+            };
+            /** @description Lỗi; rẽ nhánh theo `code` */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateSupport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description ID tài khoản đang hiện trên trang */
+                "X-Account": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Số phiên bản đang xem; lệch thì 409 version_conflict */
+                    version: number;
+                    name: string | null;
+                    phone: string | null;
+                    email: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Thành công */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string | null;
+                        phone: string | null;
+                        email: string | null;
+                        /** @description Số phiên bản đang xem; lệch thì 409 version_conflict */
+                        version: number;
+                    };
                 };
             };
             /** @description Lỗi; rẽ nhánh theo `code` */
@@ -3321,6 +3446,12 @@ export interface operations {
                 source?: "portal" | "direct";
                 urgent?: boolean;
                 overdue?: boolean;
+                /** @description true: chưa giao cán bộ phụ trách */
+                unassigned?: boolean;
+                /** @description Theo `round` của hồ sơ. none: không có vòng; open: đang chấm, gồm cả ready; ready: đủ phiếu, chờ lập biên bản; minuted: chờ quyết định */
+                roundState?: "none" | "open" | "ready" | "minuted" | "decided";
+                /** @description true: chỉ hồ sơ đang chờ chính người gọi làm bước tiếp theo, tính theo quyền của họ. Điều phối viên: hồ sơ mình phụ trách hoặc chưa ai phụ trách, đang tiếp nhận, rà soát, đủ điều kiện, đủ phiếu, thiếu chuyên gia, hoặc vừa có kết quả. Người có thẩm quyền: vòng đã có biên bản mà mình được quyết định */
+                mine?: boolean;
                 receivedFrom?: string;
                 receivedTo?: string;
                 /** @description Tìm trong mã, tên, tác giả */
@@ -3415,6 +3546,12 @@ export interface operations {
                 source?: "portal" | "direct";
                 urgent?: boolean;
                 overdue?: boolean;
+                /** @description true: chưa giao cán bộ phụ trách */
+                unassigned?: boolean;
+                /** @description Theo `round` của hồ sơ. none: không có vòng; open: đang chấm, gồm cả ready; ready: đủ phiếu, chờ lập biên bản; minuted: chờ quyết định */
+                roundState?: "none" | "open" | "ready" | "minuted" | "decided";
+                /** @description true: chỉ hồ sơ đang chờ chính người gọi làm bước tiếp theo, tính theo quyền của họ. Điều phối viên: hồ sơ mình phụ trách hoặc chưa ai phụ trách, đang tiếp nhận, rà soát, đủ điều kiện, đủ phiếu, thiếu chuyên gia, hoặc vừa có kết quả. Người có thẩm quyền: vòng đã có biên bản mà mình được quyết định */
+                mine?: boolean;
                 receivedFrom?: string;
                 receivedTo?: string;
                 /** @description Tìm trong mã, tên, tác giả */
@@ -5781,6 +5918,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         login: string;
+                        /** @description Chỉ có trong phản hồi đầu tiên. null: lệnh này đã chạy ở lần gửi trước, mật khẩu không hiện lại; cần thì cấp lại */
                         password: string | null;
                         expert: components["schemas"]["Expert"];
                     };
@@ -5831,6 +5969,7 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         login: string;
+                        /** @description Chỉ có trong phản hồi đầu tiên. null: lệnh này đã chạy ở lần gửi trước, mật khẩu không hiện lại; cần thì cấp lại */
                         password: string | null;
                         expert: components["schemas"]["Expert"];
                     };

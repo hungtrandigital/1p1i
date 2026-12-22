@@ -1,0 +1,50 @@
+import {writeFileSync} from 'node:fs';
+import type {Page} from '@playwright/test';
+import {another, api, expect, login, newCase, openCase, readyCase, setHidden, test} from './help.ts';
+
+/* Ký thì phải ký đúng thứ đang thấy, và đúng tên người ký. */
+const roundOf = async (p: Page, id: string) => (await api(p, 'GET', `/cases/${id}/rounds`)).items[0];
+const write = async (p: Page, id: string, summary: string, recommend: string) => { const r = await roundOf(p, id); await api(p, 'POST', `/rounds/${r.id}/minutes`, {version: r.version, summary, recommend}); };
+const rewrite = async (p: Page, id: string) => { const r = await roundOf(p, id); await api(p, 'POST', `/rounds/${r.id}/return-minutes`, {version: r.version, reason: 'Cần viết lại phần này.'}); await write(p, id, 'Bản hai không đồng ý', 'rejected'); };
+const back = async (p: Page) => { await setHidden(p, true); await setHidden(p, false); };
+const EXPERTS = ['019b0000-0003-7000-8000-000000000001', '019b0000-0003-7000-8000-000000000002'];
+
+for (const how of ['báo lỗi', 'treo']) test('biên bản bị viết lại mà tải bản mới ' + how + ': không ký được, tải được rồi mới ký', async ({page, browser}) => {
+  await login(page, 'haivaitro'); const c = await readyCase(page, browser); await write(page, c.id, 'Bản một đồng ý hoàn toàn', 'approved'); const boss = await another(browser, 'thamquyen'); await openCase(boss, c.id); const form = boss.locator('#do-decide');
+  await expect(boss.getByText('Bản một đồng ý')).toBeVisible(); await expect(form).toBeVisible(); await rewrite(page, c.id);
+  await boss.route('**/rounds/*/minutes', r => { if (r.request().method() !== 'GET') return r.fallback(); if (how === 'báo lỗi') return r.fulfill({status: 500, json: {code: 'internal', message: 'Máy chủ gặp lỗi.', requestId: 'x', fields: []}}); });
+  await back(boss); await expect(form).toBeHidden(); await expect(boss.getByText('Bản một đồng ý')).toHaveCount(0); await expect(boss.getByText(how === 'treo' ? 'Đang tải biên bản' : 'Cần xem biên bản rồi mới quyết định được')).toBeVisible();
+  await boss.unroute('**/rounds/*/minutes'); if (how === 'treo') await back(boss); else await boss.getByRole('button', {name: 'Thử lại'}).click(); await expect(boss.getByText('Bản hai không đồng ý')).toBeVisible(); await expect(form).toBeVisible(); await boss.context().close();
+});
+test('mở hồ sơ mà biên bản chưa tải được thì chưa có ô quyết định', async ({page, browser}) => {
+  await login(page, 'haivaitro'); const c = await readyCase(page, browser); await write(page, c.id, 'Bản một đồng ý hoàn toàn', 'approved'); const boss = await another(browser, 'thamquyen'); await boss.route('**/rounds/*/minutes', () => {}); await openCase(boss, c.id); await expect(boss.getByText('Đang tải biên bản')).toBeVisible(); await expect(boss.locator('#do-decide')).toBeHidden(); await boss.context().close();
+});
+test('phiếu đánh giá chưa tải lại được thì báo và chưa cho lập biên bản', async ({page, browser}) => {
+  await login(page, 'dieuphoi'); const c = await readyCase(page, browser); await openCase(page, c.id); const go = page.getByRole('button', {name: 'Lập biên bản, trình quyết định'}); await expect(go).toBeEnabled();
+  await page.route('**/rounds/*/reviews', r => r.fulfill({status: 500, json: {code: 'internal', message: 'Máy chủ gặp lỗi.', requestId: 'x', fields: []}})); await back(page); await expect(page.getByText('Chưa lấy được phiếu mới nhất')).toBeVisible(); await expect(go).toBeDisabled();
+  await page.unroute('**/rounds/*/reviews'); await page.getByRole('button', {name: 'Thử lại'}).click(); await expect(go).toBeEnabled();
+});
+
+const paper = async (page: Page) => { await login(page, 'dieuphoi'); const c = await newCase(page, 'eligible'); await api(page, 'POST', `/cases/${c.id}/assignments`, {version: c.version, roundVersion: null, expertIds: EXPERTS}); await openCase(page, c.id); return c; };
+/* Tệp thật trên đĩa: chọn lại thì trình duyệt thấy đúng ngày sửa cũ. */
+const scan = () => { const path = test.info().outputPath('phieu.pdf'); writeFileSync(path, '%PDF-1.4 mau'); return path; };
+const upload = async (page: Page, file: string) => { await page.getByRole('button', {name: /Đính kèm phiếu giấy của PGS/}).click(); const box = page.getByRole('dialog'); await box.getByLabel(/Bản quét phiếu/).setInputFiles(file); await box.getByRole('checkbox').check(); await box.getByRole('button', {name: 'Lưu phiếu giấy'}).click(); return box; };
+/* Máy chủ đã nhận tệp nhưng câu trả lời tới chậm. */
+const slow = async (page: Page) => { const x = {release: () => {}, ids: [] as string[]}; await page.route('**/files?**', async r => { const reply = await r.fetch(), first = !x.ids.length; x.ids.push((await reply.json()).id); if (first) await new Promise<void>(f => { x.release = f; }); await r.fulfill({response: reply}).catch(() => {}); }); return x; };
+
+test('đổi người ngay trong tab đang tải tệp: phiếu cũng không được gửi', async ({page, context}) => {
+  const c = await paper(page), held = await slow(page), sent: string[] = []; page.on('request', r => { if (r.url().includes('paper-review')) sent.push(r.headers()['x-account']!); }); await upload(page, scan()); await expect.poll(() => held.ids.length).toBe(1);
+  const tab = await context.newPage(); await tab.goto('/'); await tab.locator('#signout').click(); await expect(page.getByLabel('Tên đăng nhập')).toBeVisible(); await tab.close();
+  await page.getByLabel('Tên đăng nhập').fill('haivaitro@example.test'); await page.locator('#password').fill('x'); await page.getByRole('button', {name: 'Đăng nhập'}).click(); await page.getByLabel('Mã sáu số').fill('123456'); await page.getByRole('button', {name: 'Xác nhận'}).click(); await expect(page.locator('.next')).toBeVisible();
+  held.release(); await page.waitForTimeout(800); expect(sent).toEqual([]); expect((await roundOf(page, c.id)).assignments.every((a: {state: string}) => a.state === 'pending')).toBe(true);
+});
+test('hủy tải tệp rồi chọn lại đúng tệp: máy chủ chỉ có một bản', async ({page}) => {
+  const c = await paper(page), held = await slow(page), file = scan(); let box = await upload(page, file); await expect.poll(() => held.ids.length).toBe(1); await box.getByRole('button', {name: 'Hủy tải lên'}).click(); await expect(box).toHaveCount(0); held.release();
+  box = await upload(page, file); await expect(box).toHaveCount(0); expect(held.ids).toHaveLength(2); expect(held.ids[1]).toBe(held.ids[0]); expect((await roundOf(page, c.id)).assignments.filter((a: {state: string}) => a.state === 'submitted')).toHaveLength(1);
+});
+test('xung đột nói rõ người kia đã đổi gì; con trỏ về nút gửi', async ({page, browser}) => {
+  await login(page, 'dieuphoi'); const c = await newCase(page, 'review'); await openCase(page, c.id); const other = await another(browser, 'haivaitro'), get = () => api(other, 'GET', '/cases/' + c.id), box = page.getByRole('dialog');
+  await page.getByRole('button', {name: 'Gia hạn', exact: true}).click(); await box.getByLabel('Lý do').fill('Cần thêm thời gian rà soát.'); await api(other, 'POST', `/cases/${c.id}/extend-due`, {version: (await get()).version, days: 7, reason: 'Người kia cũng đã gia hạn.'}); const go = box.getByRole('button', {name: 'Gia hạn'}); await go.click();
+  await expect(box.getByRole('alert')).toContainText('người khác có thể đã gia hạn'); await expect(go).toBeFocused(); await box.getByRole('button', {name: 'Hủy'}).focus(); page.once('dialog', d => d.accept()); await page.keyboard.press('Enter'); await expect(box).toHaveCount(0);
+  const people = (await api(page, 'GET', '/handlers')).items as {id: string; name: string}[]; await page.getByRole('button', {name: 'Giao phụ trách'}).click(); await box.getByLabel('Cán bộ phụ trách').selectOption(people[0]!.id); await api(other, 'POST', `/cases/${c.id}/set-handler`, {version: (await get()).version, handlerId: people[1]!.id, urgent: false}); await box.getByRole('button', {name: 'Lưu'}).click(); await expect(box.getByRole('alert')).toContainText(`Cán bộ phụ trách thành “${people[1]!.name}”`); await other.context().close();
+});

@@ -1,20 +1,22 @@
-import {useCallback, useEffect, useMemo, useState, type ReactNode} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import {api, drafts} from '../app.ts';
 import {actionLabel, FIELDS, firstTab, goal, message, STATUS, steps, TONE, type CaseDetail, type Status, type Tab} from '../rules/cases.ts';
 import {day, moment, size} from '../rules/format.ts';
 import {Due, Empty, Facts, Failed, Lines, More, PageHead, Tabs, Tag, toast} from '../ui/bits.tsx';
 import {CommandDialog, CommandForm, Rescue, type Command} from '../ui/form.tsx';
-import {asError, useCan, useLoad, useMe, usePages} from '../ui/hooks.ts';
+import {asError, useAgain, useCan, useLoad, useMe, usePages} from '../ui/hooks.ts';
 import {caseCommands, roundCommands, type Lookup} from './case-commands.ts';
 import {Evaluate, Result} from './case-review.tsx';
 
 export function CasePage({id}: {id: string}) {
   const can = useCan(), me = useMe(), at = {id}, load = useLoad<CaseDetail>('case:' + id, signal => api.get('/cases/{id}', {params: at, signal})), c = load.data;
   const rounds = useLoad(can('assignment.read') ? 'rounds:' + id : null, signal => api.get('/cases/{id}/rounds', {params: at, signal})), round = rounds.data?.items.find(r => r.id === c?.round?.id) ?? null;
-  const minutes = useLoad(c?.round && can('minutes.read') ? 'minutes:' + c.round.id : null, signal => api.get('/rounds/{id}/minutes', {params: {id: c!.round!.id}, signal}));
+  /* Biên bản luôn hỏi sau vòng và ghi kèm version của vòng lúc hỏi: chỉ được ký trên đúng biên bản đang hiện. */
+  const minutes = useLoad(round && can('minutes.read') ? 'minutes:' + round.id : null, async signal => { const {id, version} = round!; return {...await api.get('/rounds/{id}/minutes', {params: {id}, signal}), version}; });
+  useAgain(minutes.reload, round?.version); const again = useRef(minutes.reload); again.current = minutes.reload; const read = !!round && !minutes.error && minutes.data?.version === round.version;
   const handlers = useLoad(can('case.set_handler') ? 'handlers' : null, signal => api.get('/handlers', {signal})), units = useLoad('units', signal => api.get('/units', {signal}));
   const [tab, setTab] = useState<Tab | null>(null), [open, setOpen] = useState<string | null>(() => drafts.of(id).find(([, d]) => d.dialog)?.[0] ?? null), [turn, setTurn] = useState(0);
-  const around = useCallback(async () => { setTurn(n => n + 1); return (await Promise.all([rounds.reload(), minutes.reload()])).every(Boolean); }, [rounds.reload, minutes.reload]);
+  const around = useCallback(async () => { setTurn(n => n + 1); return await rounds.reload() && await again.current(); }, [rounds.reload]);
   const reload = useCallback(async () => { const ok = await load.reload(), rest = await around(); return ok && rest; }, [load.reload, around]);
   const status = c?.status; useEffect(() => { setTab(null); }, [status]);
   /* Mất quyền xem giữa chừng thì không để lại nội dung cũ trên màn hình. */
@@ -22,7 +24,7 @@ export function CasePage({id}: {id: string}) {
 
   const look: Lookup = {handlers: handlers.data?.items.map(h => ({value: h.id, label: h.name})) ?? null, units: units.data?.items.map(u => ({value: u.id, label: u.name})) ?? null,
     handlersNote: handlers.error && <Failed error={handlers.error} retry={() => void handlers.reload()} what="Chưa tải được danh sách cán bộ." />, unitsNote: units.error && <Failed error={units.error} retry={() => void units.reload()} what="Chưa tải được danh sách đơn vị." />};
-  const x = caseCommands(c, {changed: async d => { load.put(d); await around(); }, reload}, look), may = (cmd: {action: string}) => c.actions.includes(cmd.action), rc = round && roundCommands(c, round, {reload}, me.name);
+  const x = caseCommands(c, {changed: async d => { load.put(d); await around(); }, reload}, look), may = (cmd: {action: string}) => c.actions.includes(cmd.action), rc = round && roundCommands(c, round, {reload}, me.name, {minutes: read, reviews: true});
   /* Bảng bước của hồ sơ cũng có `decision.create`, nhưng quyết định được hay không là theo vòng. */
   const actions = [...c.actions.filter(a => a !== 'decision.create'), ...(round?.actions ?? []), ...(can('note.add') ? ['note.add'] : [])], ask = (cmd: Command<never>) => setOpen(cmd.id);
   /* Hộp thoại đang mở mà hồ sơ đã sang bước khác thì đóng lại; chữ trong đó hiện ở phần "chưa gửi được". */
@@ -47,7 +49,7 @@ export function CasePage({id}: {id: string}) {
     <Tabs items={tabs} value={shown} pick={(k: Tab) => setTab(k)}>
       {shown === 'dossier' && <Dossier c={c} evaluated={round?.caseVersion ?? null} />}
       {shown === 'classify' && <section className="panel" id="do-classify" tabIndex={-1} aria-label="Phân loại nghiệp vụ"><h2>Phân loại nghiệp vụ</h2>{may(x.classify) ? <CommandForm pairs command={x.classify} /> : c.classes ? <Classes c={c} /> : <Empty>Hồ sơ chưa được phân loại. Phân loại được thực hiện ở bước rà soát.</Empty>}</section>}
-      {shown === 'evaluate' && <Evaluate c={c} rounds={rounds} minutes={minutes} reload={reload} ask={ask} me={me} turn={turn} />}
+      {shown === 'evaluate' && <Evaluate c={c} rounds={rounds} minutes={minutes} read={read} reload={reload} ask={ask} me={me} turn={turn} />}
       {shown === 'result' && <Result c={c} round={round} x={x} ask={ask} turn={turn} />}
       {shown === 'history' && <History id={id} turn={turn} />}
     </Tabs>

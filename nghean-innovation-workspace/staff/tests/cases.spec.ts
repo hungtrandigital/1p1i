@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {firstTab, goal, message, mine, ready, steps, todo, type CaseDetail, type Round} from '../src/rules/cases.ts';
+import {firstTab, goal, message, ready, steps, todo, type CaseDetail, type Round} from '../src/rules/cases.ts';
 import {due} from '../src/rules/format.ts';
 import {parse} from '../src/rules/route.ts';
 
@@ -19,11 +19,13 @@ test('câu hướng dẫn theo tình trạng', () => {
   assert.match(message(c({status: 'evaluating'}), round(['submitted', 'submitted']), 'Thiếu ý kiến'), /bị trả lại: Thiếu ý kiến/);
 });
 test('việc của bạn theo quyền; tab mở đầu theo bước', () => {
-  assert.equal(todo('received', () => true), 'Bắt đầu rà soát'); assert.equal(todo('received', () => false), ''); assert.equal(todo('closed', () => true), '');
+  const row = (status: string, x: object = {}) => ({status, source: 'portal', round: null, handler: null, ...x}) as unknown as CaseDetail, all = () => true, only = (a: string) => (b: string) => a === b;
+  assert.equal(todo(row('received'), all, 'an'), 'Bắt đầu rà soát'); assert.equal(todo(row('received'), () => false, 'an'), ''); assert.equal(todo(row('closed'), all, 'an'), ''); assert.equal(todo(row('received', {handler: {id: 'binh'}}), all, 'an'), ''); assert.equal(todo(row('received', {handler: {id: 'an'}}), all, 'an'), 'Bắt đầu rà soát');
+  assert.equal(todo(row('evaluating', {round: {state: 'open', ready: true}}), only('minutes.create'), 'an'), 'Lập biên bản'); assert.equal(todo(row('evaluating', {round: {state: 'open', ready: false}}), only('decision.create'), 'an'), ''); assert.equal(todo(row('evaluating', {round: {state: 'minuted'}, handler: {id: 'binh'}}), only('decision.create'), 'an'), 'Quyết định kết quả');
+  assert.equal(todo(row('supplement', {source: 'direct'}), all, 'an'), 'Nhập bản bổ sung'); assert.equal(todo(row('supplement'), all, 'an'), '');
   assert.equal(firstTab(c({missing: ['title']})), 'dossier'); assert.equal(firstTab(c({})), 'classify'); assert.equal(firstTab(c({status: 'evaluating'})), 'evaluate'); assert.equal(firstTab(c({status: 'closed'})), 'dossier');
 });
-test('việc của tôi và đường dẫn tới phần cần làm theo lệnh máy chủ cho phép', () => {
-  assert.deepEqual(mine(a => a === 'decision.create'), ['evaluating']); assert.deepEqual(mine(a => a === 'minutes.create'), ['evaluating']); assert.deepEqual(mine(() => false), []); assert.equal(todo('supplement', () => true, 'direct'), 'Nhập bản bổ sung'); assert.equal(todo('supplement', () => true, 'portal'), '');
+test('đường dẫn tới phần cần làm theo lệnh máy chủ cho phép', () => {
   const r = (states: string[], ...actions: string[]) => ({...round(states), actions}) as unknown as Round, ev = c({status: 'evaluating', actions: ['assignment.create']});
   assert.equal(goal(c({actions: ['case.classify']}), null)?.id, 'do-classify'); assert.equal(goal(c({actions: ['case.classify'], missing: ['outcome']}), null), null); assert.equal(goal(c({status: 'eligible', actions: ['assignment.create']}), null)?.id, 'do-assign');
   assert.equal(goal(ev, r(['submitted', 'submitted'], 'minutes.create', 'assignment.create'))?.id, 'do-minutes'); assert.equal(goal(ev, r(['submitted', 'accepted'], 'minutes.create', 'assignment.create')), null); assert.equal(goal(ev, r(['submitted'], 'assignment.create'))?.id, 'do-assign');

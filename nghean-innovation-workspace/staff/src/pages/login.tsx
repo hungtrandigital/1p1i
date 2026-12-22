@@ -11,7 +11,7 @@ function Frame({title, children}: {title: string; children: ReactNode}) {
 }
 
 export function Login() {
-  const {ended} = useSession(), [kept] = useState(() => ended && drafts.size > 0), [show, setShow] = useState(false), [error, setError] = useState(''), [busy, setBusy] = useState(false), form = useRef<HTMLFormElement>(null);
+  const {ended, problem} = useSession(), [kept] = useState(() => ended && drafts.size > 0), [show, setShow] = useState(false), [error, setError] = useState(''), [busy, setBusy] = useState(false), form = useRef<HTMLFormElement>(null);
   async function submit(e: FormEvent) {
     e.preventDefault(); if (busy) return; const f = form.current!.elements as unknown as {login: HTMLInputElement; password: HTMLInputElement}, login = f.login.value.trim(), password = f.password.value;
     if (!login || !password) { setError('Hãy nhập tên đăng nhập và mật khẩu.'); (login ? f.password : f.login).focus(); return; }
@@ -20,6 +20,7 @@ export function Login() {
     catch (x) { const e = asError(x); setError(e.code === 'unauthenticated' || e.code === 'invalid_request' ? 'Tên đăng nhập hoặc mật khẩu chưa đúng.' : e.message); setBusy(false); requestAnimationFrame(() => f.password.focus()); }
   }
   return <Frame title="Đăng nhập"><p className="lead">Dùng tài khoản làm việc do ban tổ chức cấp. Tài khoản này tách riêng với tài khoản ở cổng công khai.</p>
+    {problem && <p className="notice" role="status">{problem}</p>}
     {ended && <p className="notice" role="status">Phiên đăng nhập đã kết thúc. {kept ? 'Phần bạn đang gõ được giữ ở tab này và hiện lại khi bạn đăng nhập đúng tài khoản cũ.' : 'Hãy đăng nhập lại để làm tiếp.'}</p>}
     <form ref={form} noValidate onSubmit={submit} aria-busy={busy}>
       <label className="field"><span>Tên đăng nhập</span><input name="login" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="Email, số điện thoại hoặc tên ngắn" maxLength={254} aria-invalid={!!error || undefined} aria-describedby={error ? 'login-error' : undefined} /></label>

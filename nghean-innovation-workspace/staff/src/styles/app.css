@@ -26,3 +26,4 @@ dialog .row.end{margin-top:18px}dialog h2{font-size:19px}.rescue{min-height:120p
 .command.pairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;align-items:start}.command.pairs>.row,.command.pairs>.error,.command.pairs>.field:has(textarea),.command.pairs>.full{grid-column:1/-1}
 @media(max-width:800px){.command.pairs{grid-template-columns:minmax(0,1fr)}.page-head>.row{justify-content:flex-start}}
 .panel[tabindex]:focus{outline:0}.panel[tabindex]:focus-visible{box-shadow:0 0 0 3px #25a27955}.panel{scroll-margin-top:16px}
+[hidden]{display:none!important}

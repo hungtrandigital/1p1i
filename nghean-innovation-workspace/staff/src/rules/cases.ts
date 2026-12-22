@@ -25,16 +25,15 @@ export function steps(c: Pick<CaseDetail, 'status' | 'classes' | 'round' | 'deci
   return order.map((key, i) => ({key, label: key === 'review' && c.status === 'supplement' ? STATUS.supplement : STATUS[key], state: i === at ? 'now' : i > at ? 'next' : c.status !== 'closed' || passed[key] ? 'done' : 'skipped'}));
 }
 
-/* Việc tiếp theo của người đang xem ở một dòng danh sách. "Đang thẩm định" chưa biết được đã có biên bản hay chưa, vì danh sách của máy chủ chưa có thông tin đó. */
-export function todo(status: Status, can: (action: string) => boolean, source?: CaseCard['source']): string {
-  if (status === 'supplement') return source === 'direct' && can('case.add_direct_version') ? 'Nhập bản bổ sung' : '';
-  if (status === 'evaluating') return can('minutes.create') ? can('decision.create') ? 'Theo dõi phiếu, lập biên bản, quyết định' : 'Theo dõi phiếu, lập biên bản' : can('decision.create') ? 'Quyết định khi có biên bản' : '';
+/* Việc tiếp theo của người đang xem ở một dòng danh sách. Hồ sơ đã giao cho cán bộ khác thì phần việc điều phối là của họ. */
+export function todo(c: Pick<CaseCard, 'status' | 'source' | 'round' | 'handler'>, can: (action: string) => boolean, me: string): string {
+  if (c.status === 'evaluating' && c.round?.state === 'minuted') return can('decision.create') ? 'Quyết định kết quả' : '';
+  if (c.handler && c.handler.id !== me) return '';
+  if (c.status === 'supplement') return c.source === 'direct' && can('case.add_direct_version') ? 'Nhập bản bổ sung' : '';
+  if (c.status === 'evaluating') return !can('minutes.create') ? '' : c.round?.ready ? 'Lập biên bản' : 'Theo dõi phiếu';
   const next: Partial<Record<Status, [string, string]>> = {received: ['case.start_review', 'Bắt đầu rà soát'], review: ['case.mark_eligible', 'Rà soát, phân loại'], eligible: ['assignment.create', 'Phân công chuyên gia'], decided: ['follow.start', 'Chuyển bước sau kết quả']};
-  const [action, text] = next[status] ?? ['', '']; return action && can(action) ? text : '';
+  const [action, text] = next[c.status] ?? ['', '']; return action && can(action) ? text : '';
 }
-
-/* Các bước mà tài khoản này có phần việc, không phải danh sách việc đang chờ đúng người đó: danh sách của máy chủ chưa đủ thông tin để nói chắc. */
-export const mine = (can: (action: string) => boolean): Status[] => LISTED.filter(s => todo(s, can));
 
 /* Phân công còn hiệu lực, và còn thiếu bao nhiêu phiếu. */
 export const active = (r: Round) => r.assignments.filter(a => !['recused', 'withdrawn'].includes(a.state) && !a.excluded);
