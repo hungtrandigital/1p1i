@@ -46,7 +46,11 @@ Script lấy mã từ commit trên `origin/main`, chạy `node --test`, sao lưu
 
 Máy chủ chỉ chặn tài khoản này khi `DEMO_EMAIL` còn đặt. Gỡ biến trước thì nó thành tài khoản cán bộ thường, với mật khẩu ai cũng biết.
 
-**Bắt buộc trước khi đưa PR 16 và PR 24 lên staging**, vì từ lúc đó trang quản trị hiện hồ sơ và email thật của người gửi. Làm đúng thứ tự, trong thư mục ứng dụng trên máy chủ:
+Chủ dự án đồng ý (22/12/2026) giữ tài khoản này công khai trên staging cả khi trang quản trị nhận hồ sơ thật (PR 16 và PR 24). Quyết định này chỉ dành cho staging. Điều kiện kèm theo, phải thử trên bản sao cơ sở dữ liệu trước khi deploy hai PR: mọi API cán bộ trả 403 cho tài khoản này, trang quản trị chỉ hiện dữ liệu mẫu, và hồ sơ của nó không vào bảng nhận.
+
+### Gỡ tài khoản xem thử
+
+Làm đúng thứ tự, trong thư mục ứng dụng trên máy chủ:
 
 ```bash
 cli() { docker compose exec -T web node --disable-warning=ExperimentalWarning server/cli.js "$@" </dev/null; }
@@ -54,11 +58,13 @@ cli staff <email> off      # 1. gỡ quyền cán bộ, có hiệu lực ngay v�
 cli reset <email>          # 2. chủ tài khoản mở liên kết, đặt mật khẩu mới; mọi phiên cũ bị đăng xuất
 ```
 
-3. Xóa hai biến khỏi `.env` rồi chạy `docker compose up -d`.
-4. Kiểm tra nội dung người xem gửi thử, **trước khi deploy PR 24**, vì nội dung còn lại sẽ vào bảng nhận hồ sơ thật. Từ PR 29 tài khoản này chỉ đọc nên thường không có gì. Chủ tài khoản đăng nhập xem lại; chỉ có ý tưởng của mình thì bỏ qua bước này. Nếu có nội dung lạ, cách chắc chắn sạch là xóa tài khoản rồi đăng ký lại. Đây là xóa vĩnh viễn: phải hỏi chủ dự án trước và để họ chép lại ý tưởng muốn giữ. Bước này đi sau bước 3 vì máy chủ không cho lưu hay xóa khi `DEMO_EMAIL` còn đặt.
+3. Kiểm tra tài khoản có hồ sơ hay bài toán đã gửi không. Từ PR 29 tài khoản này chỉ đọc nên thường không có gì mới.
+   - **Chưa có PR 24:** gỡ biến trước rồi dọn, và dọn xong mới deploy PR 24.
+   - **Đã có PR 24:** kiểm tra trước khi gỡ biến, vì mục đã gửi sẽ vào bảng nhận thật ngay khi biến mất. Còn mục nào thì dừng và hỏi chủ dự án.
+4. Xóa hai biến khỏi `.env` rồi chạy `docker compose up -d`.
 5. Kiểm tra: `/api/demo-login` trả `{}`, mật khẩu cũ không đăng nhập được, và `cli users` ghi `staff` là 0 cho tài khoản này.
 
-Chỉ cấp lại quyền cán bộ khi chủ dự án yêu cầu và cả năm bước đã xong.
+Khi `DEMO_EMAIL` còn đặt, máy chủ không cho lưu hay xóa tài khoản này. Xóa tài khoản là vĩnh viễn: phải hỏi chủ dự án trước và để họ chép lại ý tưởng muốn giữ. Chỉ cấp lại quyền cán bộ khi chủ dự án yêu cầu và cả năm bước đã xong.
 
 ## Quay lại bản cũ
 
