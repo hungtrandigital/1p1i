@@ -56,7 +56,7 @@ const PALETTES = [[LA, NGHE, NON, TRANG], ['#d9f3e3', LA, KIEN, TUOI], [TUOI, CH
   const canvas = $('.mo-vai'), N = 23, seeds = [4, 12, 21, 8]; let g, S, cx, cy, start = 0;
   const VIEWS = ['assets/ky-son-o.webp?v=1', 'assets/song-lam-o.webp?v=1', 'assets/vinh-o.webp?v=1', 'assets/cua-lo-o.webp?v=1'];
   const petals = PALETTES.map((p, k) => ({open: motion ? 0 : 1, img: Object.assign(new Image(), {onload: wake, src: VIEWS[k]}), hold: 0, pick: motif(seeds[k], p), heat: new Float32Array(N * N), woven: motion ? 0 : 1, dx: 0, dy: 0})), mouse = {x: -1e4, y: -1e4, tx: 0, ty: 0}, tilt = -10 * Math.PI / 180;
-  const size = () => { g = fit(canvas); const small = g.w < 900; S = small ? Math.min(g.w * .38, innerHeight * .155) : Math.min(g.w * .226, g.h * .42); cx = small ? g.w * .5 : g.w - S * 1.2; cy = small ? S * 1.15 + 84 : g.h * .53; };
+  const size = () => { g = fit(canvas); const small = g.w < 900; S = small ? Math.min(g.w * .38, innerHeight * .155) : Math.min(g.w * .226, (g.h - 136) / 2.42); cx = small ? g.w * .5 : g.w - S * 1.2; cy = small ? S * 1.15 + 84 : g.h * .5 + 30; };
   const local = e => { const r = canvas.getBoundingClientRect(), x = e.clientX - r.left - cx, y = e.clientY - r.top - cy, c = Math.cos(-tilt), s = Math.sin(-tilt); return [x * c - y * s, x * s + y * c]; };
   const place = k => { const gap = S * .045; return [k % 2 ? gap : -S - gap, k > 1 ? gap : -S - gap]; };
   $('.mo').addEventListener('pointermove', e => { [mouse.x, mouse.y] = local(e); mouse.tx = mouse.x / S; mouse.ty = mouse.y / S; });
@@ -82,8 +82,13 @@ const PALETTES = [[LA, NGHE, NON, TRANG], ['#d9f3e3', LA, KIEN, TUOI], [TUOI, CH
 
 /* ---------- Bốn cánh của người xem: chỉ dệt khi họ thật sự làm ---------- */
 const done = {}, KEYS = ['y', 'duong', 'dat', 'dau'], NAMES = {y: 'Ý tưởng của bạn đã vào mạng.', duong: 'Bạn đã đi hết năm bước.', dat: 'Bạn đã đi từ núi xuống biển.', dau: 'Bạn đã lật một dấu ấn.'};
-const tracker = $('.theo'), notice = $('.bao'); let mine = 'xu-nghe', idea = '', noticeTimer, onDone = () => {};
-function say(text) { notice.textContent = text; clearTimeout(noticeTimer); noticeTimer = setTimeout(() => notice.textContent = '', 3800); }
+const tracker = $('.theo'), notice = $('.bao'); let mine = 'xu-nghe', idea = '', noticeTimer, noticeAt = 0, onDone = () => {};
+const hush = () => { clearTimeout(noticeTimer); notice.textContent = ''; };
+function say(text) { notice.textContent = text; noticeAt = scrollY; clearTimeout(noticeTimer); noticeTimer = setTimeout(hush, 3200); }
+// Cuộn sang chỗ khác thì thông báo cũ tắt ngay. Thẻ nổi lùi đi khi đã thấy tấm vải thật hoặc chân trang.
+addEventListener('scroll', () => { if (notice.textContent && Math.abs(scrollY - noticeAt) > innerHeight * .35) hush(); }, {passive: true});
+const covered = new Set(), hide = new IntersectionObserver(es => { for (const e of es) covered[e.isIntersecting ? 'add' : 'delete'](e.target); tracker.classList.toggle('lui', covered.size > 0); });
+for (const e of [$('.vai'), $('.cuoi')]) hide.observe(e);
 function finish(key) {
   if (done[key]) return; done[key] = true; tracker.hidden = false;
   const n = Object.keys(done).length, k = KEYS.indexOf(key), li = $('[data-canh=' + key + ']');
@@ -258,8 +263,8 @@ $$('.tam').forEach(card => {
 /* ---------- Chồng vải trải ra thành từng tấm; bốn cánh rời khép thành bức tranh ---------- */
 if (motion) {
   const list = $('.cac-tam'), cards = $$('.tam'); let from = [], spread = false;
-  const size = () => { spread = innerWidth >= 1200; cards.forEach(c => c.style.transform = ''); const w = list.clientWidth, y0 = cards[0].offsetTop; from = cards.map((c, k) => [w / 2 - c.offsetLeft + list.offsetLeft - c.offsetWidth / 2, y0 + 40 - c.offsetTop, (k - 3.5) * 3.2]); };
-  scene(list, () => { if (!spread) return; const p = clamp((innerHeight - list.getBoundingClientRect().top) / innerHeight); cards.forEach((c, k) => { const t = 1 - ease(span(p, .3 + k * .02, .68 + k * .02)); c.style.transform = t ? `translate(${from[k][0] * t}px,${from[k][1] * t}px) rotate(${from[k][2] * t}deg)` : ''; }); }, size);
+  const size = () => { spread = innerWidth >= 1200; cards.forEach(c => c.style.transform = ''); const w = list.clientWidth, y0 = cards[0].offsetTop; from = cards.map((c, k) => [w / 2 - c.offsetLeft + list.offsetLeft - c.offsetWidth / 2, y0 + 40 - c.offsetTop, (k - 3.5) * 3.2]); cards.forEach((c, k) => { c.style.position = 'relative'; c.style.zIndex = cards.length - k; }); };
+  scene(list, () => { if (!spread) return; const p = clamp((innerHeight - list.getBoundingClientRect().top) / innerHeight); cards.forEach((c, k) => { const t = 1 - ease(span(p, .12 + k * .015, .42 + k * .015)); c.style.transform = t ? `translate(${from[k][0] * t}px,${from[k][1] * t}px) rotate(${from[k][2] * t}deg)` : ''; }); }, size);
   const flower = $('.moi-hoa'), parts = $$('div', flower), away = [[-26, -30, -16], [12, -38, 14], [-34, 30, 12], [8, 40, -18]];
   scene(flower, () => { const r = flower.getBoundingClientRect(), t = 1 - ease(clamp((innerHeight - r.top) / Math.min(innerHeight, r.height + innerHeight * .25) * 1.25 - .25)); parts.forEach((e, k) => e.style.transform = t > .001 ? `translate(${away[k][0] * t}%,${away[k][1] * t}%) rotate(${away[k][2] * t}deg)` : ''); });
   /* Sợi chỉ đỏ đi từ cảnh trước sang cảnh sau. data-chi: điểm đầu và điểm cuối theo phần trăm bề ngang. */
