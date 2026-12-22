@@ -10,6 +10,7 @@ import {checkPassword, hashPassword, newPassword} from '../../core/password.ts';
 import type {Replays} from '../../core/run.ts';
 import {casesIn, notOwnCase} from '../../core/scope.ts';
 import type {Handlers} from '../../core/server.ts';
+import type {Services} from '../../core/services.ts';
 import {openSession} from '../../core/session.ts';
 import type {Tx} from '../../db/client.ts';
 import {staffMe} from '../me/view.ts';
@@ -54,14 +55,14 @@ const status = (from: string, to: string, action: string) => async (c: OnExpert 
   await touch(c.tx, expert.id); await audit(c.tx, c, {action, subject: ['expert', expert.id], from, to}); return expertView(c.tx, c.actor!, expert.id);
 };
 
-export const accountsStaff: Handlers<typeof STAFF, Tx> = {
+export const accountsStaff = (s: Pick<Services, 'staffMfa'>): Handlers<typeof STAFF, Tx> => ({
   login: async ({tx, body, ip, setCookie}) => {
     const name = loginName(body.login)?.value ?? null, limits = [limit('login', name ?? body.login.trim().toLowerCase()), limit('ip', ip)]; await checkLimits(tx, limits);
     const find = () => tx.selectFrom('staff_accounts').select(['id', 'password_hash', 'status']).where(x => x.or([x('login', '=', name), x('email', '=', name)])).where('status', 'in', ['active', 'suspended']), a = name ? await find().executeTakeFirst() : undefined;
     if (!await checkPassword(body.password, a?.password_hash ?? null)) return failed(tx, limits, new Problem('unauthenticated'));
     /* Trong lúc băm, cán bộ có thể vừa cấp lại hoặc khóa: đọc lại, có khóa dòng, rồi mới mở phiên. */
     const now = await find().forShare().executeTakeFirst(); if (now?.password_hash !== a!.password_hash) throw new Problem('unauthenticated'); if (now?.status !== 'active') throw new Problem('account_suspended');
-    await clearLimits(tx, limits.slice(0, 1)); const {token, maxAge} = await openSession(tx, 'staff', a!.id); setCookie(setToken('staff', token, maxAge)); return staffMe(tx, a!.id, false);
+    await clearLimits(tx, limits.slice(0, 1)); const {token, maxAge} = await openSession(tx, 'staff', a!.id); setCookie(setToken('staff', token, maxAge)); return staffMe(tx, a!.id, s.staffMfa === 'off');
   },
   changePassword: async ({tx, actor, requestId, body}) => {
     const id = actor!.accountId, limits = [limit('current', id)]; await checkLimits(tx, limits); const a = await tx.selectFrom('staff_accounts').select('password_hash').where('id', '=', id).executeTakeFirstOrThrow();
@@ -84,7 +85,7 @@ export const accountsStaff: Handlers<typeof STAFF, Tx> = {
     await clearLimits(tx, [limit('login', login)]); return {id: e.id, login, password, expert: await expertView(tx, actor!, e.id)};
   },
   suspendExpertAccount: status('active', 'suspended', 'expert.account_suspend'), restoreExpertAccount: status('suspended', 'active', 'expert.account_restore'),
-};
+});
 /* Gửi lại lệnh cấp: không có mật khẩu để trả, chỉ báo đã tạo. */
 const issued = async ({tx, actor}: {tx: Tx; actor: Actor | null}, id: string) => { const expert = await expertView(tx, actor!, id); if (!expert.login) throw new Problem('not_found'); return {id, login: expert.login, password: null, expert}; };
 const again = ({tx, actor}: {tx: Tx; actor: Actor | null}, id: string) => expertView(tx, actor!, id);

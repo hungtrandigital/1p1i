@@ -1,10 +1,10 @@
-/* Ghi chú, bản ghi liên quan, theo dõi, tệp và nhật ký của hồ sơ. */
+/* Ghi chú, bản ghi liên quan, theo dõi và nhật ký của hồ sơ. */
 import {Type} from 'typebox';
 import * as C from '../catalog.ts';
 import * as M from '../models.ts';
 import {Id, obj, pageOf, paging, routes, Time, Uuid} from '../route.ts';
 import {onCase} from './cases.ts';
-import {Binary, Ref, V, cmd, get, line, make, orNull, words} from './common.ts';
+import {Ref, V, cmd, get, line, orNull, words} from './common.ts';
 
 export const Note = obj({id: Uuid, text: orNull(Type.String()), by: Ref, at: Time});
 export const RecordView = obj({id: Uuid, type: Type.Enum(['recognition', ...M.keys(C.RECORD_TYPES)]), ref: Type.String(), date: Type.String({format: 'date'}), note: orNull(Type.String()), replacesId: orNull(Uuid), by: Ref, at: Time});
@@ -21,8 +21,6 @@ export const RECORDS = routes({
   listFollowups: {...get, path: '/cases/{id}/followups', summary: 'Theo dõi sau đánh giá', access: 'case.read', params: Id, query: obj(paging), response: pageOf(FollowView)},
   startFollowup: {...onCase, path: '/cases/{id}/start-followup', summary: 'Chuyển theo dõi', access: 'follow.start', body: obj({...V, plan: words})},
   addFollowup: {...onCase, path: '/cases/{id}/followups', summary: 'Cập nhật theo dõi', access: 'follow.add', body: obj({...V, type: M.oneOf(C.FOLLOW_TYPES), note: words})},
-  uploadCaseFile: {...make, path: '/cases/{id}/files', summary: 'Tải lên bản quét phiếu giấy; tối đa 20 MB. Tệp này không nằm trong files của hồ sơ; đính kèm vào phân công rồi thì xem ở /reviews/{id}/paper', access: 'assignment.attach_paper', upload: true, params: Id, query: M.FileName, response: M.FileInfo},
-  downloadFile: {...get, path: '/files/{id}/content', summary: 'Tải tệp của hồ sơ. Bản quét phiếu giấy cần quyền xem phiếu, nên người có thẩm quyền chỉ tải được khi vòng đã có biên bản', access: 'case.read', download: true, params: Id, response: Binary},
   listCaseAudit: {...get, path: '/cases/{id}/audit', summary: 'Nhật ký của hồ sơ', access: 'audit.read_case', params: Id, query: obj(paging), response: pageOf(AuditLine)},
   listProblemAudit: {...get, path: '/problems/{id}/audit', summary: 'Nhật ký của bài toán', access: 'audit.read_case', params: Id, query: obj(paging), response: pageOf(AuditLine)},
 });

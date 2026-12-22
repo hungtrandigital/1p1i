@@ -8,6 +8,8 @@ import {MY} from './staff/my.ts';
 import {EXPERTS} from './staff/experts.ts';
 import {RULES} from './staff/rules.ts';
 import {ADMIN} from './staff/admin.ts';
+import {FILES} from './staff/files.ts';
+import {NOTIFICATIONS} from './staff/notifications.ts';
 export {StaffMe} from './staff/me.ts';
 export {StaffAccount, OrgUnit} from './staff/admin.ts';
 export {ProblemDetail} from './staff/problems.ts';
@@ -18,4 +20,4 @@ export {Expert} from './staff/experts.ts';
 export {MyAssignment} from './staff/my.ts';
 export {Rules} from './staff/rules.ts';
 
-export const STAFF = {...ME, ...PROBLEMS, ...CASES, ...RECORDS, ...ROUNDS, ...MY, ...EXPERTS, ...RULES, ...ADMIN};
+export const STAFF = {...ME, ...PROBLEMS, ...CASES, ...RECORDS, ...ROUNDS, ...MY, ...EXPERTS, ...RULES, ...ADMIN, ...FILES, ...NOTIFICATIONS};

@@ -17,10 +17,12 @@ import {my} from './staff/my.ts';
 import {experts} from './staff/experts.ts';
 import {rules} from './staff/rules.ts';
 import {admin} from './staff/admin.ts';
+import {files} from './staff/files.ts';
+import {notifications} from './staff/notifications.ts';
 
 export function createMock(config: Config, db = seed()) {
   const kit = makeKit(db), {sessions, by, get, detail, findCase, pdetail, findProblem, roundView, findRound, myView, findMine, expertView, staffMe, account} = kit;
-  const handlers: Handlers<typeof STAFF, null> = {...me(kit), ...problems(kit), ...cases(kit), ...records(kit), ...rounds(kit), ...my(kit), ...experts(kit), ...rules(kit), ...admin(kit)};
+  const handlers: Handlers<typeof STAFF, null> = {...me(kit), ...problems(kit), ...cases(kit), ...records(kit), ...rounds(kit), ...my(kit), ...experts(kit), ...rules(kit), ...admin(kit), ...files(kit), ...notifications(kit)};
 
   /* Đọc lại bản ghi theo loại phản hồi của route. Ghi chú, tệp, bộ quy tắc không sửa được nên phản hồi cũ vẫn đúng. */
   const REREAD = new Map<unknown, (x: Ctx, id: string) => unknown>([

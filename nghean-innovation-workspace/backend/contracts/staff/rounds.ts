@@ -3,7 +3,7 @@ import {Type} from 'typebox';
 import * as M from '../models.ts';
 import {Id, obj, routes, Time, Uuid, Version} from '../route.ts';
 import * as S from '../states.ts';
-import {Actions, Binary, Count, Criterion, Decision, PasswordIssue, Reason, Ref, RoundState, Score, V, cmd, get, orNull, words} from './common.ts';
+import {Actions, Count, Criterion, Decision, PasswordIssue, Reason, Ref, RoundState, Score, V, cmd, get, orNull, words} from './common.ts';
 
 export const Assignment = obj({id: Uuid, expert: Ref, state: M.oneOf(S.ASSIGNMENT_STATES), channel: orNull(Type.Enum(['account', 'paper'])), excluded: Type.Boolean(), assignedAt: Time, endedAt: orNull(Time)});
 export const Minutes = obj({id: Uuid, summary: orNull(Type.String()), recommend: M.Outcome, average: orNull(Type.Number()), spread: orNull(Type.Number()), reviewCount: Count, paperCount: Count, by: Ref, at: Time, returned: orNull(obj({reason: orNull(Type.String()), by: Ref, at: Time}))});
@@ -17,7 +17,6 @@ export const ROUNDS = routes({
   withdrawAssignment: {...onRound, path: '/assignments/{id}/withdraw', summary: 'Thu hồi phân công; version là của vòng', access: 'assignment.withdraw', body: Reason},
   attachPaper: {...onRound, path: '/assignments/{id}/paper-review', summary: 'Đính kèm phiếu giấy; version là của vòng', access: 'assignment.attach_paper', body: obj({...V, fileId: Uuid, recommend: orNull(M.Outcome), conflictStatementSigned: Type.Literal(true)})},
   listReviews: {...get, path: '/rounds/{id}/reviews', summary: 'Phiếu của một vòng', access: 'review.read', params: Id, response: obj({items: Type.Array(Review), average: orNull(Type.Number()), spread: orNull(Type.Number())})},
-  downloadPaper: {...get, path: '/reviews/{id}/paper', summary: 'Tải bản quét phiếu giấy', access: 'review.read', download: true, params: Id, response: Binary},
   excludeReview: {...onRound, path: '/reviews/{id}/exclude', summary: 'Loại phiếu vì xung đột; version là của vòng', access: 'review.exclude', body: Reason},
   listMinutes: {...get, path: '/rounds/{id}/minutes', summary: 'Các biên bản của vòng, mới nhất trước', access: 'minutes.read', params: Id, response: obj({items: Type.Array(Minutes)})},
   createMinutes: {...onRound, path: '/rounds/{id}/minutes', summary: 'Lập biên bản. Chỉ khi vòng bật separateMinutesDecision: không còn ai khác quyết định được thì rule_failed, actor, no_decider_left', access: 'minutes.create', body: obj({...V, summary: words, recommend: M.Outcome})},

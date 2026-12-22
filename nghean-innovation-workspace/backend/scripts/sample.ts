@@ -4,14 +4,14 @@
 import {mkdir, writeFile} from 'node:fs/promises';
 import {dirname} from 'node:path';
 import {sql, type RawBuilder} from 'kysely';
+import {isTrial} from '../core/config.ts';
 import {diskStore} from '../core/files.ts';
 import {hashPassword, newPassword} from '../core/password.ts';
 import {connect, type Db, type Tx} from '../db/client.ts';
 import {seed, uid} from '../mock/data.ts';
 
 export function allowed(env: NodeJS.ProcessEnv): void {
-  let host = ''; try { host = new URL(env.STAFF_URL ?? '').hostname; } catch { /* báo ở dưới */ }
-  if (env.APP_ENV !== 'dev' || !/^(localhost|127\.0\.0\.1|[a-z0-9-]+\.localhost|dev-[a-z0-9-]+(\.[a-z0-9-]+)+)$/.test(host)) throw new Error('Từ chối: dữ liệu mẫu chỉ dùng khi APP_ENV=dev và STAFF_URL là localhost hoặc bắt đầu bằng dev-');
+  if (!isTrial(env, env.STAFF_URL)) throw new Error('Từ chối: dữ liệu mẫu chỉ dùng khi APP_ENV=dev và STAFF_URL là localhost hoặc bắt đầu bằng dev-');
 }
 const PATTERN = '^019b0000-000[0-9a-f]-7000-8000-0{6}[0-9]{6}$', portalId = (n: number) => `019b0000-000a-7000-8000-${String(n).padStart(12, '0')}`;
 export type Login = {login: string; password: string; what: string};

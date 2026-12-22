@@ -14,7 +14,7 @@ import {accountsReplays, accountsStaff} from '../modules/accounts/staff.ts';
 import {meStaff} from '../modules/me/staff.ts';
 import * as t from './pg.ts';
 
-const site = 'https://staff.example.test', handlers: Handlers<typeof STAFF, Tx> = {...meStaff, ...accountsStaff}, lines: string[] = [];
+const site = 'https://staff.example.test', handlers: Handlers<typeof STAFF, Tx> = {...meStaff, ...accountsStaff({staffMfa: 'required'})}, lines: string[] = [];
 const app = createServer({config: readConfig({APP: 'staff', STAFF_URL: site, STAFF_DATABASE_URL: 'x', LOG_LEVEL: 'trace', TRUST_PROXY: '1'}), healthy: async () => true, log: {write: (x: string) => { lines.push(x); return true; }} as unknown as NodeJS.WritableStream, authenticate: authenticator(t.staff, 'staff'), run: createRun(t.staff, 'staff', STAFF, handlers, accountsReplays)}, STAFF, handlers);
 type Who = {id: string; cookie: string} | null; let n = 0;
 const call = async (who: Who, method: 'GET' | 'POST', url: string, body?: object, key = 'khoa-thu-' + ++n, ip = '203.0.113.5') => {

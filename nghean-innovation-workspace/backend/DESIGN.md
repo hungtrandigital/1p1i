@@ -38,7 +38,7 @@ Quy ước: khóa `uuid` v7; giờ `timestamptz`; **S** sửa được, có `ver
 | `portal_sessions`, `staff_sessions` | S | `token_hash`, `expires_at`, `last_seen_at`; bên cán bộ thêm `mfa_at` |
 | `password_issues` | T | mỗi lần đặt mật khẩu bên làm việc: `how` (`issued`, `reissued`, `invite`, `reset`, `self`), `issued_by`, `issued_at` |
 | `staff_login_limits` | S | số lần đăng nhập sai theo tên đăng nhập và theo địa chỉ; chỉ lưu mã băm |
-| `portal_tokens`, `staff_tokens` | S | mã dùng một lần, chỉ lưu băm. Mã được tạo trong việc nền lúc gửi email; hàng đợi chỉ chứa ID |
+| `portal_tokens`, `staff_tokens` | S | mã dùng một lần, chỉ lưu băm. Mã được tạo trong việc nền lúc gửi email; hàng đợi chỉ chứa loại thư và ID. Mời cán bộ, chuyên gia: lệnh mời ghi trước một dòng `staff_tokens` với mã không ai biết để trạng thái đổi thành đã mời ngay; việc nền chỉ gửi, kèm một mã mới, khi dòng đó chưa bị thu hồi |
 | `experts` | S | `name`, `title`, `org`, `field`, `sectors`, `email`, `phone`, `status`, `paused_by`, `account_id` |
 | `staff_portal_links` | S | tài khoản làm việc (hoặc chuyên gia chưa có tài khoản) và `portal_account_id` của cùng một người, `source` (`email`, `phone`, `declared`, `staff`) |
 
@@ -53,7 +53,8 @@ Một người một tài khoản làm việc, có thể nhiều vai trò. `kind
 - Nơi liên hệ hỗ trợ (tên, số điện thoại, email) đọc ở `GET /support`, không cần đăng nhập vì lúc quên mật khẩu mới cần. Người có thẩm quyền ở trung tâm sửa ở `PUT /support`, có hiệu lực ngay, có nhật ký. Giá trị đầu là mẫu hư cấu.
 - Cán bộ từng biết mật khẩu, nên mỗi phiếu nộp qua tài khoản giữ ID phiên, giờ bắt đầu phiên và lần đặt mật khẩu gần nhất do ai làm. Trigger tự ghi, và chỉ nhận phiên của chính người nộp.
 - Sau 10 lần sai cho một tên, hoặc 60 lần từ một địa chỉ, trong 15 phút thì trả `too_many`. Cấp lại mật khẩu thì mở giới hạn của tên đó. Các lần thử gửi cùng lúc có thể vượt mức này vài lần.
-- Lời mời qua email vẫn còn, là cách phụ. Cán bộ và quản trị kỹ thuật bắt buộc có email và hai lớp.
+- Lời mời qua email vẫn còn, là cách phụ. Cán bộ và quản trị kỹ thuật bắt buộc có email và hai lớp. `STAFF_MFA=off` bỏ bước hai lớp cho người dùng thử, và chỉ khởi động được khi `APP_ENV=dev` cùng địa chỉ `dev-` hoặc localhost.
+- Cán bộ đầu tiên tạo bằng `scripts/staff-account.ts` trên máy chủ, nhật ký ghi là hệ thống. Các người sau được mời từ trang quản trị.
 
 **Bài toán**
 

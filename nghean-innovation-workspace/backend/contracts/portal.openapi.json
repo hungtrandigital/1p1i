@@ -16,396 +16,6 @@
   }
  ],
  "paths": {
-  "/problems": {
-   "get": {
-    "operationId": "listProblems",
-    "summary": "Bài toán đã công bố",
-    "description": "Ai gọi được: Khách, Tác giả.",
-    "x-permission": "problem.browse",
-    "parameters": [
-     {
-      "name": "limit",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "minimum": 1,
-       "maximum": 100,
-       "default": 25
-      }
-     },
-     {
-      "name": "cursor",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "maxLength": 500
-      }
-     },
-     {
-      "name": "q",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "maxLength": 100
-      }
-     },
-     {
-      "name": "kind",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "enum": [
-        "government",
-        "enterprise",
-        "inspiration"
-       ]
-      }
-     },
-     {
-      "name": "sector",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "enum": [
-        "public_service",
-        "environment",
-        "agriculture",
-        "health",
-        "education",
-        "tourism",
-        "production",
-        "urban",
-        "other"
-       ]
-      }
-     },
-     {
-      "name": "area",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "enum": [
-        "province",
-        "urban",
-        "coastal",
-        "highland",
-        "unknown"
-       ]
-      }
-     },
-     {
-      "name": "open",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "boolean"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Thành công",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "required": [
-          "items",
-          "nextCursor"
-         ],
-         "properties": {
-          "items": {
-           "type": "array",
-           "items": {
-            "type": "object",
-            "required": [
-             "id",
-             "code",
-             "kind",
-             "title",
-             "org",
-             "sector",
-             "area",
-             "status",
-             "publishedAt",
-             "closesAt"
-            ],
-            "properties": {
-             "id": {
-              "type": "string",
-              "format": "uuid"
-             },
-             "code": {
-              "type": "string"
-             },
-             "kind": {
-              "enum": [
-               "government",
-               "enterprise",
-               "inspiration"
-              ]
-             },
-             "title": {
-              "type": "string"
-             },
-             "org": {
-              "anyOf": [
-               {
-                "type": "string"
-               },
-               {
-                "type": "null"
-               }
-              ]
-             },
-             "sector": {
-              "enum": [
-               "public_service",
-               "environment",
-               "agriculture",
-               "health",
-               "education",
-               "tourism",
-               "production",
-               "urban",
-               "other"
-              ]
-             },
-             "area": {
-              "enum": [
-               "province",
-               "urban",
-               "coastal",
-               "highland",
-               "unknown"
-              ]
-             },
-             "status": {
-              "enum": [
-               "published",
-               "testing"
-              ]
-             },
-             "publishedAt": {
-              "type": "string",
-              "format": "date-time"
-             },
-             "closesAt": {
-              "anyOf": [
-               {
-                "type": "string",
-                "format": "date-time"
-               },
-               {
-                "type": "null"
-               }
-              ]
-             }
-            },
-            "additionalProperties": false
-           }
-          },
-          "nextCursor": {
-           "anyOf": [
-            {
-             "type": "string"
-            },
-            {
-             "type": "null"
-            }
-           ]
-          }
-         },
-         "additionalProperties": false
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    },
-    "security": []
-   }
-  },
-  "/problems/{id}": {
-   "get": {
-    "operationId": "getProblem",
-    "summary": "Một bài toán",
-    "description": "Ai gọi được: Khách, Tác giả.",
-    "x-permission": "problem.browse",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Thành công",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "required": [
-          "id",
-          "code",
-          "kind",
-          "title",
-          "org",
-          "sector",
-          "area",
-          "status",
-          "publishedAt",
-          "closesAt",
-          "content",
-          "open"
-         ],
-         "properties": {
-          "id": {
-           "type": "string",
-           "format": "uuid"
-          },
-          "code": {
-           "type": "string"
-          },
-          "kind": {
-           "enum": [
-            "government",
-            "enterprise",
-            "inspiration"
-           ]
-          },
-          "title": {
-           "type": "string"
-          },
-          "org": {
-           "anyOf": [
-            {
-             "type": "string"
-            },
-            {
-             "type": "null"
-            }
-           ]
-          },
-          "sector": {
-           "enum": [
-            "public_service",
-            "environment",
-            "agriculture",
-            "health",
-            "education",
-            "tourism",
-            "production",
-            "urban",
-            "other"
-           ]
-          },
-          "area": {
-           "enum": [
-            "province",
-            "urban",
-            "coastal",
-            "highland",
-            "unknown"
-           ]
-          },
-          "status": {
-           "enum": [
-            "published",
-            "testing"
-           ]
-          },
-          "publishedAt": {
-           "type": "string",
-           "format": "date-time"
-          },
-          "closesAt": {
-           "anyOf": [
-            {
-             "type": "string",
-             "format": "date-time"
-            },
-            {
-             "type": "null"
-            }
-           ]
-          },
-          "content": {
-           "$ref": "#/components/schemas/ProblemContent"
-          },
-          "open": {
-           "type": "boolean",
-           "description": "Còn nhận hồ sơ"
-          }
-         },
-         "additionalProperties": false
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    },
-    "security": []
-   }
-  },
-  "/catalog": {
-   "get": {
-    "operationId": "getCatalog",
-    "summary": "Danh mục",
-    "description": "Ai gọi được: Mọi người.",
-    "x-permission": "public",
-    "parameters": [],
-    "responses": {
-     "200": {
-      "description": "Thành công",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/CatalogView"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    },
-    "security": []
-   }
-  },
   "/auth/register": {
    "post": {
     "operationId": "register",
@@ -965,12 +575,44 @@
     }
    }
   },
-  "/notifications": {
+  "/catalog": {
    "get": {
-    "operationId": "listNotifications",
-    "summary": "Thông báo",
-    "description": "Ai gọi được: Tác giả.",
-    "x-permission": "notification.read",
+    "operationId": "getCatalog",
+    "summary": "Danh mục",
+    "description": "Ai gọi được: Mọi người.",
+    "x-permission": "public",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CatalogView"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/problems": {
+   "get": {
+    "operationId": "listProblems",
+    "summary": "Bài toán đã công bố",
+    "description": "Ai gọi được: Khách, Tác giả.",
+    "x-permission": "problem.browse",
     "parameters": [
      {
       "name": "limit",
@@ -993,7 +635,60 @@
       }
      },
      {
-      "name": "unread",
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 100
+      }
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "government",
+        "enterprise",
+        "inspiration"
+       ]
+      }
+     },
+     {
+      "name": "sector",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "public_service",
+        "environment",
+        "agriculture",
+        "health",
+        "education",
+        "tourism",
+        "production",
+        "urban",
+        "other"
+       ]
+      }
+     },
+     {
+      "name": "area",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "province",
+        "urban",
+        "coastal",
+        "highland",
+        "unknown"
+       ]
+      }
+     },
+     {
+      "name": "open",
       "in": "query",
       "required": false,
       "schema": {
@@ -1016,7 +711,92 @@
           "items": {
            "type": "array",
            "items": {
-            "$ref": "#/components/schemas/Notification"
+            "type": "object",
+            "required": [
+             "id",
+             "code",
+             "kind",
+             "title",
+             "org",
+             "sector",
+             "area",
+             "status",
+             "publishedAt",
+             "closesAt"
+            ],
+            "properties": {
+             "id": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "code": {
+              "type": "string"
+             },
+             "kind": {
+              "enum": [
+               "government",
+               "enterprise",
+               "inspiration"
+              ]
+             },
+             "title": {
+              "type": "string"
+             },
+             "org": {
+              "anyOf": [
+               {
+                "type": "string"
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "sector": {
+              "enum": [
+               "public_service",
+               "environment",
+               "agriculture",
+               "health",
+               "education",
+               "tourism",
+               "production",
+               "urban",
+               "other"
+              ]
+             },
+             "area": {
+              "enum": [
+               "province",
+               "urban",
+               "coastal",
+               "highland",
+               "unknown"
+              ]
+             },
+             "status": {
+              "enum": [
+               "published",
+               "testing"
+              ]
+             },
+             "publishedAt": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "closesAt": {
+              "anyOf": [
+               {
+                "type": "string",
+                "format": "date-time"
+               },
+               {
+                "type": "null"
+               }
+              ]
+             }
+            },
+            "additionalProperties": false
            }
           },
           "nextCursor": {
@@ -1045,55 +825,131 @@
        }
       }
      }
-    }
+    },
+    "security": []
    }
   },
-  "/notifications/read": {
-   "post": {
-    "operationId": "readNotifications",
-    "summary": "Đánh dấu đã đọc",
-    "description": "Ai gọi được: Tác giả.",
-    "x-permission": "notification.read",
+  "/problems/{id}": {
+   "get": {
+    "operationId": "getProblem",
+    "summary": "Một bài toán",
+    "description": "Ai gọi được: Khách, Tác giả.",
+    "x-permission": "problem.browse",
     "parameters": [
      {
-      "name": "X-Account",
-      "in": "header",
+      "name": "id",
+      "in": "path",
       "required": true,
-      "description": "ID tài khoản đang hiện trên trang",
       "schema": {
        "type": "string",
        "format": "uuid"
       }
      }
     ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "required": [
-         "ids"
-        ],
-        "properties": {
-         "ids": {
-          "type": "array",
-          "items": {
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "id",
+          "code",
+          "kind",
+          "title",
+          "org",
+          "sector",
+          "area",
+          "status",
+          "publishedAt",
+          "closesAt",
+          "content",
+          "open"
+         ],
+         "properties": {
+          "id": {
            "type": "string",
            "format": "uuid"
           },
-          "minItems": 1,
-          "maxItems": 100
-         }
-        },
-        "additionalProperties": false
+          "code": {
+           "type": "string"
+          },
+          "kind": {
+           "enum": [
+            "government",
+            "enterprise",
+            "inspiration"
+           ]
+          },
+          "title": {
+           "type": "string"
+          },
+          "org": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "sector": {
+           "enum": [
+            "public_service",
+            "environment",
+            "agriculture",
+            "health",
+            "education",
+            "tourism",
+            "production",
+            "urban",
+            "other"
+           ]
+          },
+          "area": {
+           "enum": [
+            "province",
+            "urban",
+            "coastal",
+            "highland",
+            "unknown"
+           ]
+          },
+          "status": {
+           "enum": [
+            "published",
+            "testing"
+           ]
+          },
+          "publishedAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "closesAt": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "date-time"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "content": {
+           "$ref": "#/components/schemas/ProblemContent"
+          },
+          "open": {
+           "type": "boolean",
+           "description": "Còn nhận hồ sơ"
+          }
+         },
+         "additionalProperties": false
+        }
        }
       }
-     }
-    },
-    "responses": {
-     "204": {
-      "description": "Thành công"
      },
      "default": {
       "description": "Lỗi; rẽ nhánh theo `code`",
@@ -1105,7 +961,8 @@
        }
       }
      }
-    }
+    },
+    "security": []
    }
   },
   "/proposals": {
@@ -2960,6 +2817,149 @@
         }
        }
       }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/notifications": {
+   "get": {
+    "operationId": "listNotifications",
+    "summary": "Thông báo",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "notification.read",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     {
+      "name": "unread",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "items",
+          "nextCursor"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Notification"
+           }
+          },
+          "nextCursor": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/notifications/read": {
+   "post": {
+    "operationId": "readNotifications",
+    "summary": "Đánh dấu đã đọc",
+    "description": "Ai gọi được: Tác giả.",
+    "x-permission": "notification.read",
+    "parameters": [
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "ids"
+        ],
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "minItems": 1,
+          "maxItems": 100
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Thành công"
      },
      "default": {
       "description": "Lỗi; rẽ nhánh theo `code`",

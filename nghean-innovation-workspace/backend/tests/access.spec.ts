@@ -108,7 +108,7 @@ test('hai tiến trình thật khởi động, trả lời đúng địa chỉ c
       const get = (path: string, h: string) => new Promise<{status: number; body: string}>((ok, no) => { import('node:http').then(({request}) => request({host: '127.0.0.1', port, path, headers: {host: h}}, r => { let b = ''; r.on('data', x => { b += x; }); r.on('end', () => ok({status: r.statusCode!, body: b})); }).on('error', no).end()); });
       assert.deepEqual(JSON.parse((await get('/healthz', 'x')).body), {ok: true, app}); assert.equal((await get('/api/v1/me', `${host}:${port}`)).status, 401); assert.equal((await get('/api/v1/me', 'khac.test')).status, ERRORS.wrong_host[0]); assert.equal((await get(other, `${host}:${port}`)).status, 404);
       await new Promise(r => setTimeout(r, 1500)); assert.ok(!/"level":(50|60)/.test(out), out);
-    } finally { p.kill('SIGTERM'); const [code] = await once(p, 'exit') as [number | null]; if (!win) assert.equal(code, 0, out); }
+    } finally { const gone = once(p, 'exit'); if (p.exitCode === null && p.signalCode === null) { p.kill('SIGTERM'); await gone; } if (!win) assert.equal(p.exitCode, 0, out); }
   };
   await Promise.all([run('portal', 18301, 'portal.localhost', '/api/v1/org-units'), run('staff', 18302, 'staff.localhost', '/api/v1/proposals')]);
 });

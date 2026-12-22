@@ -9,11 +9,11 @@ import {QUEUES} from '../core/queue.ts';
 import {FUNCTIONS, PGBOSS, PGBOSS_FUNCTIONS, TABLES, VIEWS, type Grant} from './grants.ts';
 
 const DIR = new URL('./migrations/', import.meta.url), ROLES = ['iw_portal', 'iw_staff'] as const;
-export async function migrate(url: string): Promise<string[]> {
+export async function migrate(url: string, dir = DIR): Promise<string[]> {
   const db = new Kysely<unknown>({dialect: new PostgresDialect({pool: new Pool({connectionString: url, max: 2, options: '-c lock_timeout=30s'})})});
   try {
-    const provider = {getMigrations: async () => Object.fromEntries(await Promise.all((await readdir(DIR)).filter(f => /^\d{4}_\w+\.sql$/.test(f)).sort().map(async f => { const text = await readFile(new URL(f, DIR), 'utf8'); return [f.slice(0, -4), {up: async (x: Kysely<unknown>) => { await sql.raw(text).execute(x); }}] as const; })))};
-    const {error, results} = await new Migrator({db, provider, migrationTableSchema: 'iw_meta'}).migrateToLatest();
+    const provider = {getMigrations: async () => Object.fromEntries(await Promise.all((await readdir(dir)).filter(f => /^\d{4}_\w+\.sql$/.test(f)).sort().map(async f => { const text = await readFile(new URL(f, dir), 'utf8'); return [f.slice(0, -4), {up: async (x: Kysely<unknown>) => { await sql.raw(text).execute(x); }}] as const; })))};
+    const {error, results} = await new Migrator({db, provider, migrationTableSchema: 'iw_meta', /* Mỗi gói một dải số nên số thấp có thể tới sau. */ allowUnorderedMigrations: true}).migrateToLatest();
     if (error) throw error;
     const boss = new PgBoss({connectionString: url, schema: 'pgboss', max: 2, supervise: false, schedule: false}); boss.on('error', () => { /* start() tự báo lỗi */ });
     await boss.start();

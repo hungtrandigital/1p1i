@@ -3,7 +3,7 @@ import {Type} from 'typebox';
 import * as M from '../models.ts';
 import {Done, Id, obj, pageOf, paging, routes, Time, Uuid, Version} from '../route.ts';
 import * as S from '../states.ts';
-import {Actions, Binary, Criterion, Reason, V, cmd, get, opt, orNull, words} from './common.ts';
+import {Actions, Criterion, Reason, V, cmd, get, opt, orNull, words} from './common.ts';
 import {Expert} from './experts.ts';
 import {Review} from './rounds.ts';
 
@@ -20,7 +20,6 @@ export const MY = routes({
   recuseAssignment: {...cmd, path: '/my/assignments/{id}/recuse', summary: 'Khai báo xung đột', access: 'assignment.recuse', minimal: true, body: Reason, response: Done},
   saveMyDraft: {method: 'PUT', path: '/my/assignments/{id}/draft', summary: 'Lưu nháp phiếu', access: 'review.draft', params: Id, body: obj({...V, ...Sheet}), response: MyAssignment, status: 200},
   submitMyReview: {...cmd, path: '/my/assignments/{id}/submit', summary: 'Nộp phiếu; không sửa được nữa', access: 'review.submit', body: obj({...V, scores: Type.Array(obj({criterion: Type.String(), score: Type.Integer({minimum: 0, maximum: 5}), reason: words}), {minItems: 1, maxItems: 20}), recommend: M.Outcome, comment: Type.String({maxLength: 5000})}), response: MyAssignment},
-  downloadMyFile: {...get, path: '/my/files/{id}/content', summary: 'Tải tệp của hồ sơ được giao', access: 'assignment.read_own', download: true, params: Id, response: Binary},
   getMyAvailability: {...get, path: '/my/availability', summary: 'Tình trạng tham gia của tôi', access: 'expert.availability', response: Expert},
   setMyAvailability: {method: 'POST', key: true, path: '/my/availability', summary: 'Tự tạm ngừng hoặc tham gia lại', access: 'expert.availability', body: obj({...V, status: Type.Enum(['active', 'paused']), reason: Type.String({maxLength: 500})}), response: Expert, status: 200},
 });

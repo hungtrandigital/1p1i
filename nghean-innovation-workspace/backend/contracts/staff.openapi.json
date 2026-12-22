@@ -714,149 +714,6 @@
     }
    }
   },
-  "/notifications": {
-   "get": {
-    "operationId": "listNotifications",
-    "summary": "Thông báo",
-    "description": "Ai gọi được: Điều phối viên, Người có thẩm quyền, Chuyên gia, Quản trị kỹ thuật.",
-    "x-permission": "me.notifications",
-    "parameters": [
-     {
-      "name": "limit",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "minimum": 1,
-       "maximum": 100,
-       "default": 25
-      }
-     },
-     {
-      "name": "cursor",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "maxLength": 500
-      }
-     },
-     {
-      "name": "unread",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "boolean"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Thành công",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "required": [
-          "items",
-          "nextCursor"
-         ],
-         "properties": {
-          "items": {
-           "type": "array",
-           "items": {
-            "$ref": "#/components/schemas/Notification"
-           }
-          },
-          "nextCursor": {
-           "anyOf": [
-            {
-             "type": "string"
-            },
-            {
-             "type": "null"
-            }
-           ]
-          }
-         },
-         "additionalProperties": false
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/notifications/read": {
-   "post": {
-    "operationId": "readNotifications",
-    "summary": "Đánh dấu đã đọc",
-    "description": "Ai gọi được: Điều phối viên, Người có thẩm quyền, Chuyên gia, Quản trị kỹ thuật.",
-    "x-permission": "me.notifications",
-    "parameters": [
-     {
-      "name": "X-Account",
-      "in": "header",
-      "required": true,
-      "description": "ID tài khoản đang hiện trên trang",
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "required": [
-         "ids"
-        ],
-        "properties": {
-         "ids": {
-          "type": "array",
-          "items": {
-           "type": "string",
-           "format": "uuid"
-          },
-          "minItems": 1,
-          "maxItems": 100
-         }
-        },
-        "additionalProperties": false
-       }
-      }
-     }
-    },
-    "responses": {
-     "204": {
-      "description": "Thành công"
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/catalog": {
    "get": {
     "operationId": "getCatalog",
@@ -4797,130 +4654,6 @@
     }
    }
   },
-  "/cases/{id}/files": {
-   "post": {
-    "operationId": "uploadCaseFile",
-    "summary": "Tải lên bản quét phiếu giấy; tối đa 20 MB. Tệp này không nằm trong files của hồ sơ; đính kèm vào phân công rồi thì xem ở /reviews/{id}/paper",
-    "description": "Ai gọi được: Điều phối viên.",
-    "x-permission": "assignment.attach_paper",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     },
-     {
-      "name": "name",
-      "in": "query",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "minLength": 1,
-       "maxLength": 200
-      }
-     },
-     {
-      "name": "X-Account",
-      "in": "header",
-      "required": true,
-      "description": "ID tài khoản đang hiện trên trang",
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     },
-     {
-      "name": "Idempotency-Key",
-      "in": "header",
-      "required": true,
-      "description": "Mới cho mỗi lần bấm, giữ nguyên khi gửi lại",
-      "schema": {
-       "type": "string",
-       "pattern": "^[\\w-]{8,100}$"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/octet-stream": {
-       "schema": {
-        "type": "string",
-        "format": "binary"
-       }
-      }
-     }
-    },
-    "responses": {
-     "201": {
-      "description": "Thành công",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/FileInfo"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/files/{id}/content": {
-   "get": {
-    "operationId": "downloadFile",
-    "summary": "Tải tệp của hồ sơ. Bản quét phiếu giấy cần quyền xem phiếu, nên người có thẩm quyền chỉ tải được khi vòng đã có biên bản",
-    "description": "Ai gọi được: Điều phối viên, Người có thẩm quyền.",
-    "x-permission": "case.read",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Thành công",
-      "content": {
-       "application/octet-stream": {
-        "schema": {
-         "type": "string",
-         "format": "binary"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/cases/{id}/audit": {
    "get": {
     "operationId": "listCaseAudit",
@@ -5776,48 +5509,6 @@
           }
          },
          "additionalProperties": false
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/reviews/{id}/paper": {
-   "get": {
-    "operationId": "downloadPaper",
-    "summary": "Tải bản quét phiếu giấy",
-    "description": "Ai gọi được: Điều phối viên, Người có thẩm quyền.",
-    "x-permission": "review.read",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Thành công",
-      "content": {
-       "application/octet-stream": {
-        "schema": {
-         "type": "string",
-         "format": "binary"
         }
        }
       }
@@ -6992,48 +6683,6 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/MyAssignment"
-        }
-       }
-      }
-     },
-     "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/my/files/{id}/content": {
-   "get": {
-    "operationId": "downloadMyFile",
-    "summary": "Tải tệp của hồ sơ được giao",
-    "description": "Ai gọi được: Chuyên gia.",
-    "x-permission": "assignment.read_own",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Thành công",
-      "content": {
-       "application/octet-stream": {
-        "schema": {
-         "type": "string",
-         "format": "binary"
         }
        }
       }
@@ -9881,6 +9530,357 @@
         }
        }
       }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/cases/{id}/files": {
+   "post": {
+    "operationId": "uploadCaseFile",
+    "summary": "Tải lên bản quét phiếu giấy; tối đa 20 MB. Tệp này không nằm trong files của hồ sơ; đính kèm vào phân công rồi thì xem ở /reviews/{id}/paper",
+    "description": "Ai gọi được: Điều phối viên.",
+    "x-permission": "assignment.attach_paper",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "name",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "Mới cho mỗi lần bấm, giữ nguyên khi gửi lại",
+      "schema": {
+       "type": "string",
+       "pattern": "^[\\w-]{8,100}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/octet-stream": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FileInfo"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/files/{id}/content": {
+   "get": {
+    "operationId": "downloadFile",
+    "summary": "Tải tệp của hồ sơ. Bản quét phiếu giấy cần quyền xem phiếu, nên người có thẩm quyền chỉ tải được khi vòng đã có biên bản",
+    "description": "Ai gọi được: Điều phối viên, Người có thẩm quyền.",
+    "x-permission": "case.read",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/octet-stream": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/reviews/{id}/paper": {
+   "get": {
+    "operationId": "downloadPaper",
+    "summary": "Tải bản quét phiếu giấy",
+    "description": "Ai gọi được: Điều phối viên, Người có thẩm quyền.",
+    "x-permission": "review.read",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/octet-stream": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/my/files/{id}/content": {
+   "get": {
+    "operationId": "downloadMyFile",
+    "summary": "Tải tệp của hồ sơ được giao",
+    "description": "Ai gọi được: Chuyên gia.",
+    "x-permission": "assignment.read_own",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/octet-stream": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/notifications": {
+   "get": {
+    "operationId": "listNotifications",
+    "summary": "Thông báo",
+    "description": "Ai gọi được: Điều phối viên, Người có thẩm quyền, Chuyên gia, Quản trị kỹ thuật.",
+    "x-permission": "me.notifications",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 25
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 500
+      }
+     },
+     {
+      "name": "unread",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "items",
+          "nextCursor"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Notification"
+           }
+          },
+          "nextCursor": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/notifications/read": {
+   "post": {
+    "operationId": "readNotifications",
+    "summary": "Đánh dấu đã đọc",
+    "description": "Ai gọi được: Điều phối viên, Người có thẩm quyền, Chuyên gia, Quản trị kỹ thuật.",
+    "x-permission": "me.notifications",
+    "parameters": [
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "ids"
+        ],
+        "properties": {
+         "ids": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "minItems": 1,
+          "maxItems": 100
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Thành công"
      },
      "default": {
       "description": "Lỗi; rẽ nhánh theo `code`",
