@@ -55,3 +55,8 @@ test('câu trả lời của lần lưu cũ tới sau khi máy khác đã sửa 
   const t = make(task(1)); t.io.hook = async n => { if (n === 1) t.s.adopt(task(3, {comment: 'CHU MAY KIA'})); }; t.s.change('comment', 'CHU CUA TOI'); assert.equal(await t.s.flush(), false);
   assert.equal(t.s.snapshot().values.comment, 'CHU CUA TOI'); assert.deepEqual(t.s.snapshot().theirs, {comment: 'CHU MAY KIA'}); assert.equal(t.s.snapshot().status, 'clash'); assert.equal(t.s.version, 3); assert.equal(t.keeps.at(-1)!.comment, 'CHU CUA TOI');
 });
+test('câu trả lời cũ không được đẩy ngược ra trang; ô đã xóa đang chờ chọn thì mở lại vẫn hỏi', async () => {
+  const t = make(task(1)); t.io.hook = async n => { if (n === 1) t.s.adopt(task(3, {comment: 'máy kia'})); }; t.s.change('comment', 'máy này'); await t.s.flush(); assert.deepEqual(t.got.map(x => x.version), []);
+  let kept: {values: Values; base: Values} | null = null; const a = new Sheet(task(1, {comment: 'cũ'}), {save: async () => task(9), load: async () => task(9), keep: (values, base) => { kept = values && {values, base}; }, got: () => {}, refused: async () => {}}); a.change('comment', ''); a.adopt(task(2, {comment: 'máy kia'}));
+  const b = make(task(2, {comment: 'máy kia'}), kept); assert.deepEqual(b.s.snapshot().theirs, {comment: 'máy kia'}); assert.equal(b.s.snapshot().values.comment, '');
+});

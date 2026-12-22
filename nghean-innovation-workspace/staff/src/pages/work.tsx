@@ -6,7 +6,7 @@ import {day, moment, num, size} from '../rules/format.ts';
 import type {Route} from '../rules/route.ts';
 import {draftBody, finalBody, gaps, LIMIT, resume, SCORES, Sheet, tooLong, total, unfinished, type Criterion, type Task} from '../rules/sheet.ts';
 import {explain, prepare, unsure} from '../rules/submit.ts';
-import {plain, same, type Pending, type Values, straight} from '../rules/drafts.ts';
+import {plain, same, type Pending, type Values, straight, tidy} from '../rules/drafts.ts';
 import {Brand, Cover, Failed, hush, Lines, More, SignOut, Toast, useTitle} from '../ui/bits.tsx';
 import {CommandForm, Rescue} from '../ui/form.tsx';
 import {Help} from '../ui/help.tsx';
@@ -68,13 +68,23 @@ function Ask({t, load}: {t: Task; load: Loaded<Task>}) {
 }
 function Conflict({id, version, own = false, back, reload}: {id: string; version: number; own?: boolean; back?: string; reload(): Promise<boolean>}) {
   return <Screen title={own ? 'Hồ sơ này có liên quan tới Quý chuyên gia' : 'Báo không chấm hồ sơ này'}><p>{own ? 'Tác giả hoặc người trong nhóm không chấm được. ' : ''}Ban tổ chức sẽ chọn người khác. Không cần làm gì thêm.</p>
-    <section className="panel"><CommandForm command={{id: id + ':recuse', scope: id, action: 'assignment.recuse', title: 'Báo không chấm', submit: 'Gửi', said: 'Đã báo ban tổ chức.', version, fields: [{name: 'reason', label: 'Lý do', kind: 'area', rule: {required: true, min: 10}, hint: 'Viết một câu, ví dụ: Tác giả là đồng nghiệp cùng phòng với tôi.'}], send: (v, {version, key}) => api.post('/my/assignments/{id}/recuse', {params: {id}, body: {version, reason: v.reason!}, key}), done: (_, here) => { drafts.drop('sheet:' + id); if (here) go('work'); }, stale: reload}}>{back && <a className="btn secondary" href={back}>Quay lại</a>}</CommandForm></section>{!back && <Back />}</Screen>;
+    <section className="panel"><CommandForm command={{id: id + ':recuse', scope: id, action: 'assignment.recuse', title: 'Báo không chấm', submit: 'Gửi', said: 'Đã báo ban tổ chức.', version, fields: [{name: 'reason', label: 'Lý do', kind: 'area', rule: {required: true, min: 10}, hint: 'Viết một câu, ví dụ: Tác giả là đồng nghiệp cùng phòng với tôi.'}], send: (v, {version, key}) => api.post('/my/assignments/{id}/recuse', {params: {id}, body: {version, reason: v.reason!}, key}), done: (_, here) => { drafts.drop('sheet:' + id); drafts.desk.delete('sheet:' + id); if (here) go('work'); }, stale: reload}}>{back && <a className="btn secondary" href={back}>Quay lại</a>}</CommandForm></section>{!back && <Back />}</Screen>;
 }
 
+/* load: trang đang hiện phiếu, đổi theo mỗi lần mở lại. */
+type Desk = {sheet: Sheet; load: Loaded<Task>; /* Đã lên trang: từ đó chỉ còn hiệu lực khi vẫn nằm trong drafts.desk. */ shown?: boolean};
+function openDesk(t: Task, key: string, who: string, load: Loaded<Task>): Desk {
+  /* Vòng lưu có thể còn chạy khi tab đã sang người khác, hoặc đã đăng xuất rồi vào lại. */
+  const mine = () => session.account === who && (!desk.shown || drafts.desk.get(key) === desk), must = () => { if (!mine()) throw new ApiError('account_changed', ''); };
+  const desk: Desk = {load, sheet: new Sheet(t, {save: async (version, v) => { must(); return api.put('/my/assignments/{id}/draft', {params: {id: t.id}, body: {version, ...draftBody(v, t.criteria)}}); }, load: async () => { must(); return api.get('/my/assignments/{id}', {params: {id: t.id}}); }, got: x => { if (mine() && x.version >= (desk.load.data?.version ?? 0)) desk.load.put(x); }, refused: async () => mine() && desk.load.reload(),
+    keep: (values, base) => { if (!mine()) return; if (values) drafts.set(key, {scope: t.id, action: 'review.draft', title: 'Phiếu đang chấm', dialog: false, labels: {...Object.fromEntries(t.criteria.map(k => ['r.' + k.id, k.name])), comment: 'Ý kiến chung'}, values, base, at: {version: null}, pending: null}); else drafts.drop(key); }}, drafts.get(key) ?? null)};
+  return desk;
+}
 function Marking({t, load, step: asked}: {t: Task; load: Loaded<Task>; step: string}) {
   const key = 'sheet:' + t.id, who = useMe().id;
-  const sheet = useMemo(() => new Sheet(t, {save: async (version, v) => { /* Vòng lưu có thể còn chạy khi tab đã sang người khác. */ if (session.account !== who) throw new ApiError('account_changed', ''); return api.put('/my/assignments/{id}/draft', {params: {id: t.id}, body: {version, ...draftBody(v, t.criteria)}}); }, load: async () => { if (session.account !== who) throw new ApiError('account_changed', ''); return api.get('/my/assignments/{id}', {params: {id: t.id}}); }, got: x => { if (session.account === who) load.put(x); }, refused: () => load.reload(),
-    keep: (values, base) => { if (session.account !== who) return; if (values) drafts.set(key, {scope: t.id, action: 'review.draft', title: 'Phiếu đang chấm', dialog: false, labels: {...Object.fromEntries(t.criteria.map(k => ['r.' + k.id, k.name])), comment: 'Ý kiến chung'}, values, base, at: {version: null}, pending: null}); else drafts.drop(key); }}, drafts.get(key) ?? null), [t.id]);
+  /* Mỗi hồ sơ chỉ có một phiếu đang mở. Rời trang khi còn việc dở rồi quay lại thì dùng tiếp phiếu đó; mở phiếu thứ hai thì hai bên ghi đè chữ của nhau. */
+  const desk = useMemo(() => { const old = drafts.desk.get(key) as Desk | undefined; return old?.sheet.active ? old : openDesk(t, key, who, load); }, [t.id]), {sheet} = desk;
+  useEffect(() => { if (!desk.shown || drafts.desk.has(key)) drafts.desk.set(key, desk); desk.shown = true; desk.load = load; });
   const s = useSyncExternalStore(sheet.subscribe, sheet.snapshot), {values} = s, n = t.criteria.length, [tried, setTried] = useState('');
   useEffect(() => { sheet.adopt(t); }, [sheet, t]);
   /* Ngừng gõ một lúc thì lưu; hỏng thì tự thử lại, không bắt người dùng bấm. */
@@ -110,7 +120,7 @@ function Choices({name, legend, value, set, options, error}: {name: string; lege
 }
 function Text({name, label, hint, value, set, error: missing}: {name: string; label: string; hint?: string; value: string; set(v: string): void; error?: string}) {
   const error = tooLong(value) ? `Câu này dài ${plain(value).length} ký tự, tối đa ${LIMIT}. Xin viết ngắn lại.` : missing;
-  return <div className="field"><label htmlFor={name}>{label}</label>{hint && <small className="hint" id={name + '-hint'}>{hint}</small>}<textarea id={name} name={name} value={value} onChange={e => set(straight(e.target.value))} aria-invalid={!!error || undefined} aria-describedby={[hint && name + '-hint', error && name + '-error'].filter(Boolean).join(' ') || undefined} />{error && <p className="error" id={name + '-error'} role="alert">{error}</p>}</div>;
+  return <div className="field"><label htmlFor={name}>{label}</label>{hint && <small className="hint" id={name + '-hint'}>{hint}</small>}<textarea id={name} name={name} value={value} onChange={e => set(tidy(e.target, straight))} aria-invalid={!!error || undefined} aria-describedby={[hint && name + '-hint', error && name + '-error'].filter(Boolean).join(' ') || undefined} />{error && <p className="error" id={name + '-error'} role="alert">{error}</p>}</div>;
 }
 const Peek = ({t}: {t: Task}) => <details className="panel"><summary>Xem lại hồ sơ</summary><Dossier t={t} /></details>;
 function Dossier({t}: {t: Task}) {

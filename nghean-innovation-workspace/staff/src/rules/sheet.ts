@@ -27,8 +27,8 @@ type Io = {save(version: number, values: Values): Promise<Task>; load(): Promise
 /* theirs: ô mà máy khác lưu một nội dung khác, chờ người dùng chọn. Chưa chọn thì không lưu, để không đè chữ của bên nào. */
 export type SheetState = {values: Values; status: 'saved' | 'dirty' | 'saving' | 'failed' | 'clash'; note: string; problem: string; theirs: Values};
 const LOST = ['unauthenticated', 'account_suspended', 'account_changed', 'mfa_required'], isOpen = (t: Task) => !t.review && t.live && t.state === 'accepted';
-/* Gốc giả cho ô đang chờ chọn: khác mọi chữ gõ được, nên mở lại trang thì ô đó vẫn là xung đột. */
-const UNDECIDED = '\u0000';
+/* Gốc giả cho ô đang chờ chọn: khác mọi chữ gõ được, nên mở lại trang thì ô đó vẫn là xung đột. Phải còn nguyên sau plain(), nếu không nó giống một ô trống. */
+const UNDECIDED = '\u0001đang chờ chọn';
 const pick = (v: Values, keys: string[]): Values => Object.fromEntries(keys.map(k => [k, v[k] ?? '']));
 /* Giữ phiếu đang chấm và tự lưu lên máy chủ. Mỗi lần chỉ một yêu cầu; gõ tiếp trong lúc lưu thì lưu thêm lần nữa. */
 export class Sheet {
@@ -41,6 +41,8 @@ export class Sheet {
   subscribe = (f: () => void) => { this.#listeners.add(f); return () => { this.#listeners.delete(f); }; };
   snapshot = () => this.#state;
   get version() { return this.#version; }
+  /* Còn việc dở: đang lưu, chưa lưu, hoặc chờ chọn. */
+  get active() { return !this.#closed && (!!this.#running || this.dirty || Object.keys(this.#state.theirs).length > 0); }
   get dirty() { return !same(this.#state.values, this.#base); }
   get #rest(): SheetState['status'] { return Object.keys(this.#state.theirs).length ? 'clash' : this.#running ? 'saving' : this.dirty ? 'dirty' : 'saved'; }
   #set(x: Partial<SheetState>) { this.#state = {...this.#state, ...x}; this.#io.keep(this.dirty ? this.#state.values : null, {...this.#base, ...Object.fromEntries(Object.keys(this.#state.theirs).map(k => [k, UNDECIDED]))}); for (const f of this.#listeners) f(); }
@@ -68,7 +70,7 @@ export class Sheet {
       try { const t = (this.#sent.push(sent), await this.#io.save(this.#version, sent)); this.#sent = []; /* Chữ gõ thêm trong lúc chờ vẫn nằm trong values. */ const now = this.#state.values; let fixed: Values = {};
         /* Ô không gõ thêm mà máy chủ lưu khác đi thì theo bản đã lưu, nếu không sẽ lưu lặp mãi. Chỉ làm khi đây là câu trả lời mới nhất: nếu bản của máy khác đã tới trước thì #base là chữ của máy đó, không phải của lần lưu này. */
         if (t.version >= this.#version) { this.#base = sheetOf(t); this.#version = t.version; fixed = pick(this.#base, Object.keys(this.#base).filter(k => now[k] === sent[k] && plain(now[k] ?? '') !== plain(this.#base[k]!))); }
-        this.#set({values: {...now, ...fixed}}); this.#io.got(t); }
+        this.#set({values: {...now, ...fixed}}); /* Câu trả lời cũ mà đẩy ra trang thì trang lùi về bản cũ, và lần mở sau mất bảng chọn. */ if (t.version >= this.#version) this.#io.got(t); }
       catch (e) {
         if (!(e instanceof ApiError)) return stuck();
         if (LOST.includes(e.code)) return stuck();

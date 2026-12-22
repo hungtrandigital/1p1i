@@ -1,7 +1,7 @@
+import {visible} from '../rules/submit.ts';
 import {useEffect, useRef, useState} from 'react';
 import {api} from '../app.ts';
 import type {Schemas} from '../api/client.ts';
-import {plain} from '../rules/drafts.ts';
 import {DIMS, LISTED, OPEN, STATUS, todo, TONE, type CaseCard, type Status, type Tone} from '../rules/cases.ts';
 import {day, num} from '../rules/format.ts';
 import {Due, Empty, Failed, More, PageHead, Tag} from '../ui/bits.tsx';
@@ -19,7 +19,7 @@ const ICONS = {doc: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', clock: 'M12 21a9 
 const Kpi = ({icon, tone, label, value, note}: {icon: keyof typeof ICONS; tone: Tone; label: string; value: number | null; note: string}) => <div className={'kpi t-' + tone}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[icon]} /></svg><span>{label}</span><strong>{value === null ? '–' : num(value)}</strong><small>{note}</small></div>;
 
 export function CasesPage() {
-  const me = useMe(), can = useCan(), [open, setOpen] = useState(false), [f, setF] = useState<Filters>(() => last?.who === me.id ? last.filters : NONE), q = useLater(plain(f.q));
+  const me = useMe(), can = useCan(), [open, setOpen] = useState(false), [f, setF] = useState<Filters>(() => last?.who === me.id ? last.filters : NONE), q = useLater(visible(f.q).trim());
   useEffect(() => { last = {who: me.id, filters: f}; }, [f, me.id]);
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setF(x => ({...x, [k]: v}));
   const base = {q: q || undefined, sector: (f.sector || undefined) as Schemas['Classes']['sector'] | undefined, unitId: f.unitId || undefined, ...(f.handlerId === 'none' ? {unassigned: true} : {handlerId: f.handlerId || undefined}), overdue: f.overdue || undefined, urgent: f.urgent || undefined}, key = JSON.stringify(base);

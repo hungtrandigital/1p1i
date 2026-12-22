@@ -1,3 +1,4 @@
+import type {Page} from '@playwright/test';
 import {account, answer, api, begin, expect, fits, login, openCase, newCase, saved, setHidden, setup, test} from './help.ts';
 
 /* Mỗi test là một cách làm mất chữ, lộ chữ hoặc nộp nhầm đã từng xảy ra. */
@@ -65,4 +66,30 @@ test('dán chữ dài có dấu tách rời: không bị cắt lặng lẽ; quá
   const {p, read} = await begin(page, browser), box = p.getByLabel(WHY); await box.fill('ệ'.repeat(3000).normalize('NFD')); await saved(p); expect((await read()).draft.scores[0].reason).toBe('ệ'.repeat(3000));
   await box.fill('ệ'.repeat(5001).normalize('NFD')); await expect(p.getByText('Câu này dài 5001 ký tự, tối đa 5000. Xin viết ngắn lại.')).toBeVisible(); await expect(p.getByRole('status').filter({hasText: 'Chưa lưu được'})).toBeVisible(); expect((await read()).draft.scores[0].reason).toHaveLength(3000);
   await box.fill('Câu \u202eđã viết lại'); await expect(box).toHaveValue('Câu đã viết lại'); await saved(p); expect((await read()).draft.scores[0].reason).toBe('Câu đã viết lại'); await p.context().close();
+});
+/* Giữ câu trả lời của lần lưu đầu tiên cho tới khi gọi release(). */
+const slowSave = async (p: Page) => { const x = {release: () => {}, held: 0}; await p.route('**/my/assignments/*/draft', async r => { const reply = await r.fetch(); if (!x.held++) await new Promise<void>(f => { x.release = f; }); await r.fulfill({response: reply}); }); return x; };
+const leave = async (p: Page) => { await p.getByRole('button', {name: 'Quay lại'}).click(); await p.getByRole('link', {name: /không chấm được/}).click(); await p.getByRole('link', {name: 'Quay lại'}).click(); await p.getByRole('button', {name: /Chấm tiếp|Đọc xong, bắt đầu chấm/}).click(); };
+test('câu trả lời lưu tới muộn, rời trang rồi quay lại khi chưa chọn: bảng chọn và chữ còn nguyên', async ({page, browser}) => {
+  const {p, read, elsewhere} = await begin(page, browser), slow = await slowSave(p); await p.getByLabel(WHY).fill('CHU CUA TOI'); await expect.poll(async () => (await read()).draft?.scores[0].reason).toBe('CHU CUA TOI');
+  await elsewhere(d => { d.scores[0].reason = 'CHU MAY KIA'; return d; }); await setHidden(p, true); await setHidden(p, false); await expect(p.getByText('Máy kia: CHU MAY KIA')).toBeVisible(); slow.release(); await p.waitForTimeout(500);
+  await leave(p); await expect(p.getByText('Máy kia: CHU MAY KIA')).toBeVisible(); await expect(p.getByLabel(WHY)).toHaveValue('CHU CUA TOI'); await setHidden(p, true); await setHidden(p, false); await p.waitForTimeout(800); await expect(p.getByText('Máy này: CHU CUA TOI')).toBeVisible(); expect((await read()).draft.scores[0].reason).toBe('CHU MAY KIA');
+  await p.getByRole('button', {name: 'Giữ của máy này'}).click(); await saved(p); expect((await read()).draft.scores[0].reason).toBe('CHU CUA TOI'); await p.context().close();
+});
+test('rời trang lúc đang lưu, máy khác sửa, rồi câu trả lời cũ mới tới: vẫn hỏi, không mất chữ nào', async ({page, browser}) => {
+  const {p, id, read, elsewhere} = await begin(page, browser), slow = await slowSave(p); await p.getByLabel(WHY).fill('CHU CUA TOI'); await expect.poll(async () => (await read()).draft?.scores[0].reason).toBe('CHU CUA TOI');
+  await p.locator('header .brand').click(); await elsewhere(d => { d.scores[0].reason = 'CHU MAY KIA'; return d; }); await p.goto('/#review/' + id + '/1'); await expect(p.getByText('Máy kia: CHU MAY KIA')).toBeVisible(); slow.release(); await p.waitForTimeout(1500);
+  await expect(p.getByText('Máy kia: CHU MAY KIA')).toBeVisible(); await expect(p.getByLabel(WHY)).toHaveValue('CHU CUA TOI'); expect((await read()).draft.scores[0].reason).toBe('CHU MAY KIA'); await p.context().close();
+});
+test('một máy, mạng chậm: rời trang lúc đang lưu, quay lại gõ tiếp thì không bị hỏi vô cớ', async ({page, browser}) => {
+  const {p, read} = await begin(page, browser), slow = await slowSave(p); await p.getByLabel(WHY).fill('Câu thứ nhất.'); await expect.poll(async () => (await read()).draft?.scores[0].reason).toBe('Câu thứ nhất.');
+  await leave(p); await p.getByLabel(WHY).fill('Câu thứ nhất. Câu thứ hai.'); await p.waitForTimeout(1500); slow.release(); await saved(p); await expect(p.getByText('Cần giữ câu nào?')).toHaveCount(0); await expect(p.getByLabel(WHY)).toHaveValue('Câu thứ nhất. Câu thứ hai.'); expect((await read()).draft.scores[0].reason).toBe('Câu thứ nhất. Câu thứ hai.'); await p.context().close();
+});
+test('đã xóa câu mà máy khác vừa sửa: rời trang rồi quay lại vẫn hỏi', async ({page, browser}) => {
+  const {p, id, read, elsewhere} = await begin(page, browser); await p.getByLabel(WHY).fill('Chữ ban đầu'); await saved(p); await elsewhere(d => { d.scores[0].reason = 'CHU MAY KIA'; return d; }); await p.getByLabel(WHY).fill(''); await expect(p.getByText('Máy kia: CHU MAY KIA')).toBeVisible();
+  await p.locator('header .brand').click(); await expect(p.getByRole('heading', {level: 1})).not.toHaveText('Ý kiến chung'); await p.waitForTimeout(500); await p.goto('/#review/' + id + '/1'); await expect(p.getByText('Máy này: chưa viết')).toBeVisible(); await expect(p.getByLabel(WHY)).toHaveValue(''); expect((await read()).draft.scores[0].reason).toBe('CHU MAY KIA');
+  await p.getByRole('button', {name: 'Giữ của máy này'}).click(); await expect.poll(async () => (await read()).draft.scores[0].reason).toBe(''); await p.context().close();
+});
+test('dán giữa câu chữ có ký tự ép chiều: con trỏ ở ngay sau chữ vừa dán', async ({page, browser}) => {
+  const {p} = await begin(page, browser), box = p.getByLabel(WHY); await box.fill('Đầu cuối'); await box.evaluate((t: HTMLTextAreaElement) => { t.focus(); t.setSelectionRange(4, 4); document.execCommand('insertText', false, '\u202egiữa\u202c '); }); await expect(box).toHaveValue('Đầu giữa cuối'); await p.keyboard.type('đây '); await expect(box).toHaveValue('Đầu giữa đây cuối'); await p.context().close();
 });

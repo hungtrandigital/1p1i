@@ -2,10 +2,9 @@ import {useEffect, useRef, useState} from 'react';
 import {api, drafts, session} from '../app.ts';
 import type {Schemas} from '../api/client.ts';
 import {ApiError} from '../api/client.ts';
-import {plain} from '../rules/drafts.ts';
 import {DIMS, type Tone} from '../rules/cases.ts';
 import {inviteText, loginFor} from '../rules/account.ts';
-import {unsure} from '../rules/submit.ts';
+import {unsure, visible} from '../rules/submit.ts';
 import {moment, num} from '../rules/format.ts';
 import {Dialog, Empty, Facts, Failed, More, PageHead, Tag, toast} from '../ui/bits.tsx';
 import {CommandDialog, CommandForm, Rescue, type Command, type Field} from '../ui/form.tsx';
@@ -22,7 +21,7 @@ const fields = (twin: boolean): Field[] => [{name: 'name', label: 'Họ tên, h�
 const input = (v: Record<string, string>) => ({name: v.name ?? '', title: v.title ?? '', org: v.org ?? '', field: v.field ?? '', sectors: (v.sectors ?? '').split(',').filter(Boolean) as Sector[], email: v.email || null, phone: v.phone || null});
 
 export function ExpertsPage() {
-  const can = useCan(), manage = can('expert.manage'), [q, setQ] = useState(''), [sector, setSector] = useState(''), [adding, setAdding] = useState(false), [twin, setTwin] = useState(false), late = useLater(plain(q));
+  const can = useCan(), manage = can('expert.manage'), [q, setQ] = useState(''), [sector, setSector] = useState(''), [adding, setAdding] = useState(false), [twin, setTwin] = useState(false), late = useLater(visible(q).trim());
   const list = usePages<Expert>(`experts:${late}:${sector}`, (page, signal) => api.get('/experts', {query: {...page, q: late || undefined, sector: (sector || undefined) as Sector | undefined}, signal}));
   const add: Command<Expert> = {id: 'new-expert', scope: 'new-expert', action: 'expert.manage', title: 'Thêm chuyên gia', submit: 'Thêm chuyên gia', said: 'Đã thêm chuyên gia. Tiếp theo là tạo tài khoản.', fields: fields(twin),
     send: (v, {key}) => api.post('/experts', {body: {...input(v), allowDuplicate: v.twin === 'yes'}, key}).catch((e: unknown) => { if (e instanceof ApiError && e.code === 'duplicate') setTwin(true); throw e; }), done: (e, here) => { if (here) location.hash = 'expert/' + e.id; }};
