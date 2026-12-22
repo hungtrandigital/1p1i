@@ -76,3 +76,10 @@ test('phản hồi điểm về sau khi đăng xuất không tải lại trang',
   const late = one.run('visitWallet(true)'); one.run('dropAccount()'); await late; await sleep(20); assert.equal(one.reloads, was);
   await enter(one, 'a@example.com', 'login'); B.jar = ''; const denied = one.run('visitWallet(true)'); one.run('dropAccount()'); await denied; await sleep(20); assert.equal(one.reloads, was);
 });
+test('kết quả của ban tổ chức chỉ hiện cho đúng tài khoản và mất khi đăng xuất', async t => {
+  const w = await boot(t), {B, one} = await withA(w), id = one.run('account.id'), admin = w.server.accounts.admin;
+  admin.save({rev: 0, state: {v: 2, cases: [{id: 'c', userId: id, ideaId: 'x', code: 'HS-1', status: 'review'}], problems: [], log: []}}, {id: 'cb', name: 'Cán bộ'});
+  one.run('pulledAt=0'); one.fire('focus'); await sleep(150); assert.equal(one.run('results.cases[0].code'), 'HS-1');
+  await one.run(`api('POST','/logout',{})`); one.run('dropAccount()'); assert.equal(one.run('JSON.stringify(results)'), '{}');
+  await enter(one, 'b@example.com'); await sleep(150); assert.equal(one.run('results.cases.length'), 0);
+});

@@ -3,7 +3,7 @@
 const STATE_KEY = 'innovationworks-na-v1', SYNC_KEY = 'iw-sync', STASH_KEY = 'iw-unsynced', NEXT_KEY = 'iw-next', BASE_KEY = 'iw-base';
 const ROLES = ['Nhà sáng tạo', 'Sinh viên', 'Giảng viên', 'Doanh nghiệp', 'Đơn vị chính quyền'];
 const accountPages = {login: 'Đăng nhập', register: 'Đăng ký', forgot: 'Quên mật khẩu', reset: 'Đặt lại mật khẩu', account: 'Tài khoản'};
-let account = null, accountsReady = false, accountsDown = false, syncRev = 0, syncTimer, syncing = null, syncError = '', edits = 0, pulledAt = 0, base = null;
+let account = null, accountsReady = false, accountsDown = false, syncRev = 0, syncTimer, syncing = null, syncError = '', edits = 0, pulledAt = 0, base = null, results = {};
 let wallet = null, walletAt = 0, walletError = ''; // Ví điểm AI của tài khoản đang mở, do máy chủ giữ.
 
 const readStore = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
@@ -69,12 +69,17 @@ function storeState() {
   if (!ownsState()) { location.reload(); return false; }
   stamp(); writeState(); return true;
 }
+/* Kết quả xử lý của ban tổ chức cho hồ sơ và bài toán của tài khoản này. Chỉ đọc, giữ trong bộ nhớ. */
+async function loadResults() {
+  const who = account?.id; if (!who) return;
+  try { const r = await api('GET', '/my-results'); if (account?.id !== who) return; if (r.user !== who) return location.reload(); if (!same(r, results)) { results = r; if (accountsReady && !(location.hash.slice(1).split('/')[0] in accountPages)) showState(); } } catch (e) { }
+}
 async function useAccount(user) {
   const remote = await api('GET', '/state');
   // Đọc dữ liệu trên máy sau khi có trả lời, vì người dùng có thể vẫn đang gõ trong lúc chờ.
   const owner = readStore(SYNC_KEY), local = readStore(STATE_KEY), stash = readStore(stashKey(user.id)), guest = !owner && local ? local : null;
   if (owner?.dirty && owner.user !== user.id) localStorage.setItem(stashKey(owner.user), JSON.stringify({state: local, base: readStore(BASE_KEY)}));
-  account = user; tabOwner = user.id; syncRev = remote.rev; wallet = null; walletAt = 0; walletError = '';
+  if (account?.id !== user.id) results = {}; account = user; tabOwner = user.id; loadResults(); syncRev = remote.rev; wallet = null; walletAt = 0; walletError = '';
   let next = {...freshState(), ...(remote.state || guest || {})};
   if (stash) next = mergeState(stash.state, next, stash.base);
   if (owner?.dirty && owner.user === user.id) next = mergeState(local, next, readStore(BASE_KEY));
@@ -88,7 +93,7 @@ function dropAccount() {
   const owner = readStore(SYNC_KEY);
   if (owner?.dirty) localStorage.setItem(stashKey(owner.user), JSON.stringify({state: readStore(STATE_KEY), base: readStore(BASE_KEY)}));
   if (owner) for (const k of [STATE_KEY, SYNC_KEY, BASE_KEY]) localStorage.removeItem(k);
-  account = null; tabOwner = null; wallet = null; base = null; syncRev = 0; state = {...freshState(), ...(owner ? {} : readStore(STATE_KEY))}; wrote = localStorage.getItem(STATE_KEY);
+  account = null; results = {}; tabOwner = null; wallet = null; base = null; syncRev = 0; state = {...freshState(), ...(owner ? {} : readStore(STATE_KEY))}; wrote = localStorage.getItem(STATE_KEY);
 }
 function scheduleSync() {
   edits++;
@@ -113,7 +118,7 @@ function pushState() {
     for (let i = 0; i < 4; i++) {
       const at = edits, sent = JSON.stringify(state);
       try {
-        const {rev} = await api('PUT', '/state', {user: who, rev: syncRev, state}); if (left()) return; syncRev = rev; syncError = ''; base = JSON.parse(sent);
+        const {rev, refused} = await api('PUT', '/state', {user: who, rev: syncRev, state}); if (left()) return; if (refused && !same(refused, results.refused)) { const x = [...state.ideas, ...state.customChallenges].find(x => refused.includes(x.id) && !results.refused?.includes(x.id)); if (x) notify(T('Ban tổ chức chưa nhận được “{title}” vì tài khoản đã đủ hạn mức hồ sơ và bài toán.', {title: x.title})); loadResults(); } syncRev = rev; syncError = ''; base = JSON.parse(sent);
         storeBase(); if (at === edits) { setSync(false); return; }
       } catch (e) {
         if (left()) return;
@@ -128,7 +133,7 @@ function pushState() {
 /* Quay lại trang đang mở sẵn: lấy thay đổi từ thiết bị khác trước khi viết tiếp. */
 function pullState() {
   if (!account || syncing || Date.now() - pulledAt < 5000) return;
-  pulledAt = Date.now();
+  pulledAt = Date.now(); loadResults();
   if (isDirty()) return pushState();
   return syncing = (async () => { const who = account.id, r = await api('GET', '/state'); if (account?.id !== who || !ownsState()) return; if (r.user !== who) location.reload(); else if (r.rev !== syncRev && r.state) takeRemote(r); })()
     .catch(e => { if (e?.code === 'signed_out') location.reload(); }).finally(() => { syncing = null; });
@@ -223,9 +228,9 @@ function renderAccount() {
     + '<div class="account-grid"><div><section class="panel"><h2>' + T('Hồ sơ cá nhân') + '</h2><form id="account-form" novalidate>' + input('name', T('Họ và tên'), {value: account.name, auto: 'name', max: 80}) + roleSelect(account.role) + input('org', T('Trường hoặc đơn vị (không bắt buộc)'), {value: account.org, auto: 'organization', optional: true, max: 120}) + formError + '<button class="primary" type="submit">' + T('Lưu hồ sơ') + '</button></form></section>'
     + '<section class="panel"><h2>' + T('Đổi mật khẩu') + '</h2><p>' + T('Các thiết bị khác sẽ được đăng xuất.') + '</p><form id="password-form" novalidate><input type="text" name="username" autocomplete="username" value="' + escapeHTML(account.email) + '" hidden>' + input('current', T('Mật khẩu hiện tại'), {type: 'password', auto: 'current-password'}) + input('password', T('Mật khẩu mới'), {type: 'password', auto: 'new-password', hint: T('Từ 8 ký tự.')}) + formError + '<button class="secondary" type="submit">' + T('Đổi mật khẩu') + '</button></form></section></div>'
     + '<div><section class="panel"><h2>' + T('Cấp {n}', {n: x.level}) + ' · ' + x.rank + '</h2><div class="xp-line"><b>' + fmt(x.xp) + ' XP</b><span>' + T('Còn {n} XP để lên cấp', {n: fmt(x.next - x.xp)}) + '</span></div><div class="xp-track"><i style="width:' + x.within / 250 * 100 + '%"></i></div>' + (account.staff ? '<a class="source-link" href="admin.html">' + T('Mở trang quản trị') + '</a>' : '') + '</section>'
-    + '<section class="panel"><h2>' + T('Xóa tài khoản') + '</h2><p>' + T('Xóa vĩnh viễn tài khoản, ý tưởng và hồ sơ của bạn trên máy chủ. Không thể khôi phục.') + '</p>' + btn(T('Xóa tài khoản'), 'askDelete', 'secondary danger') + '</section></div></div>';
+    + '<section class="panel"><h2>' + T('Xóa tài khoản') + '</h2><p>' + T('Xóa vĩnh viễn tài khoản, ý tưởng và hồ sơ của bạn trên máy chủ. Không thể khôi phục. Hồ sơ đã có kết quả thẩm định chỉ giữ lại mã, các mốc thời gian, điểm chấm, số văn bản và kết quả, không còn tên và nội dung của bạn. Bài toán bạn đề xuất đã công bố vẫn giữ phần nội dung công khai, không còn đơn vị và liên hệ. Bản sao lưu trên máy chủ còn giữ dữ liệu cũ thêm một thời gian.') + '</p>' + btn(T('Xóa tài khoản'), 'askDelete', 'secondary danger') + '</section></div></div>';
 }
-const deleteModal = () => showModal('<h2>' + T('Xóa tài khoản {email}?', {email: escapeHTML(account.email)}) + '</h2><p>' + T('Toàn bộ ý tưởng và hồ sơ trên máy chủ sẽ mất và không thể khôi phục. Nhập mật khẩu để xác nhận.') + '</p><form id="delete-form" novalidate>' + input('current', T('Mật khẩu hiện tại'), {type: 'password', auto: 'current-password', prefix: 'delete-'}) + formError + '<div class="sticky-action">' + btn(T('Giữ tài khoản'), 'close', 'secondary', 'type="button"') + '<button class="primary danger" type="submit">' + T('Xóa vĩnh viễn') + '</button></div></form>');
+const deleteModal = () => showModal('<h2>' + T('Xóa tài khoản {email}?', {email: escapeHTML(account.email)}) + '</h2><p>' + T('Toàn bộ ý tưởng và hồ sơ trên máy chủ sẽ mất và không thể khôi phục. Hồ sơ đã có kết quả thẩm định chỉ giữ lại mã, các mốc thời gian, điểm chấm, số văn bản và kết quả, không còn tên và nội dung của bạn. Bài toán bạn đề xuất đã công bố vẫn giữ phần nội dung công khai, không còn đơn vị và liên hệ. Bản sao lưu trên máy chủ còn giữ dữ liệu cũ thêm một thời gian. Nhập mật khẩu để xác nhận.') + '</p><form id="delete-form" novalidate>' + input('current', T('Mật khẩu hiện tại'), {type: 'password', auto: 'current-password', prefix: 'delete-'}) + formError + '<div class="sticky-action">' + btn(T('Giữ tài khoản'), 'close', 'secondary', 'type="button"') + '<button class="primary danger" type="submit">' + T('Xóa vĩnh viễn') + '</button></div></form>');
 
 /* ---------- Thao tác ---------- */
 function requireAccount() {
