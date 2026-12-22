@@ -44,7 +44,20 @@ Script lấy mã từ commit trên `origin/main`, chạy `node --test`, sao lưu
 
 Đặt hai biến là công khai một tài khoản vào được trang quản trị cho bất kỳ ai có link.
 
-**Bắt buộc trước khi đưa kho dữ liệu chung của trang quản trị (PR 16) lên staging:** xóa hai biến khỏi `.env`, chạy `docker compose up -d`, rồi đổi mật khẩu tài khoản đó bằng liên kết từ `cli.js reset` và kiểm tra mật khẩu cũ không còn đăng nhập được. Từ lúc đó trang quản trị hiện hồ sơ và email thật của người gửi.
+Máy chủ chỉ chặn tài khoản này khi `DEMO_EMAIL` còn đặt. Gỡ biến trước thì nó thành tài khoản cán bộ thường, với mật khẩu ai cũng biết.
+
+**Bắt buộc trước khi đưa PR 16 và PR 24 lên staging**, vì từ lúc đó trang quản trị hiện hồ sơ và email thật của người gửi. Làm đúng thứ tự, trong thư mục ứng dụng trên máy chủ:
+
+```bash
+cli() { docker compose exec -T web node --disable-warning=ExperimentalWarning server/cli.js "$@" </dev/null; }
+cli staff <email> off      # 1. gỡ quyền cán bộ, có hiệu lực ngay với cả phiên đang mở
+cli reset <email>          # 2. chủ tài khoản mở liên kết, đặt mật khẩu mới; mọi phiên cũ bị đăng xuất
+```
+
+3. Xóa hai biến khỏi `.env` rồi chạy `docker compose up -d`.
+4. Kiểm tra: `/api/demo-login` trả `{}`, mật khẩu cũ không đăng nhập được, và `cli users` ghi `staff` là 0 cho tài khoản này.
+
+Chỉ cấp lại quyền cán bộ khi chủ dự án yêu cầu và cả bốn bước đã xong.
 
 ## Quay lại bản cũ
 
