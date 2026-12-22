@@ -241,7 +241,7 @@ async function copyInvite() {
 /* Trang không còn thuộc về người đã mở nó: bỏ mọi dữ liệu khỏi màn hình và bộ nhớ.
    gone: vẫn người đó nhưng mất quyền, nên đưa chữ đang gõ ra để sao lại. switched: người khác, không hiện gì của người trước.
    ended: đã đăng xuất, giữ phần chưa lưu trong bộ nhớ của tab (held), chỉ trả lại khi đúng tài khoản đó đăng nhập lại. */
-let held = null;
+let held = null, removed = false;
 const LOCKED = {
   ended: () => ['Phiên đăng nhập đã kết thúc', held.drafts.length || held.rescue ? 'Phần bạn chưa lưu được giữ tạm trong tab này. Đăng nhập lại ở tab mới bằng đúng tài khoản, rồi quay lại đây để làm tiếp.' : 'Đăng nhập lại để tiếp tục.', `<a class="btn primary" href="index.html#login/admin"${held.drafts.length || held.rescue ? ' target="_blank" rel="noopener"' : ''}>Đăng nhập lại</a>`],
   switched: () => ['Trình duyệt đang dùng tài khoản khác', 'Dữ liệu của tài khoản trước đã được xóa khỏi trang này.', '<a class="btn primary" href="admin.html">Mở lại trang</a>'],
@@ -249,7 +249,7 @@ const LOCKED = {
 };
 const joined = (...list) => list.filter(Boolean).join('\n\n');
 function lock(why, expert) {
-  const main = $('#main');
+  const main = $('#main'); removed = why === 'gone';
   main.innerHTML = ''; $('#dialog').innerHTML = ''; if ($('#dialog').open) $('#dialog').close();
   $('#nav').innerHTML = ''; $('#actor').innerHTML = ''; $('.role').hidden = true; $('.poc').textContent = ''; $('#toast').textContent = ''; $('#toast').className = '';
   const [title, text, link] = LOCKED[why](expert);
@@ -478,8 +478,8 @@ async function keepSheet() {
   const p = sheetData(f), r = await saveSheet(f); if (!r.error) return '';
   return r.error + '\n\n' + [...CRITERIA.map(k => `${k.name}: ${p['s_' + k.id] === undefined ? 'chưa chọn điểm' : p['s_' + k.id] + '/5'}\n${p['r_' + k.id]}`), 'Khuyến nghị: ' + (OUTCOME[p.recommend] || 'chưa chọn'), p.comment && 'Ý kiến khác: ' + p.comment].filter(Boolean).join('\n\n');
 }
-/* Trang đã khóa thì không hiện chữ của ai; hết phiên thì gộp vào phần đang giữ. */
-function showRescue(lost) { if (db) addRescue(lost); else if (held) held.rescue = joined(held.rescue, lost); }
+/* Hết phiên thì gộp vào phần đang giữ. Mất quyền thì vẫn là người đó nên hiện ra. Người khác thì bỏ. */
+function showRescue(lost) { if (db || removed) addRescue(lost); else if (held) held.rescue = joined(held.rescue, lost); }
 function addRescue(lost) {
   if (!lost) return;
   $('#main').insertAdjacentHTML('afterbegin', `<section class="panel"><h2>Nội dung chưa lưu được</h2><p>Sao lại nội dung dưới đây nếu bạn còn cần.</p><textarea class="rescue" readonly aria-label="Nội dung chưa lưu">${esc(lost)}</textarea><div class="row gap"><button type="button" class="btn secondary" data-act="drop-rescue">Đóng</button></div></section>`);
@@ -810,6 +810,7 @@ window.addEventListener('storage', e => {
 let lastNote = '';
 const noteOnce = m => { if (m && m !== lastNote) toast(m, true); lastNote = m; };
 async function refresh() {
+  if (covered()) return recheck();
   if (held && !document.hidden) return comeBack();
   if (!remote || !db || saving || document.hidden) return;
   try {
@@ -825,16 +826,33 @@ async function refresh() {
   } catch (e) { if (!locked()) noteOnce(explain(e)); }
 }
 setInterval(refresh, 60000);
-document.addEventListener('visibilitychange', refresh);
-/* Nút Back có thể đưa lại nguyên trang cũ từ bộ nhớ trình duyệt: ẩn trước khi rời, chỉ hiện lại khi biết vẫn đúng người. */
-const away = on => document.documentElement.classList.toggle('away', on);
-addEventListener('pagehide', () => { if (remote || held) away(true); });
-addEventListener('pageshow', async e => {
-  if (!e.persisted) return;
-  try { if (remote) { await verify(true); locked(); } else if (held) await comeBack(); }
-  finally { away(false); }
+/* Tab bị ẩn hoặc trang được nút Back đưa lại từ bộ nhớ trình duyệt: che trang từ lúc rời đi, chỉ mở khi biết vẫn đúng người.
+   Dùng hộp thoại để nằm trên mọi hộp thoại khác và trả con trỏ về đúng ô đang gõ khi mở lại. */
+const cover = $('#cover'), covered = () => document.documentElement.classList.contains('away');
+function hide(failed) {
+  cover.innerHTML = failed ? '<h2 id="cover-title">Chưa kiểm tra được phiên đăng nhập</h2><p>Nội dung được ẩn cho tới khi kết nối lại với máy chủ. Phần bạn đang gõ vẫn còn.</p><div class="row end"><button type="button" class="btn primary" id="recheck">Thử lại</button></div>' : '<h2 id="cover-title" class="soon">Đang kiểm tra phiên đăng nhập</h2>';
+  if (!cover.open) cover.showModal(); // trước khi ẩn, để trình duyệt còn nhớ ô đang gõ
+  document.documentElement.classList.add('away');
+  if (failed) { $('#recheck').onclick = recheck; $('#recheck').focus(); }
+}
+function unhide() { document.documentElement.classList.remove('away'); if (cover.open) cover.close(); }
+cover.addEventListener('cancel', e => e.preventDefault());
+cover.addEventListener('close', () => { if (covered()) cover.showModal(); }); // Esc hai lần vẫn đóng được hộp thoại
+let checking = false;
+async function recheck() {
+  if (document.hidden || checking) return;
+  if (!covered()) return refresh();
+  checking = true;
+  try {
+    if (remote) { hide(); const now = await verify(); if (!locked() && now === 'unknown') return hide(true); }
+    if (!document.hidden || !db) unhide();
+  } catch (e) { console.error(e); hide(true); } finally { checking = false; }
   refresh();
-});
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) recheck(); else if (remote) hide(); });
+addEventListener('pagehide', () => { if (remote) hide(); });
+addEventListener('pageshow', e => { if (e.persisted) recheck(); });
+addEventListener('online', recheck);
 function begin() {
   actor = pickActor(sessionStorage.getItem('admin-actor'));
   $('.role').hidden = !!remote?.expert;
