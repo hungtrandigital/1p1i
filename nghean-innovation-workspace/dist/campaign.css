@@ -109,3 +109,6 @@ body[data-account=in] .sign-in,body[data-account=in] .sign-up,body:not([data-acc
 @media(max-width:1050px){.brief{grid-template-columns:minmax(0,1fr) minmax(180px,.42fr)}.brief-who{grid-column:1/-1}.brief-board{grid-template-columns:minmax(0,1fr);gap:30px}}
 @media(max-width:640px){.brief{grid-template-columns:minmax(0,1fr);gap:12px;padding:22px 0}.brief h3{font-size:20px}.brief-ask{order:-1}.brief-facts p:first-child{display:none}.brief-lead{padding:28px 20px 26px}.brief-lead h4:before{height:20px;margin:0 -20px 22px;background-size:40px 20px}.brief-context{font-size:16px}.compact .brief h3{font-size:19px}.compact .brief-ask p{display:none}.challenge-section .section-head{display:block}.challenge-section .section-head .text-button{max-width:none;white-space:nowrap;margin-top:12px;font-size:14px}}
 @media(min-width:1600px){.challenge-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.wallet-lots{list-style:none;margin:0 0 14px;padding:0}.wallet-lots li{padding:7px 0;font-size:15px}.wallet-invite{display:grid;gap:14px;margin:4px 0 24px}.wallet-invite p{margin:0}.wallet-invite div{display:flex;gap:10px;flex-wrap:wrap}
+.wallet h3{margin:26px 0 10px}
+[aria-disabled=true]{opacity:.6;cursor:progress}

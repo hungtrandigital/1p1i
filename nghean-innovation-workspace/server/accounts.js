@@ -3,6 +3,7 @@
 const {DatabaseSync} = require('node:sqlite');
 const {randomBytes, scrypt, timingSafeEqual, createHash} = require('node:crypto');
 const {promisify} = require('node:util');
+const {Problem} = require('./problem.js'), {createCredits} = require('./credits.js');
 const scryptRaw = promisify(scrypt), MAX_HASHES = 60;
 let hashing = 0;
 /* Băm mật khẩu tốn CPU: quá nhiều yêu cầu cùng lúc thì từ chối thay vì xếp hàng không giới hạn. */
@@ -16,7 +17,6 @@ const ROLES = ['Nhà sáng tạo', 'Sinh viên', 'Giảng viên', 'Doanh nghiệ
 const COMMON = new Set(['12345678', '123456789', '1234567890', '11111111', '00000000', '88888888', 'password', 'password1', 'password123', 'matkhau1', 'matkhau123', 'qwertyui', 'qwerty123', 'abc12345', 'abcd1234', 'iloveyou', 'nghean123', 'innovationworks']);
 const SCRYPT = {N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024};
 
-class Problem extends Error { constructor(status, code) { super(code); this.status = status; this.code = code; } }
 const sha = v => createHash('sha256').update(v).digest('hex');
 const token = () => randomBytes(32).toString('base64url');
 const clean = (v, max) => typeof v === 'string' ? v.normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
@@ -31,7 +31,7 @@ async function checkPassword(pw, stored) {
   return timingSafeEqual(await scryptAsync(pw.normalize('NFKC'), salt, 32, SCRYPT), key);
 }
 
-function createAccounts(file) {
+function createAccounts(file, {now} = {}) {
   const db = new DatabaseSync(file);
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000;
   CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, role TEXT NOT NULL, org TEXT NOT NULL DEFAULT '', lang TEXT NOT NULL DEFAULT 'vi', password TEXT NOT NULL, staff INTEGER NOT NULL DEFAULT 0, consent_at TEXT NOT NULL, created_at TEXT NOT NULL);
@@ -39,6 +39,7 @@ function createAccounts(file) {
   CREATE TABLE IF NOT EXISTS resets(hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS reset_requests(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, at TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS states(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, rev INTEGER NOT NULL, data TEXT NOT NULL);`);
+  const credits = createCredits(db, now); credits.openAll();
   const get = (sql, ...a) => db.prepare(sql).get(...a), run = (sql, ...a) => db.prepare(sql).run(...a), all = (sql, ...a) => db.prepare(sql).all(...a);
   const view = u => u && {id: u.id, email: u.email, name: u.name, role: u.role, org: u.org, lang: u.lang, staff: !!u.staff, createdAt: u.created_at};
   const byEmail = email => get('SELECT * FROM users WHERE email=?', normEmail(email));
@@ -67,7 +68,7 @@ function createAccounts(file) {
   const row = id => get('SELECT * FROM users WHERE id=?', id);
 
   return {
-    db, close: () => db.close(), sessionSeconds: SESSION_DAYS * 86400,
+    db, credits, close: () => db.close(), sessionSeconds: SESSION_DAYS * 86400,
     user: t => t ? get('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.hash=? AND s.expires>?', sha(t), Date.now()) : undefined,
     view,
     async register(p) {
@@ -79,6 +80,7 @@ function createAccounts(file) {
       const now = new Date().toISOString(), id = randomBytes(12).toString('hex'), hash = await hashPassword(p.password);
       const made = run('INSERT INTO users(id,email,name,role,org,lang,password,consent_at,created_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(email) DO NOTHING', id, email, info.name, info.role, info.org, info.lang, hash, now, now);
       if (!made.changes) throw new Problem(409, 'email_taken');
+      credits.open(id);
       return {user: view(row(id)), token: open(id)};
     },
     async login(p) {

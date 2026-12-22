@@ -88,9 +88,24 @@ Trong Docker: `docker compose exec web node server/cli.js users`.
 
 Đồng bộ: hai thiết bị sửa hai ô khác nhau của cùng ý tưởng thì giữ cả hai. Nếu cả hai cùng sửa một ô thì giữ lần sửa có mốc thời gian mới hơn của ô đó.
 
-Việc còn lại của phần đồng bộ: mở hai tab, một tab sửa lúc mất mạng rồi đóng, tab kia lưu tiếp thì phần sửa của tab đã đóng có thể mất; khôi phục bản sao lưu cũ của máy chủ có thể làm thiết bị đang mở ghi đè bản mới hơn; điểm AI và lịch sử điểm không cộng gộp giữa hai thiết bị; kết quả AI của hai bước tạo trên hai thiết bị ghi đè nhau; ý tưởng đang mở có thể đổi khi tải trang; mất dòng dữ liệu trên máy chủ thì phải tải lại trang mới lưu tiếp được; dấu trang của khách không được đưa vào tài khoản đã có dữ liệu.
+Việc còn lại của phần đồng bộ: mở hai tab, một tab sửa lúc mất mạng rồi đóng, tab kia lưu tiếp thì phần sửa của tab đã đóng có thể mất; khôi phục bản sao lưu cũ của máy chủ có thể làm thiết bị đang mở ghi đè bản mới hơn; kết quả AI của hai bước tạo trên hai thiết bị ghi đè nhau; ý tưởng đang mở có thể đổi khi tải trang; mất dòng dữ liệu trên máy chủ thì phải tải lại trang mới lưu tiếp được; dấu trang của khách không được đưa vào tài khoản đã có dữ liệu.
 
 `GET /api/submissions` trả hồ sơ đã gửi và bài toán được đề xuất, chỉ cho tài khoản quản trị. Giới hạn: trang quản trị chưa đọc nguồn này, vẫn chỉ đọc hồ sơ trong trình duyệt đang mở.
+
+### Điểm AI
+
+Máy chủ giữ sổ điểm (`server/credits.js`); trình duyệt không gửi số dư lên được. Mỗi lần cộng là một lô riêng:
+
+- Tài khoản mới: 1.000 điểm, không hết hạn. Điểm nạp (mô phỏng) cũng không hết hạn.
+- Lần ghé đầu tiên trong ngày theo giờ Việt Nam khi đang đăng nhập: thêm 1.000 điểm, hết hạn đúng 7 ngày sau lúc nhận.
+- Lô sắp hết hạn được dùng trước. Gửi lại cùng một yêu cầu sau khi mất mạng không bị tính hai lần.
+- Khách dùng thử 1.000 điểm lưu trên máy; số này không chuyển vào tài khoản.
+
+API, đều là POST kèm `user`: `/api/credits/visit`, `/api/credits/spend` (`step`, `ref`), `/api/credits/topup` (`amount`, `ref`).
+
+Khi khởi động bản đầu tiên có sổ điểm, máy chủ tạo hai bảng `credit_lots`, `credit_log` và chuyển số dư cũ một lần. Số dư cũ do trình duyệt tự ghi nên chỉ chuyển tối đa 100.000 điểm; nhật ký máy chủ ghi số tài khoản bị đưa về trần. Cách deploy, sao lưu và quay lại: [deploy/README.md](deploy/README.md). Bản cũ bỏ qua hai bảng này và dùng lại số dư cũ; nâng cấp lại thì sổ điểm đã có được giữ nguyên, điểm dùng trong lúc lùi bản không bị trừ. Tab mở từ trước lúc nâng cấp vẫn tính theo cách cũ trên máy đó cho đến khi tải lại; sổ điểm không bị ảnh hưởng.
+
+Trước khi gắn AI thật hoặc thanh toán thật, cần làm hai việc: gắn mỗi lần trừ với một kết quả do máy chủ tạo ra (hiện trình duyệt tự tạo kết quả mô phỏng), và tách điểm nạp thử khỏi điểm trả tiền.
 
 ## Ngôn ngữ
 
