@@ -38,6 +38,20 @@ Script lấy mã từ commit trên `origin/main`, chạy `node --test`, sao lưu
 - Bản đang chạy: file `DEPLOYED` trong thư mục ứng dụng trên máy chủ.
 - Máy chạy script cần khóa SSH và `git config staging.ssh <user@host>`. Địa chỉ máy chủ không ghi trong repo.
 
+- `deploy/staging.sh --check` chỉ so trang thật với bản đang chạy, không đổi gì. Dùng sau khi sửa `.env`.
+
+## Địa chỉ quản trị riêng
+
+`STAFF_URL` trong `.env` là địa chỉ riêng của trang quản trị và chuyên gia, ví dụ `https://admin-stg-1p1ip.prismate.online`, không có `/` cuối. Để trống thì trang admin nằm chung với cổng như trước. Cùng container, cùng cơ sở dữ liệu.
+
+Bật theo thứ tự:
+
+1. Deploy bản máy chủ đã hiểu `STAFF_URL`.
+2. Trên Cloudflare, trong tunnel đang phục vụ cổng, thêm public hostname trỏ tới đúng dịch vụ của cổng (`http://127.0.0.1:18171`), không đặt HTTP Host Header: máy chủ phân biệt hai địa chỉ bằng Host.
+3. Thêm `STAFF_URL` vào `.env`, chạy `docker compose up -d`, rồi `deploy/staging.sh --check`.
+
+Tắt: xóa biến, chạy `docker compose up -d`, rồi `--check`. Script đọc `STAFF_URL` từ container đang chạy. Khi có biến này, script kiểm thêm: file `admin*` ở cổng phải chuyển sang địa chỉ quản trị, khách ở địa chỉ quản trị phải bị chuyển về một trang cũng ở đó, và khung tài khoản xem thử chỉ có ở địa chỉ quản trị.
+
 ## Tài khoản xem thử trên staging
 
 `DEMO_EMAIL` và `DEMO_PASSWORD` nằm trong file `.env` ở thư mục ứng dụng trên máy chủ (quyền 600), không nằm trong repo. Script deploy không đọc hay ghi file này. Sửa `.env` xong thì chạy `docker compose up -d`.

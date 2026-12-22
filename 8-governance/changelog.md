@@ -4,6 +4,7 @@ For each change, record the date, reason, affected paths, and verification.
 
 | Date | Change | Verification |
 |---|---|---|
+| 2026-12-22 | Prepared `nghean-innovation-workspace/deploy/` for a separate staff address (`STAFF_URL`, off by default) and added `staging.sh --check`, which compares the live site without changing it. | `--check` against staging; two-address mode against a local fake server, one correct and four broken setups |
 | 2026-12-22 | `nghean-innovation-workspace` server: a folder address without its final slash, such as `/version2`, now redirects to the page instead of returning 404. | `node --test`; opened `/version2` in a browser |
 | 2026-12-22 | Expert account edge cases in `nghean-innovation-workspace`: an expert's own conflict statement hides the case and can be resent safely; only one `via` value is accepted. | `node --test`; reviewer's script; each new rule removed once to confirm a test fails |
 | 2026-12-22 | Expert account follow-ups in `nghean-innovation-workspace`: withdrawn or recused assignments no longer hide a submitted review, staff cannot set `via`, clearer message for accounts without access to the review page. | `node --test`; each new rule removed once to confirm a test fails |
