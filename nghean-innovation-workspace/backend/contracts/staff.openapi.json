@@ -38,6 +38,7 @@
           "type": "string",
           "minLength": 3,
           "maxLength": 254,
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$",
           "description": "Email, số điện thoại hoặc tên ngắn (3 đến 30 ký tự không dấu, bắt đầu bằng chữ). Không phân biệt hoa thường"
          },
          "password": {
@@ -1487,7 +1488,8 @@
       "required": false,
       "schema": {
        "type": "string",
-       "maxLength": 100
+       "maxLength": 100,
+       "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
       }
      },
      {
@@ -3737,6 +3739,7 @@
       "schema": {
        "type": "string",
        "maxLength": 100,
+       "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
        "description": "Tìm trong mã, tên, tác giả"
       }
      },
@@ -4219,6 +4222,7 @@
       "schema": {
        "type": "string",
        "maxLength": 100,
+       "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
        "description": "Tìm trong mã, tên, tác giả"
       }
      }
@@ -10904,7 +10908,9 @@
            ],
            "properties": {
             "criterion": {
-             "type": "string"
+             "type": "string",
+             "maxLength": 100,
+             "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
             },
             "score": {
              "anyOf": [
@@ -11135,7 +11141,9 @@
            ],
            "properties": {
             "criterion": {
-             "type": "string"
+             "type": "string",
+             "maxLength": 100,
+             "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
             },
             "score": {
              "type": "integer",
@@ -11621,7 +11629,8 @@
       "required": false,
       "schema": {
        "type": "string",
-       "maxLength": 100
+       "maxLength": 100,
+       "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
       }
      },
      {
@@ -12714,6 +12723,7 @@
           "type": "string",
           "minLength": 3,
           "maxLength": 254,
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$",
           "description": "Email, số điện thoại hoặc tên ngắn (3 đến 30 ký tự không dấu, bắt đầu bằng chữ). Không phân biệt hoa thường"
          }
         },
@@ -12915,6 +12925,7 @@
             "type": "string",
             "minLength": 3,
             "maxLength": 254,
+            "pattern": "^[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$",
             "description": "Email, số điện thoại hoặc tên ngắn (3 đến 30 ký tự không dấu, bắt đầu bằng chữ). Không phân biệt hoa thường"
            },
            {
@@ -14469,7 +14480,8 @@
       "required": false,
       "schema": {
        "type": "string",
-       "maxLength": 100
+       "maxLength": 100,
+       "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
       }
      },
      {
@@ -15942,7 +15954,8 @@
       "required": false,
       "schema": {
        "type": "string",
-       "maxLength": 60
+       "maxLength": 60,
+       "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
       }
      },
      {
@@ -15960,7 +15973,8 @@
       "required": false,
       "schema": {
        "type": "string",
-       "maxLength": 30
+       "maxLength": 30,
+       "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
       }
      },
      {
@@ -18615,7 +18629,9 @@
            ],
            "properties": {
             "criterion": {
-             "type": "string"
+             "type": "string",
+             "maxLength": 100,
+             "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
             },
             "score": {
              "anyOf": [
@@ -18730,7 +18746,9 @@
            ],
            "properties": {
             "criterion": {
-             "type": "string"
+             "type": "string",
+             "maxLength": 100,
+             "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
             },
             "score": {
              "type": "integer",
@@ -19276,7 +19294,9 @@
        ],
        "properties": {
         "criterion": {
-         "type": "string"
+         "type": "string",
+         "maxLength": 100,
+         "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
         },
         "score": {
          "type": "integer",

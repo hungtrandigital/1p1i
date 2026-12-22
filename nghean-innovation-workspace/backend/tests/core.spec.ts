@@ -48,10 +48,10 @@ test('địa chỉ để đếm thử sai', () => {
 test('đoạn văn: nhiều dòng được, ký tự ép chiều chữ, NUL và nửa cặp thay thế thì không; không ô chữ nào bị bỏ sót', () => {
   for (const ok of ['Đoạn một\n\n\tĐoạn hai\r\n- ý 👩\u200d🔬', 'Dán từ web\u200b\u00a0', '']) assert.equal(Value.Check(M.text(100), ok), true, JSON.stringify(ok)); for (const c of [0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069, 0, 0xd800, 0xdfff]) assert.equal(Value.Check(M.text(100), 'A' + String.fromCharCode(c) + 'B'), false, c.toString(16));
   assert.deepEqual([Value.Check(words, 'x'.repeat(9)), Value.Check(words, 'x'.repeat(10)), Value.Check(words, 'mười ký tự\u202e')], [false, true, false]);
-  /* Ô được phép không có mẫu: máy chủ chuẩn hóa hoặc băm trước khi dùng, hoặc phải trùng một mã có sẵn. */
-  const own = ['login', 'password', 'current', 'next', 'phone', 'token', 'criterion'], loose: string[] = [];
+  /* Ô được phép không có mẫu: máy chủ chuẩn hóa hoặc băm trước khi dùng; con trỏ thì decodeCursor kiểm. */
+  const own = ['password', 'current', 'next', 'phone', 'token', 'cursor'], loose: string[] = [];
   const walk = (s: Record<string, unknown> | undefined, name: string, at: string) => { if (!s || typeof s !== 'object') return; if (s.type === 'string' && !s.enum && !s.format && !s.pattern && !own.includes(name)) loose.push(at); for (const [k, v] of Object.entries(s.properties ?? {})) walk(v as never, k, at + '.' + k); if (s.items) walk(s.items as never, name, at + '[]'); for (const v of (s.anyOf as never[]) ?? []) walk(v, name, at); };
-  for (const [app, R] of Object.entries({STAFF, PORTAL})) for (const [n, r] of Object.entries(R)) walk((r as {body?: never}).body, '', app + '.' + n); assert.deepEqual(loose, []);
+  for (const [app, R] of Object.entries({STAFF, PORTAL})) for (const [n, r] of Object.entries(R)) for (const part of ['body', 'query', 'params'] as const) walk((r as {[k in typeof part]?: never})[part], '', app + '.' + n + '.' + part); assert.deepEqual(loose, []);
 });
 test('chữ tổ hợp được đưa về NFC trước khi kiểm: tiêu đề 300 chữ là 300 chữ', () => {
   const check = validator(obj({content: CaseContent}), 'body'), body = (title: string) => ({content: Object.fromEntries(Object.keys(CaseContent.properties).map(k => [k, k === 'title' ? title : '']))}), nfd = 'ệ'.normalize('NFD'); assert.equal(nfd.length, 3);

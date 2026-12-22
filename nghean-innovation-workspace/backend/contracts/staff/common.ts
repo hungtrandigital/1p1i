@@ -12,6 +12,6 @@ export const StaffRole = Type.Enum(M.keys(ROLES).filter(r => r !== 'visitor' && 
 export const PasswordIssue = obj({how: Type.Enum(['issued', 'reissued', 'invite', 'reset', 'self'], {description: 'issued, reissued: cán bộ cấp nên từng biết mật khẩu; còn lại: người dùng tự đặt'}), by: Ref, at: Time});
 export const RoundState = M.oneOf(S.ROUND_STATES), Decision = obj({outcome: M.Outcome, ref: orNull(Type.String()), reason: orNull(Type.String()), authorNote: orNull(Type.String()), by: Ref, at: Time, corrected: Type.Boolean(), samePerson: Type.Boolean({description: 'Người quyết định cũng là người lập biên bản này'})});
 export const Criterion = obj({id: Type.String({pattern: '^[a-z_]{2,30}$'}), name: line(100), description: M.text(500), weight: Type.Integer({minimum: 0, maximum: 100})});
-export const Score = obj({criterion: Type.String(), score: Type.Integer({minimum: 0, maximum: 5}), reason: orNull(Type.String())});
+export const Score = obj({criterion: M.text(100), score: Type.Integer({minimum: 0, maximum: 5}), reason: orNull(Type.String())});
 export const cmd = {method: 'POST', key: true, params: Id, status: 200} as const;
 export const get = {method: 'GET', status: 200} as const, make = {method: 'POST', key: true, status: 201} as const;
