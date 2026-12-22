@@ -55,9 +55,10 @@ cli reset <email>          # 2. chủ tài khoản mở liên kết, đặt mậ
 ```
 
 3. Xóa hai biến khỏi `.env` rồi chạy `docker compose up -d`.
-4. Kiểm tra: `/api/demo-login` trả `{}`, mật khẩu cũ không đăng nhập được, và `cli users` ghi `staff` là 0 cho tài khoản này.
+4. Dọn nội dung người xem đã gửi thử, **trước khi deploy PR 24**. Nếu để lại, chúng vào bảng nhận hồ sơ thật ở lần khởi động đầu của PR 24 hoặc lần lưu kế tiếp. Cách chắc chắn sạch là chủ tài khoản đăng nhập, xóa tài khoản trên trang Tài khoản rồi đăng ký lại. Đây là xóa vĩnh viễn: phải hỏi chủ dự án trước và để họ chép lại ý tưởng muốn giữ. Bước này đi sau bước 3 vì máy chủ không cho xóa tài khoản khi `DEMO_EMAIL` còn đặt.
+5. Kiểm tra: `/api/demo-login` trả `{}`, mật khẩu cũ không đăng nhập được, và `cli users` ghi `staff` là 0 cho tài khoản này.
 
-Chỉ cấp lại quyền cán bộ khi chủ dự án yêu cầu và cả bốn bước đã xong.
+Chỉ cấp lại quyền cán bộ khi chủ dự án yêu cầu và cả năm bước đã xong.
 
 ## Quay lại bản cũ
 
