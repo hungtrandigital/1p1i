@@ -154,5 +154,5 @@ html.dong .hanh-than{display:block}html.dong .san{height:46svh;z-index:2;backgro
 .dong-ghim{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:var(--le);scrollbar-width:none;padding-bottom:64px}.vung{position:relative;flex:0 0 82vw;scroll-snap-align:start}.vung-anh{aspect-ratio:3/4.4;border-radius:64px 14px}.vung:nth-of-type(even) .vung-anh{border-radius:14px 64px}.vung picture{display:block;height:100%}.vung img{height:100%;width:116%;max-width:none;object-fit:cover}
 html.dong .dem{display:block;position:absolute;inset:0;background:#070d2b}
 .cac-tam{display:grid;grid-template-columns:1fr}.tam:nth-child(n){margin-top:0;margin-bottom:0}.js .tam-than{min-height:360px}.tam canvas{height:170px}
-.vai-hinh{max-height:none}.theo span:last-child{font-size:14px}.de .chi{display:none}.bao{font-size:15px;line-height:1.45}}
+.vai-hinh{max-height:none}.theo span:last-child{font-size:14px}.chi{top:-56px;height:116px}.bao{font-size:15px;line-height:1.45}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before{transition:none!important}}
