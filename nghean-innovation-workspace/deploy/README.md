@@ -93,7 +93,7 @@ install -m 600 "$b/innovationworks.db" data/innovationworks.db
 docker compose start web
 ```
 
-Kiểm tra `/healthz` và đăng nhập thử. Chưa xóa `data/before-restore-*` cho tới khi chắc chắn không cần nữa.
+Kiểm tra `/healthz` và đăng nhập thử. Báo mọi cán bộ tải lại trang quản trị đang mở: trang chưa tải lại có thể vẫn hiện nội dung hồ sơ trước lúc khôi phục. Chưa xóa `data/before-restore-*` cho tới khi chắc chắn không cần nữa.
 
 ### Đã diễn tập ngày 22/12/2026
 
