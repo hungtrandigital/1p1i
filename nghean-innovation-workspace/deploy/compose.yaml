@@ -11,6 +11,8 @@ services:
       TRUST_PROXY: "1"
       DB_FILE: /data/innovationworks.db
       SITE_URL: https://stg-1p1ip.prismate.online
+      # Địa chỉ quản trị riêng, đặt trong .env. Trống: trang admin nằm chung với cổng.
+      STAFF_URL: ${STAFF_URL:-}
       DEMO_EMAIL: ${DEMO_EMAIL:-}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
     ports:
