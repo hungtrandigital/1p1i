@@ -43,9 +43,11 @@ export function CommandForm<T>({command: c, tone = 'primary', dialog = false, pa
   const named = (keys: string[]) => keys.map(k => fields.find(f => f.name === k)?.label).filter(Boolean).join(', ');
   useEffect(() => {
     const d = drafts.get(c.id); if (!d || d.pending || saving) return;
-    /* Trang vừa tự lấy bản khác của thứ đang được ký: dấu xác nhận cũ là cho bản cũ. Bỏ dấu và nói rõ, chữ đã gõ thì giữ. */
-    if (d.at.basis?.length && c.basis?.length && d.at.basis.join() !== c.basis.join()) {
-      drafts.set(c.id, {...d, at, note: [c.staleNote, fields.some(f => f.kind === 'agree' && d.values[f.name]) && 'Hãy đánh dấu xác nhận lại.'].filter(Boolean).join(' '), values: {...d.values, ...Object.fromEntries(fields.filter(f => f.kind === 'agree').map(f => [f.name, '']))}}); return;
+    /* Thứ đang được ký vừa đổi, hoặc giờ mới tải được: dấu xác nhận cũ không còn đúng. Bỏ dấu và nói rõ, chữ đã gõ thì giữ.
+       So cả version: danh sách phiếu mới có thể tới trước version mới của vòng, nên chỉ so căn cứ thì giữ lại version cũ. */
+    if (c.basis?.length && (d.at.basis?.join() !== c.basis.join() || d.at.version !== at.version)) {
+      const signs = fields.filter(f => f.kind === 'agree' && d.values[f.name]), had = !!d.at.basis?.length;
+      drafts.set(c.id, {...d, at, note: signs.length ? [c.staleNote, 'Hãy đánh dấu xác nhận lại.'].filter(Boolean).join(' ') : d.note ?? (had ? c.staleNote : undefined), values: {...d.values, ...Object.fromEntries(signs.map(f => [f.name, '']))}}); return;
     }
     /* Lựa chọn không còn trong danh sách thì không bỏ chọn được, nên phải tự bỏ và nói rõ. */
     for (const f of fields) if (f.kind === 'checks' && f.options) {
