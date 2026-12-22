@@ -144,7 +144,7 @@ check() {
   x=$(docker ps -q --filter "label=com.docker.compose.project=$(get PROJECT)" | xargs docker inspect -f '{{$n := index .Config.Labels "com.docker.compose.service"}}{{range $p, $l := .NetworkSettings.Ports}}{{range $l}}{{$n}} {{.HostIp}}:{{.HostPort}} {{$p}}{{"\n"}}{{end}}{{end}}{{if eq .HostConfig.NetworkMode "host"}}{{$n}} dùng mạng của máy chủ{{"\n"}}{{end}}' | sed '/^$/d' | sort)
   [ "$x" = "$(printf '%s\n' "web 127.0.0.1:$(get PORTAL_PORT) 8081/tcp" "web 127.0.0.1:$(get STAFF_PORT) 8082/tcp" | sort)" ] || no "cổng mở trên máy chủ khác thiết kế: $(tr '\n' ';' <<<"$x")"
   for a in "portal-web portal web" "staff-web staff web" "portal-db db portal" "staff-db db staff" "edge web" "out staff" "scan staff" "signatures"; do # lệnh run giữ khóa nên không có container tool lúc kiểm
-    [ -z "$(docker compose ps -q clamav)" ] || case $a in scan*) a="scan clamav staff";; signatures) a="signatures clamav";; esac
+    [ -z "$(dc ps -q clamav)" ] || case $a in scan*) a="scan clamav staff";; signatures) a="signatures clamav";; esac
     x=$(docker network inspect -f '{{range .Containers}}{{.Name}}{{"\n"}}{{end}}' "$(get PROJECT)_${a%% *}" 2>/dev/null | sed "/^$/d; s/^$(get PROJECT)-//; s/-1$//" | sort | xargs || true) # mạng chưa có thì coi như trống
     [ "$a" = "${a%% *}${x:+ $x}" ] || no "mạng ${a%% *} có: $x"
   done
