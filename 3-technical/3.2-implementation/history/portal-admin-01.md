@@ -71,3 +71,12 @@
 - Tests: `tests/admin-core.test.js` 25/25. Browser: add, edit, duplicate warning, assign, switch to the new expert, submit a review, pause, view as authority, technical admin and expert, CSV content, older store, 375px.
 - Two-way link: drafted outside the repository, waiting for the server API and review. The expert list travels inside the shared store, so the agreed API does not change.
 - Deployment: live on stg-1p1ip.prismate.online, 2026-12-22; both new buttons checked there.
+
+## Checkpoint 2026-12-22: expert workspace
+
+- Done: expert routes `#work`, `#done`, `#me`; scoring view in `viewSheet`; `readSheet` is the single check for both the review step and `submitReview`; `expertTasks`, `sheetProgress`; self pause and resume (`own` commands); drafts carry `draftAt` and are saved when leaving the sheet.
+- Files: `dist/admin.js`, `dist/admin-core.js`, `dist/admin.css`, `tests/admin-core.test.js`, `README.md`.
+- Tests: `node --test` 60/60. Browser at 1440 and 375 px: draft, validation focus, review step, send, pause, empty state, direct links to unassigned cases, coordinator and authority pages.
+- Problem `context` paragraphs (` // `): the admin page neither stores nor shows this field, so no change was needed.
+- Not done: real expert accounts. The role switcher is still a simulation; staff access opens every role.
+- Deployment: not yet.
