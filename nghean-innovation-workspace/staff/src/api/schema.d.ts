@@ -2159,7 +2159,22 @@ export interface components {
                 /** Format: date-time */
                 savedAt: string;
             } | null;
-            review: components["schemas"]["Review"] | null;
+            review: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {unknown} */
+                channel: "account" | "paper";
+                recommend: ("approved" | "improve" | "rejected") | null;
+                total: number | null;
+                scores: {
+                    criterion: string;
+                    score: number;
+                    reason: string | null;
+                }[];
+                comment: string | null;
+                /** Format: date-time */
+                submittedAt: string;
+            } | null;
             /** @description Mã lệnh người gọi làm được lúc này */
             actions: string[];
         };
@@ -9443,7 +9458,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Expert"];
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {unknown} */
+                        status: "active" | "paused";
+                        pausedBy: ("self" | "staff") | null;
+                        /** @description Chỉ tính hồ sơ người gọi xem được */
+                        openAssignments: number;
+                        /** @description Số phiên bản đang xem; lệch thì 409 version_conflict */
+                        version: number;
+                    };
                 };
             };
             /** @description `unauthenticated`, `account_suspended` */
@@ -9514,7 +9539,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Expert"];
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {unknown} */
+                        status: "active" | "paused";
+                        pausedBy: ("self" | "staff") | null;
+                        /** @description Chỉ tính hồ sơ người gọi xem được */
+                        openAssignments: number;
+                        /** @description Số phiên bản đang xem; lệch thì 409 version_conflict */
+                        version: number;
+                    };
                 };
             };
             /** @description `invalid_request`, `idempotency_required` */

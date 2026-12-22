@@ -5,7 +5,7 @@ import {Id, obj, pageOf, paging, routes, Uuid, Version} from '../route.ts';
 import * as S from '../states.ts';
 import {PasswordIssue, Reason, V, cmd, get, line, make, opt, orNull} from './common.ts';
 
-/* email, phone, account, login, password chỉ hiện cho người có `expert.manage` và chính chuyên gia đó; người khác nhận null. */
+/* email, phone, account, login, password chỉ hiện cho người có `expert.manage`; người khác nhận null. Chuyên gia xem tình trạng của mình ở MyAvailability. */
 export const Expert = obj({id: Uuid, name: Type.String(), title: Type.String(), org: Type.String(), field: Type.String(), sectors: Type.Array(M.Sector), email: orNull(M.Email), phone: orNull(Type.String()), status: Type.Enum(['active', 'paused']), pausedBy: orNull(Type.Enum(['self', 'staff'])), pauseReason: orNull(Type.String()), openAssignments: Type.Integer({minimum: 0, description: 'Chỉ tính hồ sơ người gọi xem được'}),
   account: orNull(Type.Enum(['none', 'invited', 'expired', 'linked', 'suspended'])), login: orNull(Type.String()), password: orNull(PasswordIssue), actions: Type.Array(Type.Enum([...S.EXPERT_ACTIONS]), {description: 'Tên lệnh (operationId) người gọi làm được lúc này'}), version: Version});
 export const ExpertInput = {name: line(160), title: M.lineOrEmpty(160), org: M.lineOrEmpty(160), field: M.lineOrEmpty(160), sectors: Type.Array(M.Sector, {minItems: 1, uniqueItems: true}), email: orNull(M.Email), phone: orNull(M.Phone)};

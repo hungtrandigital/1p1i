@@ -41,3 +41,4 @@ dialog .row.end{margin-top:18px}dialog h2{font-size:19px}.rescue{min-height:120p
 .help a{font-weight:600;white-space:nowrap}
 /* Hộp thoại đang mở nằm ở lớp trên cùng nên không theo visibility của body: phải che riêng. */
 .away dialog:not(#cover),.away dialog:not(#cover) *,.away #toast{visibility:hidden!important}
+.veiled{color:transparent!important;caret-color:transparent}.veiled::selection{color:transparent;background:transparent}

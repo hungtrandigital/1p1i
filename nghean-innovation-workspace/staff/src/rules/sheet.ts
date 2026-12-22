@@ -25,6 +25,8 @@ type Io = {save(version: number, values: Values): Promise<Task>; load(): Promise
 /* theirs: ô mà máy khác lưu một nội dung khác, chờ người dùng chọn. Chưa chọn thì không lưu, để không đè chữ của bên nào. */
 export type SheetState = {values: Values; status: 'saved' | 'dirty' | 'saving' | 'failed' | 'clash'; note: string; problem: string; theirs: Values};
 const LOST = ['unauthenticated', 'account_suspended', 'account_changed', 'mfa_required'], isOpen = (t: Task) => !t.review && t.live && t.state === 'accepted';
+/* Gốc giả cho ô đang chờ chọn: khác mọi chữ gõ được, nên mở lại trang thì ô đó vẫn là xung đột. */
+const UNDECIDED = '\u0000';
 const pick = (v: Values, keys: string[]): Values => Object.fromEntries(keys.map(k => [k, v[k] ?? '']));
 /* Giữ phiếu đang chấm và tự lưu lên máy chủ. Mỗi lần chỉ một yêu cầu; gõ tiếp trong lúc lưu thì lưu thêm lần nữa. */
 export class Sheet {
@@ -39,7 +41,7 @@ export class Sheet {
   get version() { return this.#version; }
   get dirty() { return !same(this.#state.values, this.#base); }
   get #rest(): SheetState['status'] { return Object.keys(this.#state.theirs).length ? 'clash' : this.#running ? 'saving' : this.dirty ? 'dirty' : 'saved'; }
-  #set(x: Partial<SheetState>) { this.#state = {...this.#state, ...x}; this.#io.keep(this.dirty ? this.#state.values : null, this.#base); for (const f of this.#listeners) f(); }
+  #set(x: Partial<SheetState>) { this.#state = {...this.#state, ...x}; this.#io.keep(this.dirty ? this.#state.values : null, {...this.#base, ...Object.fromEntries(Object.keys(this.#state.theirs).map(k => [k, UNDECIDED]))}); for (const f of this.#listeners) f(); }
   change(name: string, value: string) { this.#set({values: {...this.#state.values, [name]: value}, note: ''}); this.#set({status: this.#rest}); }
   choose(name: string, mine: boolean) { const {[name]: other = '', ...theirs} = this.#state.theirs; this.#set({theirs, note: '', ...(!mine && {values: {...this.#state.values, [name]: other}})}); this.#set({status: this.#rest}); }
   /* Bản mới từ máy chủ: phiếu có thể đã được chấm tiếp, hoặc nộp rồi, ở máy khác. */
