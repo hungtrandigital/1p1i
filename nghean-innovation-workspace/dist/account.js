@@ -218,7 +218,7 @@ async function showInvite() {
 }
 async function acceptInvite(button) {
   const box = document.getElementById('invite'), error = box.querySelector('.form-error'); button.disabled = true; error.hidden = true;
-  try { const {user} = await api('POST', '/expert-invites/accept', {token: sessionStorage.getItem(INVITE_KEY), user: account.id}); account = user; sessionStorage.removeItem(INVITE_KEY); box.innerHTML = inviteDone(); box.querySelector('a').focus(); }
+  try { const {user} = await api('POST', '/expert-invites/accept', {token: sessionStorage.getItem(INVITE_KEY), user: account.id}); account = user; sessionStorage.removeItem(INVITE_KEY); box.innerHTML = inviteDone(); location.href = 'admin.html'; }
   catch (e) {
     if (['account_changed', 'signed_out'].includes(e.code)) return location.reload();
     if (['offline', 'too_many', 'server'].includes(e.code) || !e.code) { error.textContent = e.code === 'offline' ? T('Chưa kết nối được máy chủ. Hãy thử lại.') : errorText(e.code || 'server'); error.hidden = false; button.disabled = false; } else showInvite();
@@ -293,6 +293,7 @@ async function enter(user) { try { return await useAccount(user); } catch (e) { 
 async function signedIn(user, message) {
   accountsDown = false;
   const drafts = await enter(user), next = sessionStorage.getItem(NEXT_KEY); sessionStorage.removeItem(NEXT_KEY);
+  if (user.expert && !next) { location.href = 'admin.html'; return; } // chuyên gia vào thẳng việc của mình
   notify(drafts ? T('Đã đưa {n} ý tưởng nháp trên máy này vào tài khoản.', {n: drafts}) : message);
   go(next || 'home');
 }

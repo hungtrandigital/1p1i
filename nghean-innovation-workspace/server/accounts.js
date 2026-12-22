@@ -108,7 +108,7 @@ function createAccounts(file, {now, demoEmail} = {}) {
       run('DELETE FROM sessions WHERE user_id=?', user.id); run('DELETE FROM resets WHERE user_id=?', user.id);
       return open(user.id);
     },
-    async remove(user, p) { await confirm(user, p.password); db.exec('BEGIN IMMEDIATE'); try { run('DELETE FROM users WHERE id=?', user.id); admin.forget(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); admin.reset(); throw e; } sweepLog(); },
+    async remove(user, p) { await confirm(user, p.password); db.exec('BEGIN IMMEDIATE'); try { experts.drop(user.id); run('DELETE FROM users WHERE id=?', user.id); admin.forget(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); admin.reset(); throw e; } sweepLog(); },
     requestReset(email) {
       const u = byEmail(email);
       if (u) run('INSERT INTO reset_requests VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET at=excluded.at', u.id, new Date().toISOString());

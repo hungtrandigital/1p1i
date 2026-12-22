@@ -28,7 +28,8 @@ const toReview = d => ({scores: Object.fromEntries(CRITERIA.map(k => [k, {score:
 
 function createExperts(db, admin, {now = Date.now, isDemo = () => false} = {}) {
   db.exec(`CREATE TABLE IF NOT EXISTS expert_accounts(expert_id TEXT PRIMARY KEY, user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE, linked_at TEXT NOT NULL);
-  CREATE TABLE IF NOT EXISTS expert_invites(expert_id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL, created_at TEXT NOT NULL, created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE);
+  CREATE TABLE IF NOT EXISTS expert_invites(expert_id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL, created_at TEXT NOT NULL, created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, revoked INTEGER NOT NULL DEFAULT 0);
+  CREATE TABLE IF NOT EXISTS expert_unlinks(expert_id TEXT PRIMARY KEY, at TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS expert_drafts(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, case_id TEXT NOT NULL, sheet TEXT NOT NULL, at TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(user_id,case_id));`);
   const get = (sql, ...a) => db.prepare(sql).get(...a), run = (sql, ...a) => db.prepare(sql).run(...a), all = (sql, ...a) => db.prepare(sql).all(...a);
   const iso = () => new Date(now()).toISOString(), linkOf = userId => get('SELECT expert_id FROM expert_accounts WHERE user_id=?', userId)?.expert_id;
@@ -127,7 +128,7 @@ function createExperts(db, admin, {now = Date.now, isDemo = () => false} = {}) {
   /* ---------- Lời mời ---------- */
   const known = id => { const e = typeof id === 'string' && personIn(admin.read().state, id); if (!e) throw new Problem(404, 'expert'); return e; };
   function invited(token) {
-    const i = get('SELECT i.* FROM expert_invites i JOIN users u ON u.id=i.created_by WHERE i.hash=? AND i.expires>? AND u.staff=1', sha(str(token)), now()), person = i && personIn(admin.read().state, i.expert_id);
+    const i = get('SELECT i.* FROM expert_invites i JOIN users u ON u.id=i.created_by WHERE i.hash=? AND i.expires>? AND i.revoked=0 AND u.staff=1', sha(str(token)), now()), person = i && personIn(admin.read().state, i.expert_id);
     if (!person || get('SELECT 1 FROM expert_accounts WHERE expert_id=?', i.expert_id)) throw new Problem(400, 'invite_link');
     return {id: i.expert_id, person, expiresAt: new Date(i.expires).toISOString()};
   }
@@ -136,7 +137,11 @@ function createExperts(db, admin, {now = Date.now, isDemo = () => false} = {}) {
     if (user.staff) throw new Problem(403, 'staff_account');
     if (linkOf(user.id)) throw new Problem(409, 'already_expert');
   }
-  const unlink = userId => { run('DELETE FROM expert_drafts WHERE user_id=?', userId); return run('DELETE FROM expert_accounts WHERE user_id=?', userId).changes > 0; };
+  function unlink(userId) {
+    const id = linkOf(userId); if (!id) return false;
+    run('INSERT INTO expert_unlinks VALUES(?,?) ON CONFLICT(expert_id) DO UPDATE SET at=excluded.at', id, iso());
+    run('DELETE FROM expert_drafts WHERE user_id=?', userId); run('DELETE FROM expert_accounts WHERE user_id=?', userId); return true;
+  }
 
   return {
     idOf: user => user.staff || isDemo(user.email) ? undefined : linkOf(user.id),
@@ -145,11 +150,11 @@ function createExperts(db, admin, {now = Date.now, isDemo = () => false} = {}) {
     invite: (user, id) => tx(() => {
       const e = known(id); if (get('SELECT 1 FROM expert_accounts WHERE expert_id=?', id)) throw new Problem(409, 'expert_linked');
       const token = randomBytes(32).toString('base64url'), expires = now() + INVITE_DAYS * 864e5;
-      run('INSERT INTO expert_invites VALUES(?,?,?,?,?) ON CONFLICT(expert_id) DO UPDATE SET hash=excluded.hash,expires=excluded.expires,created_at=excluded.created_at,created_by=excluded.created_by', id, sha(token), expires, iso(), user.id);
+      run('INSERT INTO expert_invites(expert_id,hash,expires,created_at,created_by) VALUES(?,?,?,?,?) ON CONFLICT(expert_id) DO UPDATE SET hash=excluded.hash,expires=excluded.expires,created_at=excluded.created_at,created_by=excluded.created_by,revoked=0', id, sha(token), expires, iso(), user.id);
       admin.apply(user, (_, log) => log('coord', id, str(e.name), 'Tạo lời mời tài khoản'));
       return {token, expiresAt: new Date(expires).toISOString()};
     }),
-    revoke: (user, id) => tx(() => { const e = known(id); if (run('DELETE FROM expert_invites WHERE expert_id=?', id).changes) admin.apply(user, (_, log) => log('coord', id, str(e.name), 'Thu hồi lời mời tài khoản')); return {ok: true}; }),
+    revoke: (user, id) => tx(() => { const e = known(id); if (run('UPDATE expert_invites SET revoked=1 WHERE expert_id=? AND revoked=0 AND expires>?', id, now()).changes) admin.apply(user, (_, log) => log('coord', id, str(e.name), 'Thu hồi lời mời tài khoản')); return {ok: true}; }),
     unlink: (user, id) => tx(() => {
       const e = known(id), row = get('SELECT user_id FROM expert_accounts WHERE expert_id=?', id);
       if (row && unlink(row.user_id)) admin.apply(user, (_, log) => log('coord', id, str(e.name), 'Gỡ liên kết tài khoản'));
@@ -158,7 +163,7 @@ function createExperts(db, admin, {now = Date.now, isDemo = () => false} = {}) {
     check(user, token) { const i = invited(token); if (!user) return {expiresAt: i.expiresAt}; mayJoin(user); return {expiresAt: i.expiresAt, expert: {name: str(i.person.name), org: str(i.person.org)}}; },
     accept: (user, token) => tx(() => {
       const i = invited(token); mayJoin(user);
-      run('INSERT INTO expert_accounts VALUES(?,?,?)', i.id, user.id, iso()); run('DELETE FROM expert_invites WHERE expert_id=?', i.id);
+      run('INSERT INTO expert_accounts VALUES(?,?,?)', i.id, user.id, iso()); for (const x of ['expert_invites', 'expert_unlinks']) run('DELETE FROM ' + x + ' WHERE expert_id=?', i.id);
       admin.apply(user, (state, log) => {
         log(i.id, i.id, str(i.person.name), 'Nhận lời mời tài khoản');
         for (const c of state.cases) for (const a of list(c.assignments)) if (a.expert === i.id) {
@@ -168,16 +173,18 @@ function createExperts(db, admin, {now = Date.now, isDemo = () => false} = {}) {
       });
     }),
     accounts() {
-      const {state} = admin.read(), out = new Map(), at = id => out.get(id) || out.set(id, {expert: id, account: null, emailDiffers: false, linkedAt: null, invite: null}).get(id);
+      const {state} = admin.read(), out = new Map(), at = id => out.get(id) || out.set(id, {expert: id, account: null, emailDiffers: false, linkedAt: null, unlinkedAt: null, invite: null}).get(id);
       for (const r of all('SELECT a.*,u.name,u.email FROM expert_accounts a JOIN users u ON u.id=a.user_id')) { const mail = text(personIn(state, r.expert_id)?.email).toLowerCase(); Object.assign(at(r.expert_id), {account: {name: r.name, email: r.email}, emailDiffers: !!mail && mail !== r.email, linkedAt: r.linked_at}); }
-      for (const r of all('SELECT i.*,u.name FROM expert_invites i JOIN users u ON u.id=i.created_by WHERE i.expires>? AND u.staff=1', now())) at(r.expert_id).invite = {createdAt: r.created_at, expiresAt: new Date(r.expires).toISOString(), by: r.name};
+      for (const r of all('SELECT * FROM expert_unlinks')) at(r.expert_id).unlinkedAt = r.at;
+      // Người tạo không còn là cán bộ thì mã cũng hết hiệu lực, nên báo như đã thu hồi.
+      for (const r of all('SELECT i.*,u.name,u.staff FROM expert_invites i JOIN users u ON u.id=i.created_by')) at(r.expert_id).invite = {state: r.revoked || !r.staff ? 'revoked' : r.expires > now() ? 'pending' : 'expired', createdAt: r.created_at, expiresAt: new Date(r.expires).toISOString(), by: r.name};
       return {accounts: [...out.values()]};
     },
     drop: unlink,
     /* Khi khởi động: bản cũ không biết các bảng này, nên dọn những gì có thể đã lệch trong lúc lùi mã. */
     tidy() {
       for (const r of all('SELECT a.user_id FROM expert_accounts a JOIN users u ON u.id=a.user_id WHERE u.staff=1')) unlink(r.user_id);
-      run('DELETE FROM expert_invites WHERE expires<=?', now()); const {state} = admin.read(); if (state) sweep(state);
+      const {state} = admin.read(); if (state) sweep(state);
     }
   };
 }

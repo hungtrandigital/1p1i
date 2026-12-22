@@ -22,10 +22,10 @@ Quyền được đọc lại từ cơ sở dữ liệu ở từng yêu cầu, n
 
 ### `GET /expert-accounts`
 ```json
-{"accounts": [{"expert": "ex3", "account": {"name": "…", "email": "…"}, "emailDiffers": true, "linkedAt": "ISO", "invite": null},
-              {"expert": "ex5", "account": null, "linkedAt": null, "invite": {"createdAt": "ISO", "expiresAt": "ISO", "by": "tên cán bộ"}}]}
+{"accounts": [{"expert": "ex3", "account": {"name": "…", "email": "…"}, "emailDiffers": true, "linkedAt": "ISO", "unlinkedAt": null, "invite": null},
+              {"expert": "ex5", "account": null, "emailDiffers": false, "linkedAt": null, "unlinkedAt": "ISO", "invite": {"state": "pending", "createdAt": "ISO", "expiresAt": "ISO", "by": "tên cán bộ"}}]}
 ```
-Chỉ gồm chuyên gia đang có tài khoản hoặc có lời mời còn hạn. Không bao giờ trả lại mã mời.
+Gồm mọi chuyên gia từng được mời. `invite` là lời mời gần nhất, `state` là `pending`, `expired` hoặc `revoked`; đã nhận thì `invite` là `null`. Lời mời của người không còn là cán bộ hiện là `revoked`. `unlinkedAt` là lúc liên kết gần nhất mất đi, do cán bộ gỡ, do được cấp quyền cán bộ hoặc do xóa tài khoản; liên kết lại thì về `null`. Không bao giờ trả lại mã mời.
 
 Liên kết mời có thể bị chuyển tiếp, nên trang cán bộ hiện tên và email tài khoản đã nhận ngay cạnh hồ sơ chuyên gia. `emailDiffers: true` khi hồ sơ có email và khác email tài khoản (không phân biệt hoa thường); trang cảnh báo rõ, không chặn. Hồ sơ chưa ghi email thì là `false`.
 
@@ -119,12 +119,16 @@ Giới hạn: 240 lần mỗi phút cho đọc, 120 lần cho ghi.
 ### Ghi cùng lúc với cán bộ
 Máy chủ đọc bản mới nhất, sửa đúng phần của chuyên gia rồi tăng `rev` trong một giao dịch, nên chuyên gia không gặp `state_conflict`. Cán bộ đang giữ `rev` cũ nhận 409 `state_conflict`, tải lại và chạy lại thao tác như hiện nay.
 
+## Vào trang thẩm định
+
+Trên cổng, tài khoản có `expert` vào thẳng `/admin.html` ngay sau khi đăng nhập hoặc nhận lời mời. Đang làm dở việc khác trên cổng (ví dụ gửi hồ sơ của mình) thì đăng nhập xong quay lại đúng việc đó.
+
 ## Trang tĩnh
 
 `/admin*` mở cho cán bộ và tài khoản chuyên gia đang liên kết. Các tệp này chỉ là mã, dữ liệu vẫn qua API. `admin.js` xem `me.user.expert` để vào chế độ chuyên gia. Người khác vẫn bị chuyển về trang đăng nhập.
 
 ## Cơ sở dữ liệu
 
-Chỉ thêm ba bảng: `expert_accounts`, `expert_invites` (chỉ lưu bản băm SHA-256) và `expert_drafts`. Cả ba xóa theo tài khoản. Bản mã trước đó bỏ qua ba bảng này. Khi lùi về bản đó, chuyên gia không vào được và phần khóa phiếu ở `PUT /admin-state` không còn tác dụng. Phiếu đã nộp nằm trong kho chung nên còn nguyên khi lên lại bản mới; có test cho việc này.
+Chỉ thêm bốn bảng: `expert_accounts`, `expert_invites` (chỉ lưu bản băm SHA-256), `expert_drafts`, ba bảng này xóa theo tài khoản; và `expert_unlinks` chỉ có mã chuyên gia và giờ gỡ. Bản mã trước đó bỏ qua các bảng này. Khi lùi về bản đó, chuyên gia không vào được và phần khóa phiếu ở `PUT /admin-state` không còn tác dụng. Phiếu đã nộp nằm trong kho chung nên còn nguyên khi lên lại bản mới; có test cho việc này.
 
 Xóa tài khoản chuyên gia: mất liên kết và nháp, phiếu đã nộp được giữ, nhật ký thay tên tài khoản bằng "Tài khoản đã xóa". Hồ sơ chuyên gia do cán bộ nhập vẫn còn trong danh sách.
