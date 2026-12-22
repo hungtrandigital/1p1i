@@ -36,8 +36,11 @@ function readBody(req) {
   });
 }
 
-function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustProxy = false, adminOpen = false, now}) {
+const DEMO_API = new Set(['POST /lang', 'GET /state', 'PUT /state', 'POST /credits/visit', 'POST /credits/spend', 'POST /credits/topup']);
+function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustProxy = false, adminOpen = false, demoEmail = '', demoPassword = '', now}) {
   const accounts = createAccounts(dbFile, {now}), limit = limiter(), cache = new Map();
+  // Tài khoản xem thử: ai cũng đọc được mật khẩu, nên không cho đổi, đặt lại hay xóa qua web. Lệnh reset trong cli.js vẫn dùng được.
+  const demo = demoEmail && demoPassword ? {email: demoEmail, password: demoPassword} : null, isDemo = email => !!demo && normEmail(email) === normEmail(demo.email);
   const cookieOf = req => /(?:^|;\s*)iw_session=([\w-]+)/.exec(req.headers.cookie || '')?.[1];
   const ipOf = req => (trustProxy && req.headers['cf-connecting-ip']) || req.socket.remoteAddress;
   const secure = req => trustProxy && req.headers['x-forwarded-proto'] === 'https';
@@ -58,10 +61,13 @@ function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustP
     // Giới hạn theo IP để rộng vì cả lớp học có thể dùng chung một mạng.
     if (key === 'POST /register') { limit('reg ' + ip, 200, 60); const r = await accounts.register(body); accounts.logout(sid); return signIn(r); }
     if (key === 'POST /login') {
-      limit('login ' + ip, 300, 15); const clear = limit('login ' + ip + ' ' + normEmail(body.email), 10, 15);
+      limit('login ' + ip, 300, 15);
+      // Nhiều người cùng mạng dùng chung tài khoản xem thử: một người gõ sai không được khóa những người còn lại.
+      const clear = isDemo(body.email) ? () => {} : limit('login ' + ip + ' ' + normEmail(body.email), 10, 15);
       const r = await accounts.login(body); clear(); accounts.logout(sid); return signIn(r);
     }
-    if (key === 'POST /forgot') { limit('forgot ' + ip, 60, 60); accounts.requestReset(body.email); return json(res, 200, {ok: true}); }
+    if (key === 'GET /demo-login') return json(res, 200, demo || {});
+    if (key === 'POST /forgot') { limit('forgot ' + ip, 60, 60); if (isDemo(body.email)) throw new Problem(403, 'demo_locked'); accounts.requestReset(body.email); return json(res, 200, {ok: true}); }
     if (key === 'POST /reset') { limit('reset ' + ip, 60, 60); return signIn(await accounts.reset(body)); }
     if (key === 'POST /logout') { accounts.logout(sid); return json(res, 200, {ok: true}, {'Set-Cookie': cookie(req, '', 0)}); }
     const user = accounts.user(sid);
@@ -69,6 +75,8 @@ function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustP
     if (!user) throw new Problem(401, 'signed_out');
     // Trình duyệt có thể đang hiện tài khoản khác với cookie: chỉ sửa khi hai bên khớp.
     if (['PATCH /me', 'DELETE /me', 'POST /lang', 'POST /password', 'POST /credits/visit', 'POST /credits/spend', 'POST /credits/topup'].includes(key) && body.user !== user.id) throw new Problem(409, 'account_changed');
+    // Tài khoản xem thử chỉ dùng được các API trong DEMO_API. API mới, nhất là API cán bộ, mặc định bị chặn.
+    if (isDemo(user.email) && !DEMO_API.has(key)) throw new Problem(403, 'demo_locked');
     if (key === 'PATCH /me') return json(res, 200, {user: accounts.update(user, body)});
     if (key === 'POST /lang') { accounts.setLang(user, body.lang); return json(res, 200, {ok: true}); }
     if (key === 'POST /password') { limit('pw ' + user.id, 10, 15); const t = await accounts.changePassword(user, body); return json(res, 200, {ok: true}, {'Set-Cookie': cookie(req, t, accounts.sessionSeconds)}); }
@@ -124,7 +132,7 @@ module.exports = {createServer};
 if (require.main === module) {
   const dbFile = process.env.DB_FILE || path.join(__dirname, '..', 'data', 'innovationworks.db'), port = Number(process.env.PORT || 8137), host = process.env.HOST || '127.0.0.1';
   fs.mkdirSync(path.dirname(dbFile), {recursive: true});
-  const server = createServer({dbFile, trustProxy: process.env.TRUST_PROXY === '1', adminOpen: process.env.ADMIN_OPEN === '1'});
+  const server = createServer({dbFile, trustProxy: process.env.TRUST_PROXY === '1', adminOpen: process.env.ADMIN_OPEN === '1', demoEmail: process.env.DEMO_EMAIL, demoPassword: process.env.DEMO_PASSWORD});
   server.listen(port, host, () => console.log(`InnovationWorks: http://${host}:${port}/`));
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { server.close(() => process.exit(0)); server.closeAllConnections(); });
 }

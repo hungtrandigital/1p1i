@@ -11,6 +11,8 @@ services:
       TRUST_PROXY: "1"
       DB_FILE: /data/innovationworks.db
       SITE_URL: https://stg-1p1ip.prismate.online
+      DEMO_EMAIL: ${DEMO_EMAIL:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
     ports:
       - "127.0.0.1:18171:80"
     volumes:
