@@ -105,8 +105,9 @@ fill() {
 }
 
 # --- Kiểm. Không đổi gì.
+PAGE_CSP="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 check() {
-  local bad=0 x a u h port t page file; no() { echo "Sai: $1"; bad=1; }
+  local want bad=0 x a u h port t page file; no() { echo "Sai: $1"; bad=1; }
   code() { curl -s -m 10 -o /dev/null -w '%{http_code}' "$@"; }
   t=$(get TAG)
   for a in portal staff web; do
@@ -128,6 +129,11 @@ check() {
     x=http://127.0.0.1:$port; has_page $a || continue
     page=$(curl -s -m 10 -H "Host: $h" "$x/"); file=$(grep -oE '/assets/[^"]+\.js' <<<"$page" | head -n 1)
     [ -n "$file" ] && [[ $(curl -s -m 10 -D - -o /dev/null -w '%{http_code}' -H "Host: $h" "$x$file") == *immutable*200 ]] || no "$u không mở được trang"
+    # So nguyên văn: nới CSP (như thêm unsafe-inline) cũng là sai. Trùng với CSP trong staff/vite.config.ts.
+    for t in / /mot/duong-dan "$file"; do
+      page=$(curl -s -m 10 -D - -o /dev/null -H "Host: $h" "$x$t" | tr -d '\r' | tr 'A-Z' 'a-z')
+      for want in "content-security-policy: $PAGE_CSP" 'referrer-policy: no-referrer' 'x-content-type-options: nosniff' 'x-frame-options: deny'; do [ "$(grep "^${want%%:*}:" <<<"$page")" = "$want" ] || no "$u$t: header ${want%%:*} khác thiết kế"; done
+    done; t=$(get TAG)
     [ "$(code -H "Host: $h" "$x/assets/khong-co.js") $(code -H "Host: $h" "$x/khong-co.png")" = "404 404" ] || no "$u trả trang thay cho file không có"
   done
   # Mỗi tiến trình chỉ biết mật khẩu của mình.
