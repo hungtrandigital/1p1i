@@ -77,7 +77,7 @@ const text = v => String(v ?? '').trim();
 const versionFor = (c, actor) => (actor.role !== 'coord' && c.evalSetup && c.versions.find(v => v.n === c.evalSetup.version)) || current(c);
 const everRecused = c => [c.assignments, ...c.rounds.map(r => r.assignments)].flat().filter(a => a.state === 'recused').map(a => a.expert);
 const EXPERT_FIELDS = {name: 'Họ tên', title: 'Học vị, chức danh', org: 'Đơn vị', field: 'Chuyên môn', email: 'Email'};
-const EXPERT_STATUS = {active: 'Đang nhận việc', paused: 'Tạm ngừng'};
+const EXPERT_STATUS = {active: 'Đang tham gia', paused: 'Tạm ngừng tham gia'};
 const findExpert = id => db.experts.find(e => e.id === id);
 const actors = () => [OFFICERS[0], ...db.experts, ...OFFICERS.slice(1)];
 const findActor = id => actors().find(a => a.id === id);
@@ -207,14 +207,36 @@ function newProblem(p) {
 /* ---------- Tính toán ---------- */
 function dueInfo(c, now = Date.now()) {
   const base = db.config.sla[c.status], days = base + (c.extraDays || 0);
-  if (!base) return null;
+  if (!base || !Date.parse(c.statusAt)) return null;
   const left = Math.ceil((Date.parse(c.statusAt) + days * DAY - now) / DAY);
-  return {left, overdue: Date.parse(c.statusAt) + days * DAY < now};
+  return {left, at: new Date(Date.parse(c.statusAt) + days * DAY).toISOString(), overdue: Date.parse(c.statusAt) + days * DAY < now};
 }
 const missingFields = c => REQUIRED.filter(k => !text(current(c).data[k]));
 const missingDims = c => Object.keys(DIMS).filter(k => !c.cls[k]);
 const missingProblem = p => PROBLEM_REQUIRED.filter(k => !text(p.data[k]));
 const reviewScore = (r, w) => CRITERIA.reduce((s, k) => s + r.scores[k.id].score * w[k.id], 0) / 5;
+/* Phiếu đánh giá: một chỗ kiểm tra dùng cho cả màn hình xem lại lẫn lệnh gửi. at là ô cần sửa. */
+const REASON_MIN = 10;
+const draftScore = (p, k) => /^[0-5]$/.test(p?.['s_' + k.id] ?? '') ? Number(p['s_' + k.id]) : null;
+const criterionDone = (p, k) => draftScore(p, k) !== null && text(p['r_' + k.id]).length >= REASON_MIN;
+const sheetProgress = (p, w) => ({done: CRITERIA.filter(k => criterionDone(p, k)).length, scored: CRITERIA.filter(k => draftScore(p, k) !== null).length, total: CRITERIA.reduce((s, k) => s + (draftScore(p, k) || 0) * w[k.id], 0) / 5});
+/* Một lần thẩm định: đúng phân công và đúng phiên bản. Form giữ mã này, để chữ gõ cho vòng cũ không ghi vào vòng mới. */
+const sheetKey = (c, a) => a.at + '|' + c.evalSetup?.version;
+function sheetError(c, a, p, state) {
+  if (a?.state !== 'accepted') return state;
+  return p.sheet !== undefined && p.sheet !== sheetKey(c, a) ? 'Hồ sơ đã sang phiên bản hoặc vòng thẩm định khác. Mở lại hồ sơ để chấm bản mới.' : '';
+}
+function readSheet(p) {
+  const scores = {};
+  for (const k of CRITERIA) {
+    const score = draftScore(p, k), e = need(p['r_' + k.id], 'Căn cứ của “' + k.name + '”', REASON_MIN);
+    if (score === null) return {error: 'Chọn điểm cho “' + k.name + '”.', at: 's_' + k.id};
+    if (e) return {error: e, at: 'r_' + k.id};
+    scores[k.id] = {score, reason: text(p['r_' + k.id])};
+  }
+  if (!OUTCOME[p.recommend]) return {error: 'Chọn khuyến nghị.', at: 'recommend'};
+  return {review: {scores, recommend: p.recommend, comment: text(p.comment)}};
+}
 const activeAssignments = c => c.assignments.filter(a => !['recused', 'withdrawn'].includes(a.state));
 const submittedReviews = c => c.assignments.filter(a => a.state === 'submitted');
 function evaluation(c) {
@@ -244,12 +266,15 @@ const expertLoad = () => db.experts.map(expert => {
 });
 /* Đã vào theo dõi theo kết quả hiện hành; mở lại hồ sơ thì tính lại từ đầu. */
 const isFollowed = c => !!c.decision && c.follow.length > 0;
-/* Tình trạng nhận việc suy ra từ số phiếu đang giữ, không phải lịch do chuyên gia khai. */
-const WORKLOAD = {free: 'Sẵn sàng nhận việc', busy: 'Đang có việc', full: 'Nhiều việc', paused: EXPERT_STATUS.paused};
+/* Tình trạng suy ra từ số phiếu đang giữ, không phải lịch do chuyên gia khai. */
+const WORKLOAD = {free: 'Đang sẵn sàng', busy: 'Đang có hồ sơ', full: 'Đang có nhiều hồ sơ', paused: EXPERT_STATUS.paused};
 const workload = x => { if (x.expert?.status === 'paused') return 'paused'; const n = x.pending + x.accepted; return n >= 3 ? 'full' : n ? 'busy' : 'free'; };
 /* Mọi lần được phân công, gồm cả các vòng cũ. live: phân công còn hiệu lực. */
 const expertCases = id => db.cases.flatMap(c => [...c.assignments.map(a => ({c, a, live: c.status === 'evaluating'})), ...c.rounds.flatMap((r, i) => r.assignments.map(a => ({c, a, live: false, round: i + 1})))])
   .filter(x => x.a.expert === id).sort((x, y) => y.live - x.live || y.a.at.localeCompare(x.a.at));
+/* Việc chuyên gia đang phải làm, hạn gần nhất lên đầu. */
+const expertTasks = id => expertCases(id).filter(x => x.live && x.a === x.c.assignments.findLast(a => a.expert === id) && ['pending', 'accepted'].includes(x.a.state))
+  .map(x => ({...x, due: dueInfo(x.c)})).sort((x, y) => (x.due?.at ?? '9').localeCompare(y.due?.at ?? '9'));
 /* Chỉ số theo mục 7 của đề án. base là mẫu số; bài toán tính trên toàn danh mục, không theo kỳ. */
 function indicators(cases) {
   const pubs = db.problems.filter(isPublished), open = cases.filter(isOpen), judged = cases.filter(c => c.decision),
@@ -426,11 +451,12 @@ const COMMANDS = {
     Object.assign(e, data);
     return {detail};
   }},
-  pauseExpert: {on: 'expert', roles: ['coord'], from: ['active'], label: 'Tạm ngừng nhận việc', run(e, p) {
+  /* Chuyên gia tự tạm ngừng và tự mở lại phần của mình; điều phối viên đã tạm ngừng thì chỉ điều phối viên mở lại. */
+  pauseExpert: {on: 'expert', roles: ['coord', 'expert'], own: true, from: ['active', 'paused'], label: 'Tạm ngừng tham gia', run(e, p, actor) {
     const stop = need(p.reason, 'Lý do'); if (stop) return {error: stop};
-    e.status = 'paused'; return {detail: text(p.reason)};
+    e.status = 'paused'; e.pause = {by: actor.id, reason: text(p.reason), at: new Date().toISOString()}; return {detail: text(p.reason)};
   }},
-  resumeExpert: {on: 'expert', roles: ['coord'], from: ['paused'], label: 'Mở lại nhận việc', run(e) { e.status = 'active'; }},
+  resumeExpert: {on: 'expert', roles: ['coord', 'expert'], own: true, from: ['paused'], label: 'Tham gia trở lại', run(e) { e.status = 'active'; e.pause = null; }},
   startReview: {on: 'case', roles: ['coord'], from: ['received'], label: 'Bắt đầu rà soát', run(c) { c.firstResponseAt = new Date().toISOString(); setStatus(c, 'review'); }},
   classify: {on: 'case', roles: ['coord'], from: ['review'], label: 'Xác nhận phân loại', run(c, p) {
     const next = {};
@@ -492,8 +518,10 @@ const COMMANDS = {
   }},
   saveDraft: {on: 'case', roles: ['expert'], from: ['evaluating'], label: 'Lưu nháp phiếu đánh giá', run(c, p, actor) {
     const a = assignmentOf(c, actor);
-    if (a?.state !== 'accepted') return {error: 'Chỉ lưu nháp khi đang chấm.'};
+    const stop = sheetError(c, a, p, 'Chỉ lưu nháp khi đang chấm.'); if (stop) return {error: stop};
+    if (p.base !== undefined && p.base !== (a.draftAt || '')) return {error: 'Tab khác đã lưu một bản nháp mới hơn.', newer: true};
     a.draft = Object.fromEntries([...CRITERIA.flatMap(k => ['s_' + k.id, 'r_' + k.id]), 'recommend', 'comment'].map(k => [k, text(p[k])]));
+    a.draftAt = new Date().toISOString();
   }},
   createCase: {on: 'new', roles: ['coord'], label: 'Nhập hồ sơ nộp trực tiếp', run(_, p) {
     if (text(p.title).length < 5) return {error: 'Tên sáng kiến cần ít nhất 5 ký tự.'};
@@ -564,16 +592,10 @@ const COMMANDS = {
     return {detail: a.reason};
   }},
   submitReview: {on: 'case', roles: ['expert'], from: ['evaluating'], label: 'Gửi phiếu đánh giá', run(c, p, actor) {
-    const a = assignmentOf(c, actor), scores = {};
-    if (a?.state !== 'accepted') return {error: 'Cần xác nhận không xung đột lợi ích trước khi chấm.'};
-    for (const k of CRITERIA) {
-      const raw = p['s_' + k.id], score = Number(raw);
-      if (raw === undefined || raw === '' || !Number.isInteger(score) || score < 0 || score > 5) return {error: 'Chọn điểm cho “' + k.name + '”.'};
-      const e = need(p['r_' + k.id], 'Căn cứ của “' + k.name + '”'); if (e) return {error: e};
-      scores[k.id] = {score, reason: text(p['r_' + k.id])};
-    }
-    if (!OUTCOME[p.recommend]) return {error: 'Chọn khuyến nghị.'};
-    delete a.draft; a.state = 'submitted'; a.review = {scores, recommend: p.recommend, comment: text(p.comment), at: new Date().toISOString()};
+    const a = assignmentOf(c, actor);
+    const stop = sheetError(c, a, p, 'Cần xác nhận không xung đột lợi ích trước khi chấm.'); if (stop) return {error: stop};
+    const sheet = readSheet(p); if (sheet.error) return sheet;
+    delete a.draft; delete a.draftAt; a.state = 'submitted'; a.review = {...sheet.review, at: new Date().toISOString()};
   }},
   saveMinutes: {on: 'case', roles: ['coord'], from: ['evaluating'], label: 'Lập biên bản thẩm định', run(c, p) {
     if (c.minutes) return {error: 'Hồ sơ đã có biên bản.'};
@@ -689,6 +711,9 @@ function allowed(name, target, actor) {
   if (!k || !actor || !k.roles.includes(actor.role)) return false;
   if (k.on === 'config' || k.on === 'new') return true;
   if (!target || !k.from.includes(target.status)) return false;
+  // Chuyên gia đang tự tạm ngừng: điều phối viên vẫn đặt tạm ngừng của mình đè lên được.
+  if (name === 'pauseExpert' && target.status === 'paused') return actor.role === 'coord' && target.pause?.by === target.id;
+  if (k.own && actor.role === 'expert') return target.id === actor.id && (name !== 'resumeExpert' || target.pause?.by === actor.id);
   return k.on !== 'case' || canView(target, actor);
 }
 /* Mọi thay đổi đều đi qua đây: kiểm tra quyền, trạng thái, chạy lệnh, ghi nhật ký, lưu. */
