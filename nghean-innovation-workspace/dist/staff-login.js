@@ -21,7 +21,7 @@ form.addEventListener('submit', async e => {
   const button = form.querySelector('[type=submit]'), email = form.elements.email.value.trim(), password = form.elements.password.value;
   if (!email || !password) { show('empty'); (email ? form.elements.password : form.elements.email).focus(); return; }
   button.disabled = true;
-  try { await api('POST', '/login', {email, password}); localStorage.setItem('iw-apart', '1'); enter(); } // admin.js đọc khi chưa hỏi được /me
+  try { await api('POST', '/login', {email, password}); try { localStorage.setItem('iw-apart', '1'); } catch (e) { } enter(); } // admin.js đọc khi chưa hỏi được /me
   catch (x) { button.disabled = false; show(x.code || 'server', x.wait); form.elements.password.focus(); }
 });
 $('#show').onclick = e => { const p = form.elements.password, on = p.type === 'password'; p.type = on ? 'text' : 'password'; e.target.setAttribute('aria-pressed', on); e.target.textContent = on ? 'Ẩn' : 'Hiện'; };
