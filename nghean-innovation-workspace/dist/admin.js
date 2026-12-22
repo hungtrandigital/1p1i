@@ -254,7 +254,7 @@ function lock(why, expert) {
   $('#nav').innerHTML = ''; $('#actor').innerHTML = ''; $('.role').hidden = true; $('.poc').textContent = ''; $('#toast').textContent = ''; $('#toast').className = '';
   const [title, text, link] = LOCKED[why](expert);
   main.innerHTML = `<section class="panel"><h1>${title}</h1><p>${text}</p><p class="row gap">${link}<a class="btn secondary" href="index.html">Về cổng công khai</a></p></section>`;
-  document.title = title + ' · Quản trị InnovationWorks';
+  setTitle();
 }
 /* Gọi sau mỗi lần nói chuyện với máy chủ. true: trang đã khóa, dừng việc đang làm. */
 function locked() {
@@ -609,7 +609,7 @@ function render() {
   $('#main').innerHTML = legacyNote() + skippedNote() + {work: viewWork, done: viewDone, me: viewMe, dashboard: viewDashboard, evaluation: viewEvaluation, experts: viewExperts, expert: () => viewExpert(id), assistant: viewAssistant, results: viewResults, cases: viewCases, case: () => viewCase(id), problems: viewProblems, problem: () => viewProblem(id), log: viewLog, config: viewConfig}[page]();
   sheetStatus();
   unpark();
-  document.title = ($('#main h1')?.textContent || 'Quản trị') + ' · Quản trị InnovationWorks';
+  setTitle();
 }
 /* render() dựng lại cả trang. Chữ đang gõ được ghép theo từng ô: ô nào người khác vừa đổi thì hiện bản mới, phần của mình đưa ra để sao lại. */
 const pageForms = () => [...document.querySelectorAll('#main form[data-cmd]')];
@@ -810,7 +810,7 @@ window.addEventListener('storage', e => {
 let lastNote = '';
 const noteOnce = m => { if (m && m !== lastNote) toast(m, true); lastNote = m; };
 async function refresh() {
-  if (covered()) return recheck();
+  if (covered()) return recheck(true);
   if (held && !document.hidden) return comeBack();
   if (!remote || !db || saving || document.hidden) return;
   try {
@@ -830,23 +830,26 @@ setInterval(refresh, 60000);
    Dùng hộp thoại để nằm trên mọi hộp thoại khác. Tự nhớ ô đang gõ, vì đóng rồi mở lại hộp thoại (Esc) thì trình duyệt quên. */
 let typingAt = null;
 const cover = $('#cover'), covered = () => document.documentElement.classList.contains('away');
+/* Tiêu đề tab có tên hồ sơ nên cũng phải che. */
+const setTitle = () => { document.title = (!covered() && $('#main h1')?.textContent || 'Quản trị') + ' · Quản trị InnovationWorks'; };
 function hide(failed) {
   cover.innerHTML = failed ? '<h2 id="cover-title">Chưa kiểm tra được phiên đăng nhập</h2><p>Nội dung được ẩn cho tới khi kết nối lại với máy chủ. Phần bạn đang gõ vẫn còn.</p><div class="row end"><button type="button" class="btn primary" id="recheck">Thử lại</button></div>' : '<h2 id="cover-title" class="soon">Đang kiểm tra phiên đăng nhập</h2>';
   if (!covered()) typingAt = document.activeElement;
   if (!cover.open) cover.showModal();
-  document.documentElement.classList.add('away');
+  document.documentElement.classList.add('away'); setTitle();
   if (failed) { $('#recheck').onclick = recheck; $('#recheck').focus(); }
 }
-function unhide() { document.documentElement.classList.remove('away'); if (cover.open) cover.close(); if (typingAt?.isConnected && typingAt !== document.body) typingAt.focus({preventScroll: true}); typingAt = null; }
+function unhide() { document.documentElement.classList.remove('away'); setTitle(); if (cover.open) cover.close(); if (typingAt?.isConnected && typingAt !== document.body) typingAt.focus({preventScroll: true}); typingAt = null; }
 cover.addEventListener('cancel', e => e.preventDefault());
 cover.addEventListener('close', () => { if (covered()) cover.showModal(); }); // Esc hai lần vẫn đóng được hộp thoại
 let checking = false;
-async function recheck() {
+/* quiet === true: lượt tự hỏi mỗi phút, không đổi câu báo đang hiện. Nút và sự kiện truyền vào một đối tượng nên không tính. */
+async function recheck(quiet) {
   if (document.hidden || checking) return;
   if (!covered()) return refresh();
   checking = true;
   try {
-    if (remote) { hide(); const now = await verify(); if (!locked() && now === 'unknown') return hide(true); }
+    if (remote) { const same = quiet === true && cover.querySelector('#recheck'); if (!same) hide(); const now = await verify(); if (!locked() && now === 'unknown') return same || hide(true); }
     if (!document.hidden || !db) unhide();
   } catch (e) { console.error(e); hide(true); } finally { checking = false; }
   refresh();
@@ -861,6 +864,7 @@ function begin() {
   $('.poc').textContent = remote?.expert ? 'Tài khoản ' + remote.account + '. Hồ sơ là thông tin riêng của người gửi, chỉ dùng để thẩm định.' : remote ? 'Kho dùng chung, tài khoản ' + remote.account + '. Có thông tin thật của người gửi hồ sơ.' : demo ? 'Đang xem thử với dữ liệu mẫu. Tên người, đơn vị là hư cấu. Thao tác chỉ lưu trên trình duyệt này.' : 'Dữ liệu minh họa, tên người và đơn vị là hư cấu. Thao tác chỉ lưu trên trình duyệt này.';
   render();
   if (remote) noteOnce(remote.warning);
+  if (remote && document.hidden) hide(); // tab mở ở nền, chưa xem lần nào: không có visibilitychange
 }
 connect().then(begin).catch(e => {
   console.error(e);
