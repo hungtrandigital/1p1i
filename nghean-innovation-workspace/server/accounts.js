@@ -146,7 +146,9 @@ function createAccounts(file, {now, demoEmail} = {}) {
     },
     /* Hồ sơ đã gửi và bài toán được đề xuất, cho ban tổ chức. Tác giả lấy từ tài khoản, không tin dữ liệu trình duyệt gửi lên. */
     /* Máy chủ gọi khi khởi động: bù những gì bản cũ không biết làm nếu từng lùi mã. */
-    catchUp() { db.exec('BEGIN IMMEDIATE'); try { inbox.fill(); admin.forget(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } sweepLog(); },
+    catchUp() {
+      let intact = true; try { const {state} = admin.read(); if (state && ![state.cases, state.problems, state.log].every(Array.isArray)) throw new Error('thiếu danh sách'); } catch (e) { intact = false; console.error('Kho của ban tổ chức bị hỏng, chưa dọn được. Khôi phục từ bản sao lưu.', e.message); }
+      db.exec('BEGIN IMMEDIATE'); try { inbox.fill(); if (intact) admin.forget(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } sweepLog(); },
     submissions: () => inbox.all(), submissionsSince: after => inbox.since(after),
     /* Phần tác giả được biết, kèm mã những mục máy chủ chưa nhận vì vượt hạn mức. */
     results: user => ({...admin.resultsFor(user.id), refused: inbox.refused(user.id)}),

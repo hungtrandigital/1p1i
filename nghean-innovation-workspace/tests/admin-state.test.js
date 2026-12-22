@@ -182,3 +182,15 @@ test('lùi mã rồi lên lại: nhận nốt hồ sơ gửi trong lúc lùi và
     for (const f of fs.readdirSync(dir)) assert.ok(!fs.readFileSync(path.join(dir, f)).includes('DAUVET-a2'), f + ' còn chữ của người đã xóa');
   } finally { await new Promise(r => { server.close(r); server.closeAllConnections(); }); fs.rmSync(dir, {recursive: true, force: true}); }
 });
+test('kho ban tổ chức bị hỏng: máy chủ vẫn khởi động, vẫn nhận hồ sơ và không ghi đè kho', async t => {
+  const {lam, btc, server} = await boot(t), {db} = server.accounts; await btc('PUT', '/admin-state', {rev: 0, state: store()});
+  db.prepare('INSERT INTO states VALUES(?,1,?)').run(lam.id, JSON.stringify({ideas: [{id: 'y1', submitted: 'x', submission: {data: {title: 'Vẫn nhận'}}}]}));
+  for (const bad of ['{}', '{hỏng']) { db.prepare('UPDATE admin_state SET rev=rev+1,data=?').run(bad); server.accounts.catchUp(); } assert.equal(server.accounts.submissions()[0].ideas[0].submission.data.title, 'Vẫn nhận');
+  for (const rev of [0, 3]) assert.equal((await btc('PUT', '/admin-state', {rev, state: store()})).status, 500); assert.equal(db.prepare('SELECT data FROM admin_state').get().data, '{hỏng');
+});
+test('hồ sơ và bài toán đã công bố trùng mã: xóa tài khoản chỉ bỏ nhật ký của hồ sơ', async t => {
+  const {lam, btc} = await boot(t), problem = {...makeProblem('x', lam.id), id: 'chung'}, put = async (cases, problems, log) => btc('PUT', '/admin-state', {rev: 0, state: store(cases, problems, log)});
+  assert.equal((await put([makeCase('chung', lam.id)], [problem], [entry('chung', {code: 'HS-chung', action: 'Việc hồ sơ'}), entry('chung', {code: 'BT-x', action: 'Duyệt công bố', detail: 'chữ mật'}), entry('chung', {code: 'lạ', action: 'Không rõ'})])).status, 200);
+  await lam('DELETE', '/me', {password: person.password}); const {state} = (await btc('GET', '/admin-state')).data;
+  assert.deepEqual([state.cases.length, state.problems.length, state.log.map(x => [x.action, x.detail])], [0, 1, [['Duyệt công bố', '']]]);
+});
