@@ -16,7 +16,7 @@ const num = v => Number.isFinite(v) ? v : 0;
 const keepDecision = d => isObject(d) ? {outcome: str(d.outcome), ref: str(d.ref), reason: '', at: str(d.at)} : null;
 const keepMinutes = m => isObject(m) ? {recommend: str(m.recommend), summary: '', at: str(m.at)} : null;
 const keepReview = r => ({recommend: str(r.recommend), comment: '', at: str(r.at), scores: Object.fromEntries(Object.entries(isObject(r.scores) ? r.scores : {}).map(([k, x]) => [k, {score: num(x?.score), reason: ''}]))});
-const keepAssignment = a => ({expert: str(a.expert), state: str(a.state), at: str(a.at), ...(a.reason ? {reason: ''} : {}), ...(isObject(a.review) ? {review: keepReview(a.review)} : {})});
+const keepAssignment = a => ({expert: str(a.expert), state: str(a.state), at: str(a.at), ...(a.via === 'account' ? {via: 'account'} : {}), ...(a.reason ? {reason: ''} : {}), ...(isObject(a.review) ? {review: keepReview(a.review)} : {})});
 const keepSetup = e => isObject(e) ? {weights: isObject(e.weights) ? e.weights : {}, minReviews: num(e.minReviews), version: 1} : null;
 const keepRound = r => ({at: str(r.at), reason: '', version: r.version ? 1 : undefined, evalSetup: keepSetup(r.evalSetup), assignments: list(r.assignments).map(keepAssignment), minutes: keepMinutes(r.minutes), decision: keepDecision(r.decision)});
 function anonymous(c) {
@@ -71,7 +71,31 @@ function checkOwners(state, was) {
   }
 }
 
+/* Phiếu và khai báo của chuyên gia có tài khoản chỉ do chính họ ghi. Cán bộ được phân công mới, thu hồi phần chưa nộp và lưu vòng.
+   via: phân công do API chuyên gia ghi, vẫn khóa sau khi gỡ liên kết. So cả trọng số và phiên bản, để phiếu không bị gán sang bản khác. */
+const canon = v => JSON.stringify(v, (k, x) => isObject(x) ? Object.fromEntries(Object.keys(x).sort().map(n => [n, x[n]])) : x);
+function guardSheets(state, was, linked) {
+  const locked = a => a.via === 'account' || linked.has(a.expert), firm = a => !['pending', 'withdrawn'].includes(a.state);
+  const mark = (a, setup) => canon([a.expert, a.at, a.state, a.via ?? null, a.review ?? null, a.reason ?? null, setup?.weights ?? null, setup?.version ?? null]);
+  const read = c => ({open: list(c?.assignments).filter(locked).map(a => ({a, key: mark(a, c.evalSetup)})), past: list(c?.rounds).flatMap(r => list(r.assignments).filter(locked).map(a => ({a, key: mark(a, r.evalSetup)})))});
+  const refuse = () => { throw new Problem(403, 'expert_sheet'); }, next = new Map(state.cases.map(c => [c.id, c]));
+  for (const c of list(was?.cases)) if (!next.has(c.id)) { const o = read(c); if ([...o.open, ...o.past].some(x => firm(x.a))) refuse(); }
+  const old = new Map(list(was?.cases).map(c => [c.id, c]));
+  for (const c of state.cases) {
+    const o = read(old.get(c.id)), n = read(c), left = {open: o.open.filter(x => firm(x.a)), past: o.past.filter(x => firm(x.a))};
+    const take = (from, key) => { const i = left[from].findIndex(x => x.key === key); return i >= 0 && !!left[from].splice(i, 1); };
+    for (const where of ['past', 'open']) for (const {a, key} of n[where]) {
+      delete a.draft; delete a.draftAt;
+      if (!firm(a)) { if (a.review) refuse(); } else if (!(where === 'past' && take('past', key)) && !take('open', key)) refuse();
+    }
+    // Phần còn lại phải là phân công đã nhận mà cán bộ vừa thu hồi.
+    const pulled = [...n.open, ...n.past].filter(x => x.a.state === 'withdrawn');
+    if (left.past.length || left.open.some(({a}) => a.state !== 'accepted' || !pulled.some(x => x.a.expert === a.expert && x.a.at === a.at))) refuse();
+  }
+}
+
 function createAdminState(db, now = Date.now) {
+  let linked = () => new Set(), wrote = () => {};
   db.exec('CREATE TABLE IF NOT EXISTS admin_state(id INTEGER PRIMARY KEY CHECK(id=1), rev INTEGER NOT NULL, data TEXT NOT NULL)');
   /* Bản công bố gần nhất của từng bài toán, để bản sửa chưa công bố không lộ ra khi tác giả xóa tài khoản. */
   db.exec('CREATE TABLE IF NOT EXISTS admin_published(id TEXT PRIMARY KEY, data TEXT NOT NULL)');
@@ -86,22 +110,34 @@ function createAdminState(db, now = Date.now) {
   }
   function write(rev, state) {
     db.prepare('INSERT INTO admin_state VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET rev=excluded.rev,data=excluded.data').run(rev, JSON.stringify(state));
-    cached = undefined; return {rev};
+    cached = undefined; wrote(state); return {rev};
   }
   return {
-    read,
+    read, shown,
+    /* linked: mã chuyên gia đang có tài khoản. wrote: gọi sau mỗi lần ghi kho, trong cùng giao dịch. */
+    watch(hooks) { ({linked, wrote} = hooks); },
+    reset() { cached = undefined; },
+    /* Sửa kho thay cho một tài khoản, gọi trong giao dịch. edit nhận bản sao mới nhất và hàm ghi nhật ký. */
+    apply(user, edit) {
+      const {rev, state: was} = read(), state = structuredClone(was);
+      edit(state, (actor, ref, code, action, detail = '') => state.log.push({at: new Date(now()).toISOString(), actor, ref, code, action, detail, account: user.name || user.email, by: user.id}));
+      return write(rev + 1, state);
+    },
     save({rev, state}, user) {
       const named = v => Array.isArray(v) && v.every(x => isObject(x) && typeof x.id === 'string');
       if (!isObject(state) || state.v !== 2 || !named(state.cases) || !named(state.problems) || !Array.isArray(state.log) || !state.log.every(isObject)) throw new Problem(400, 'state');
       const {rev: cur, state: was} = read(), log = rev === cur && appendLog(was?.log || [], state.log, user, now());
       if (!log) throw new Problem(409, 'state_conflict');
+      const people = list(state.experts).map(x => x.id), has = linked();
+      if (new Set(people).size !== people.length || [...has].some(id => !people.includes(id))) throw new Problem(400, 'state');
+      guardSheets(state, was, has);
       const {touched} = settle(state, exists, shown); checkOwners(state, was);
       state.log = log.map((x, i) => i >= (was?.log.length || 0) && touched(x.ref) ? {...x, detail: ''} : x);
       db.exec('BEGIN IMMEDIATE');
       try {
         for (const p of state.problems) if (p.userId && PUBLISHED.includes(p.status)) db.prepare('INSERT INTO admin_published VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data WHERE data<>excluded.data').run(p.id, JSON.stringify(publicPart(p.data)));
         const r = write(cur + 1, state); db.exec('COMMIT'); return r;
-      } catch (e) { db.exec('ROLLBACK'); throw e; }
+      } catch (e) { db.exec('ROLLBACK'); cached = undefined; throw e; }
     },
     /* Gọi trong giao dịch, sau khi xóa tài khoản và khi khởi động (tài khoản có thể đã bị xóa lúc chạy bản cũ).
        Chủ hồ sơ trong kho đều từng có tài khoản, vì save() đã bỏ hồ sơ của chủ không có thật; nên ở đây được dọn cả nhật ký. */
@@ -134,4 +170,4 @@ function createAdminState(db, now = Date.now) {
     }
   };
 }
-module.exports = {createAdminState};
+module.exports = {createAdminState, publicPart, PUBLISHED};
