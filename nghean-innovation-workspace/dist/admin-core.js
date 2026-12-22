@@ -245,10 +245,10 @@ function importPortal({userId = '', author, problems, ideas}, room = Infinity) {
    Ở chế độ này db không bao giờ bị sửa tại chỗ: thao tác chạy trên bản sao, máy chủ nhận rồi mới thay db. */
 let remote = null, queue = Promise.resolve();
 const fail = (status, code) => Object.assign(new Error('api ' + status), {status, code});
-async function request(method, path, body) {
+async function request(method, path, body, wait = 30000) {
   let res;
   try {
-    res = await fetch('/api' + path, {method, cache: 'no-store', signal: globalThis.AbortSignal?.timeout?.(30000), ...(body && {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})});
+    res = await fetch('/api' + path, {method, cache: 'no-store', signal: globalThis.AbortSignal?.timeout?.(wait), ...(body && {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})});
   } catch (e) { throw fail(0); }
   if (!res.ok) { const p = await res.json().catch(() => null), e = Object.assign(fail(res.status, p?.error), {field: p?.field}); if (remote && ([401, 403].includes(e.status) || switched(e))) remote.denied = e; throw e; }
   // Máy chủ tĩnh có thể trả trang HTML cho mọi đường dẫn.
@@ -274,7 +274,7 @@ const serial = job => {
 };
 /* Trình duyệt còn đúng tài khoản đã mở trang này không. ok, ended: đã đăng xuất, switched: người khác, gone: mất quyền, unknown: chưa hỏi được. */
 async function session() {
-  let me; try { me = await request('GET', '/me'); } catch (e) { return e.status === 401 ? 'ended' : 'unknown'; }
+  let me; try { me = await request('GET', '/me', undefined, 8000); } catch (e) { return e.status === 401 ? 'ended' : 'unknown'; }
   if (!me.user) return 'ended';
   if (me.user.id !== remote.user) return 'switched';
   return (remote.expert ? me.user.expert === remote.expert : me.user.staff) ? 'ok' : 'gone';
@@ -286,8 +286,8 @@ async function settle() {
   const now = await session(); remote.denied = null;
   remote.out ||= !['ok', 'unknown'].includes(now) ? now : e.code === 'expert_only' ? 'gone' : now === 'ok' ? undefined : e.status === 401 ? 'ended' : switched(e) ? 'switched' : undefined;
 }
-/* strict: không hỏi được máy chủ thì coi như đã đăng xuất, dùng khi trang được mở lại bằng nút Back. */
-const verify = strict => serial(async () => { const now = await session(); if (now !== 'ok' && (strict || now !== 'unknown')) remote.out ||= now === 'unknown' ? 'ended' : now; }).catch(() => {}); // lượt trước đã kết luận thì thôi
+/* Trả kết quả của session. unknown: chưa hỏi được máy chủ, chưa kết luận gì. */
+const verify = () => serial(async () => { const now = await session(); if (!['ok', 'unknown'].includes(now)) remote.out ||= now; return now; }).catch(() => 'over'); // lượt trước đã kết luận
 /* Kho trong trình duyệt chỉ dùng trên máy phát triển. Trên trang thật, thiếu máy chủ là lỗi. */
 const isLocal = () => location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname || '');
 async function connect() {

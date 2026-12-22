@@ -241,7 +241,7 @@ async function copyInvite() {
 /* Trang không còn thuộc về người đã mở nó: bỏ mọi dữ liệu khỏi màn hình và bộ nhớ.
    gone: vẫn người đó nhưng mất quyền, nên đưa chữ đang gõ ra để sao lại. switched: người khác, không hiện gì của người trước.
    ended: đã đăng xuất, giữ phần chưa lưu trong bộ nhớ của tab (held), chỉ trả lại khi đúng tài khoản đó đăng nhập lại. */
-let held = null;
+let held = null, removed = false;
 const LOCKED = {
   ended: () => ['Phiên đăng nhập đã kết thúc', held.drafts.length || held.rescue ? 'Phần bạn chưa lưu được giữ tạm trong tab này. Đăng nhập lại ở tab mới bằng đúng tài khoản, rồi quay lại đây để làm tiếp.' : 'Đăng nhập lại để tiếp tục.', `<a class="btn primary" href="index.html#login/admin"${held.drafts.length || held.rescue ? ' target="_blank" rel="noopener"' : ''}>Đăng nhập lại</a>`],
   switched: () => ['Trình duyệt đang dùng tài khoản khác', 'Dữ liệu của tài khoản trước đã được xóa khỏi trang này.', '<a class="btn primary" href="admin.html">Mở lại trang</a>'],
@@ -249,12 +249,12 @@ const LOCKED = {
 };
 const joined = (...list) => list.filter(Boolean).join('\n\n');
 function lock(why, expert) {
-  const main = $('#main');
+  const main = $('#main'); removed = why === 'gone';
   main.innerHTML = ''; $('#dialog').innerHTML = ''; if ($('#dialog').open) $('#dialog').close();
   $('#nav').innerHTML = ''; $('#actor').innerHTML = ''; $('.role').hidden = true; $('.poc').textContent = ''; $('#toast').textContent = ''; $('#toast').className = '';
   const [title, text, link] = LOCKED[why](expert);
   main.innerHTML = `<section class="panel"><h1>${title}</h1><p>${text}</p><p class="row gap">${link}<a class="btn secondary" href="index.html">Về cổng công khai</a></p></section>`;
-  document.title = title + ' · Quản trị InnovationWorks';
+  setTitle();
 }
 /* Gọi sau mỗi lần nói chuyện với máy chủ. true: trang đã khóa, dừng việc đang làm. */
 function locked() {
@@ -478,8 +478,8 @@ async function keepSheet() {
   const p = sheetData(f), r = await saveSheet(f); if (!r.error) return '';
   return r.error + '\n\n' + [...CRITERIA.map(k => `${k.name}: ${p['s_' + k.id] === undefined ? 'chưa chọn điểm' : p['s_' + k.id] + '/5'}\n${p['r_' + k.id]}`), 'Khuyến nghị: ' + (OUTCOME[p.recommend] || 'chưa chọn'), p.comment && 'Ý kiến khác: ' + p.comment].filter(Boolean).join('\n\n');
 }
-/* Trang đã khóa thì không hiện chữ của ai; hết phiên thì gộp vào phần đang giữ. */
-function showRescue(lost) { if (db) addRescue(lost); else if (held) held.rescue = joined(held.rescue, lost); }
+/* Hết phiên thì gộp vào phần đang giữ. Mất quyền thì vẫn là người đó nên hiện ra. Người khác thì bỏ. */
+function showRescue(lost) { if (db || removed) addRescue(lost); else if (held) held.rescue = joined(held.rescue, lost); }
 function addRescue(lost) {
   if (!lost) return;
   $('#main').insertAdjacentHTML('afterbegin', `<section class="panel"><h2>Nội dung chưa lưu được</h2><p>Sao lại nội dung dưới đây nếu bạn còn cần.</p><textarea class="rescue" readonly aria-label="Nội dung chưa lưu">${esc(lost)}</textarea><div class="row gap"><button type="button" class="btn secondary" data-act="drop-rescue">Đóng</button></div></section>`);
@@ -609,7 +609,7 @@ function render() {
   $('#main').innerHTML = legacyNote() + skippedNote() + {work: viewWork, done: viewDone, me: viewMe, dashboard: viewDashboard, evaluation: viewEvaluation, experts: viewExperts, expert: () => viewExpert(id), assistant: viewAssistant, results: viewResults, cases: viewCases, case: () => viewCase(id), problems: viewProblems, problem: () => viewProblem(id), log: viewLog, config: viewConfig}[page]();
   sheetStatus();
   unpark();
-  document.title = ($('#main h1')?.textContent || 'Quản trị') + ' · Quản trị InnovationWorks';
+  setTitle();
 }
 /* render() dựng lại cả trang. Chữ đang gõ được ghép theo từng ô: ô nào người khác vừa đổi thì hiện bản mới, phần của mình đưa ra để sao lại. */
 const pageForms = () => [...document.querySelectorAll('#main form[data-cmd]')];
@@ -660,7 +660,7 @@ async function save(run, op, sent) {
   saving = true; if (remote) busy(true);
   try { return await change(run, op, sent); }
   catch (e) { console.error(e); return {error: 'Không thực hiện được thao tác.'}; }
-  finally { saving = false; if (remote) { busy(false); if (focus?.isConnected) focus.focus(); } }
+  finally { saving = false; busy(false); if (remote && focus?.isConnected) focus.focus(); } // trang có thể đã khóa trong lúc chờ: vẫn phải mở nút
 }
 function staleNote() {
   stale = true;
@@ -810,6 +810,7 @@ window.addEventListener('storage', e => {
 let lastNote = '';
 const noteOnce = m => { if (m && m !== lastNote) toast(m, true); lastNote = m; };
 async function refresh() {
+  if (covered()) return recheck(true);
   if (held && !document.hidden) return comeBack();
   if (!remote || !db || saving || document.hidden) return;
   try {
@@ -825,22 +826,45 @@ async function refresh() {
   } catch (e) { if (!locked()) noteOnce(explain(e)); }
 }
 setInterval(refresh, 60000);
-document.addEventListener('visibilitychange', refresh);
-/* Nút Back có thể đưa lại nguyên trang cũ từ bộ nhớ trình duyệt: ẩn trước khi rời, chỉ hiện lại khi biết vẫn đúng người. */
-const away = on => document.documentElement.classList.toggle('away', on);
-addEventListener('pagehide', () => { if (remote || held) away(true); });
-addEventListener('pageshow', async e => {
-  if (!e.persisted) return;
-  try { if (remote) { await verify(true); locked(); } else if (held) await comeBack(); }
-  finally { away(false); }
+/* Tab bị ẩn hoặc trang được nút Back đưa lại từ bộ nhớ trình duyệt: che trang từ lúc rời đi, chỉ mở khi biết vẫn đúng người.
+   Dùng hộp thoại để nằm trên mọi hộp thoại khác. Tự nhớ ô đang gõ, vì đóng rồi mở lại hộp thoại (Esc) thì trình duyệt quên. */
+let typingAt = null;
+const cover = $('#cover'), covered = () => document.documentElement.classList.contains('away');
+/* Tiêu đề tab có tên hồ sơ nên cũng phải che. */
+const setTitle = () => { document.title = (!covered() && $('#main h1')?.textContent || 'Quản trị') + ' · Quản trị InnovationWorks'; };
+function hide(failed) {
+  cover.innerHTML = failed ? '<h2 id="cover-title">Chưa kiểm tra được phiên đăng nhập</h2><p>Nội dung được ẩn cho tới khi kết nối lại với máy chủ. Phần bạn đang gõ vẫn còn.</p><div class="row end"><button type="button" class="btn primary" id="recheck">Thử lại</button></div>' : '<h2 id="cover-title" class="soon">Đang kiểm tra phiên đăng nhập</h2>';
+  if (!covered()) typingAt = document.activeElement;
+  if (!cover.open) cover.showModal();
+  document.documentElement.classList.add('away'); setTitle();
+  if (failed) { $('#recheck').onclick = recheck; $('#recheck').focus(); }
+}
+function unhide() { document.documentElement.classList.remove('away'); setTitle(); if (cover.open) cover.close(); if (typingAt?.isConnected && typingAt !== document.body) typingAt.focus({preventScroll: true}); typingAt = null; }
+cover.addEventListener('cancel', e => e.preventDefault());
+cover.addEventListener('close', () => { if (covered()) cover.showModal(); }); // Esc hai lần vẫn đóng được hộp thoại
+let checking = false;
+/* quiet === true: lượt tự hỏi mỗi phút, không đổi câu báo đang hiện. Nút và sự kiện truyền vào một đối tượng nên không tính. */
+async function recheck(quiet) {
+  if (document.hidden || checking) return;
+  if (!covered()) return refresh();
+  checking = true;
+  try {
+    if (remote) { const same = quiet === true && cover.querySelector('#recheck'); if (!same) hide(); const now = await verify(); if (!locked() && now === 'unknown') return same || hide(true); }
+    if (!document.hidden || !db) unhide();
+  } catch (e) { console.error(e); hide(true); } finally { checking = false; }
   refresh();
-});
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) recheck(); else if (remote) hide(); });
+addEventListener('pagehide', () => { if (remote) hide(); });
+addEventListener('pageshow', e => { if (e.persisted) recheck(); });
+addEventListener('online', recheck);
 function begin() {
   actor = pickActor(sessionStorage.getItem('admin-actor'));
   $('.role').hidden = !!remote?.expert;
   $('.poc').textContent = remote?.expert ? 'Tài khoản ' + remote.account + '. Hồ sơ là thông tin riêng của người gửi, chỉ dùng để thẩm định.' : remote ? 'Kho dùng chung, tài khoản ' + remote.account + '. Có thông tin thật của người gửi hồ sơ.' : demo ? 'Đang xem thử với dữ liệu mẫu. Tên người, đơn vị là hư cấu. Thao tác chỉ lưu trên trình duyệt này.' : 'Dữ liệu minh họa, tên người và đơn vị là hư cấu. Thao tác chỉ lưu trên trình duyệt này.';
   render();
   if (remote) noteOnce(remote.warning);
+  if (remote && document.hidden) hide(); // tab mở ở nền, chưa xem lần nào: không có visibilitychange
 }
 connect().then(begin).catch(e => {
   console.error(e);
