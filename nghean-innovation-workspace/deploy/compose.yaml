@@ -10,8 +10,11 @@ services:
       PORT: "80"
       TRUST_PROXY: "1"
       DB_FILE: /data/innovationworks.db
-      SITE_URL: https://stg-1p1ip.prismate.online
-      # Địa chỉ quản trị riêng, đặt trong .env. Trống: trang admin nằm chung với cổng.
+      # Ba địa chỉ đặt trong .env, dạng https://ten-mien, không có / cuối.
+      SITE_URL: ${SITE_URL:-https://stg-1p1ip.prismate.online}
+      # Địa chỉ cổng trước đây, chuyển hướng sang SITE_URL. Trống: không có.
+      OLD_SITE_URL: ${OLD_SITE_URL:-}
+      # Địa chỉ quản trị riêng. Trống: trang admin nằm chung với cổng.
       STAFF_URL: ${STAFF_URL:-}
       DEMO_EMAIL: ${DEMO_EMAIL:-}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}

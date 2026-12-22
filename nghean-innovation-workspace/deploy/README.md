@@ -41,22 +41,58 @@ Script lấy mã từ commit trên `origin/main`, chạy `node --test`, sao lưu
 - `deploy/staging.sh --try` mở thử máy chủ với `.env` hiện tại trong một container tạm, cơ sở dữ liệu trống. Dùng sau khi sửa `.env`, trước `docker compose up -d`. Mỗi lần deploy cũng tự chạy bước này với bản mới.
 - `deploy/staging.sh --check` chỉ so trang thật với bản đang chạy, không đổi gì. Dùng sau `docker compose up -d`.
 
-## Địa chỉ quản trị riêng
+## Địa chỉ của trang
 
-`STAFF_URL` trong `.env` là địa chỉ riêng của trang quản trị và chuyên gia, ví dụ `https://admin-stg-1p1ip.prismate.online`, không có `/` cuối. Để trống thì trang admin nằm chung với cổng như trước. Cùng container, cùng cơ sở dữ liệu.
+Ba biến trong `.env`, dạng `https://ten-mien`, không có `/` cuối. Cùng container, cùng cơ sở dữ liệu.
 
-Bật theo thứ tự:
+| Biến | Nghĩa | Để trống |
+|---|---|---|
+| `SITE_URL` | Cổng. Lệnh tạo liên kết đặt lại mật khẩu cũng dùng địa chỉ này. | `https://stg-1p1ip.prismate.online` |
+| `STAFF_URL` | Trang quản trị và chuyên gia | Nằm chung với cổng |
+| `OLD_SITE_URL` | Địa chỉ cổng trước đây, chuyển hướng 302 sang `SITE_URL`, giữ đường dẫn | Không chuyển hướng |
 
-1. Deploy bản máy chủ đã hiểu `STAFF_URL`, chưa đặt biến. Người dùng không thấy gì đổi.
-2. Trên Cloudflare, trong tunnel đang phục vụ cổng, thêm public hostname trỏ tới đúng dịch vụ của cổng (`http://127.0.0.1:18171`), không đặt HTTP Host Header: máy chủ phân biệt hai địa chỉ bằng Host.
-3. Nhờ cán bộ mở trang admin ở địa chỉ cũ và bấm nút tải dữ liệu nếu trang có hiện. Dữ liệu cũ lưu trong trình duyệt không theo sang địa chỉ mới.
-4. Báo cán bộ và chuyên gia rằng họ sẽ đăng nhập lại ở địa chỉ mới.
-5. Thêm `STAFF_URL` vào `.env`, rồi chạy `deploy/staging.sh --try <địa chỉ>`. Chưa đạt thì **không** chạy `up -d`: máy chủ từ chối khởi động với giá trị sai, và cả cổng cũng ngừng.
-6. Chạy `docker compose up -d` (`restart` không nạp lại `.env`), xem `docker compose ps`, rồi chạy `deploy/staging.sh --check <địa chỉ>`. Lệnh này báo lỗi nếu container không nhận đúng địa chỉ đó. Có lỗi thì xóa biến và chạy lại `docker compose up -d`.
+### Đổi địa chỉ
 
-Tắt: xóa biến, chạy `--try ""`, `docker compose up -d`, rồi `--check ""`.
+Đổi cả ba trong một lần để mọi người chỉ đăng nhập lại một lần. Ví dụ dưới dùng `dev-1p1i` cho cổng và `dev-admin-1p1i` cho trang quản trị.
 
-Script đọc `STAFF_URL` từ container đang chạy. Khi có biến này, `deploy/check.sh` kiểm từng file ở cả hai địa chỉ: cổng không phục vụ file admin nào, địa chỉ quản trị chỉ phục vụ trang đăng nhập và các file dùng chung cho khách, API cán bộ và khung tài khoản xem thử chỉ có ở địa chỉ quản trị.
+1. Deploy bản máy chủ đã hiểu cả ba biến, chưa sửa `.env`. Người dùng không thấy gì đổi.
+2. Trên Cloudflare, trong tunnel đang phục vụ cổng, thêm hai public hostname trỏ tới đúng dịch vụ của cổng (`http://127.0.0.1:18171`), không đặt HTTP Host Header: máy chủ phân biệt các địa chỉ bằng Host. Giữ hostname cũ.
+3. Kiểm chứng chỉ và Host của từng tên mới. Lúc này tên mới còn hiện y như cổng. Cả hai lệnh phải trả 200; lệnh thứ hai trả 403 nghĩa là Host bị đổi trên đường đi.
+
+   ```bash
+   for u in https://dev-1p1i.prismate.online https://dev-admin-1p1i.prismate.online; do
+     curl -s -o /dev/null -w "$u %{http_code}\n" "$u/healthz"
+     curl -s -o /dev/null -w "$u %{http_code}\n" -H "Origin: $u" -H 'Content-Type: application/json' -d '{}' "$u/api/logout"
+   done
+   ```
+
+4. Nhờ cán bộ lưu việc, mở trang admin ở địa chỉ cũ và bấm nút tải dữ liệu nếu trang có hiện, rồi đóng các tab đó. Dữ liệu lưu trong trình duyệt không theo sang địa chỉ mới. Báo mọi người sẽ phải đăng nhập lại.
+5. Thêm ba biến vào `.env` rồi mở thử. Chưa đạt thì **không** chạy `up -d`: máy chủ từ chối khởi động với giá trị sai, và cả cổng cũng ngừng.
+
+   ```bash
+   new="SITE_URL=https://dev-1p1i.prismate.online STAFF_URL=https://dev-admin-1p1i.prismate.online OLD_SITE_URL=https://stg-1p1ip.prismate.online"
+   deploy/staging.sh --try $new
+   ```
+
+6. Trong thư mục ứng dụng trên máy chủ, chạy `docker compose up -d` (`restart` không nạp lại `.env`) và xem `docker compose ps`. Rồi chạy `deploy/staging.sh --check $new`: lệnh báo lỗi nếu container không nhận đúng ba giá trị đó.
+
+### Quay về địa chỉ cũ
+
+```bash
+old="SITE_URL=https://stg-1p1ip.prismate.online STAFF_URL= OLD_SITE_URL="
+# xóa ba biến khỏi .env, rồi:
+deploy/staging.sh --try $old
+# trên máy chủ: docker compose up -d
+deploy/staging.sh --check $old
+```
+
+Phiên ở địa chỉ cũ còn hạn thì dùng lại được. Hai tên mới lại hiện y như cổng, nên link đã gửi vẫn mở được.
+
+**Quay về địa chỉ cũ trước, rồi mới `--rollback` về bản không đọc `SITE_URL` từ `.env`** (`dff68ca` trở về trước). Script dừng nếu lượt deploy hoặc rollback làm đổi địa chỉ cổng.
+
+### Script kiểm những gì
+
+Script đọc ba biến từ container đang chạy. Khi có `STAFF_URL`, `deploy/check.sh` kiểm từng file ở cả hai địa chỉ: cổng không phục vụ file admin nào, địa chỉ quản trị chỉ phục vụ trang đăng nhập và các file dùng chung cho khách, API cán bộ và khung tài khoản xem thử chỉ có ở địa chỉ quản trị. Khi có `OLD_SITE_URL`, từng đường dẫn ở địa chỉ cũ phải chuyển 302 sang đúng đường dẫn đó ở cổng, API ở địa chỉ cũ phải đóng.
 
 ## Tài khoản xem thử trên staging
 
