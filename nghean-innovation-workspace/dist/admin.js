@@ -892,7 +892,7 @@ function begin() {
 }
 connect().then(begin).catch(e => {
   if (leaving || apart && e.status === 401) return toSignIn();
-  console.error(e); $('#signout').hidden = !apart;
+  console.error(e); apart ||= localStorage.getItem('iw-apart') === '1'; $('#signout').hidden = !apart; // /me lỗi thì chưa biết, dựa vào lần đăng nhập ở trang riêng
   $('.poc').textContent = '';
   $('#main').innerHTML = `<section class="panel"><h1>Chưa mở được trang quản trị</h1><p>${esc(explain(e))}</p><button type="button" class="btn secondary" id="retry">Tải lại trang</button></section>`;
   $('#retry').onclick = () => location.reload();
