@@ -120,6 +120,7 @@ Nối với trang quản trị:
   - Người liên kết sau với cùng hồ sơ chuyên gia thấy phiếu của người liên kết trước.
   - Máy chủ chưa kiểm dạng của mã chuyên gia.
   - 30 mã mời sai từ một mạng chặn cả lời mời hợp lệ của mạng đó trong 15 phút.
+  - Chuyên gia đã nộp phiếu rồi tự khai xung đột ở phân công sau: nếu cán bộ gửi yêu cầu tự tạo để thêm một phân công `withdrawn` cùng vòng thì hồ sơ lại hiện với họ. Gợi ý chưa thử: `lastOf` trả về lần tự khai khi nó mới hơn phiếu đã nộp.
 - Xác minh email khi đăng ký: hiện một địa chỉ IP tạo được 200 tài khoản mỗi giờ, và hạn mức hồ sơ tính theo từng tài khoản.
 - Phân trang `GET /api/submissions?after=`: hiện trả hết phần còn lại trong một lần.
 - Thời hạn giữ bản sao lưu: bản sao lưu cũ còn nội dung của tài khoản đã xóa cho tới khi bị xóa.
