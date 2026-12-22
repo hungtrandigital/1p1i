@@ -44,10 +44,11 @@ Tạo, thu hồi, nhận lời mời và gỡ liên kết đều ghi một dòng
 
 ### `PUT /admin-state`: thêm điều kiện
 - Cán bộ không ghi thay được chuyên gia **đang có tài khoản**: không thêm, sửa hoặc bỏ phân công ở trạng thái `accepted`, `submitted`, `recused`, và không sửa phiếu. Vẫn được phân công mới (`pending`), thu hồi (`withdrawn`) phân công `pending` hoặc `accepted`, và chuyển phân công vào `rounds` khi lưu vòng.
-- Phân công do API chuyên gia ghi có `via: "account"`. Các phân công này được khóa như trên cả khi đã gỡ liên kết. Trang phải giữ nguyên ô `via`.
+- Phân công do API chuyên gia ghi có `via: "account"`. Các phân công này được khóa như trên cả khi đã gỡ liên kết. Trang phải giữ nguyên ô `via`. Hồ sơ đã có phân công như vậy ở trạng thái đã nhận, đã nộp hoặc đã khai báo xung đột thì không đổi được `userId`.
+- Phiếu `submitted` **không có** `via` là do cán bộ nhập thay; máy chủ không cho cán bộ tự thêm hay gỡ `via`. Trang cán bộ cần ghi rõ "nhập thay" ở các phiếu này. Chuyên gia không thấy chúng là phiếu của mình.
 - Không bỏ được hồ sơ chuyên gia đang có tài khoản khỏi `experts`, và mã chuyên gia không được trùng.
 
-Vi phạm hai mục đầu: 403 `expert_sheet`. Vi phạm mục cuối: 400 `state`.
+Vi phạm phần phân công và phiếu: 403 `expert_sheet`. Vi phạm mục cuối cùng: 400 `state`.
 
 ## Nhận lời mời (tôi làm trang này trên cổng)
 
@@ -73,7 +74,7 @@ Lỗi chung: 400 `invite_link` cho mọi mã sai, hết hạn, đã dùng, đã 
 
 - `experts`: đúng một người, là chính mình. gồm `id, role, status, name, title, org, field, sectors, email, pause: {by, at, reason}`. `pause.reason` chỉ có khi tự mình tạm ngừng.
 - `config`: `{weights, sla: {evaluating}, ai: false}`.
-- `cases`: hồ sơ mà phân công mới nhất của mình là `pending`, `accepted` hoặc `submitted`; và hồ sơ mình đã nộp phiếu ở vòng trước. Mỗi hồ sơ có `id, code, source, problemId, status, statusAt, extraDays, author: {name, org}, cls: {sector}, evalSetup: {weights, version}, versions, assignments, rounds`, và `own: true` nếu mình là tác giả.
+- `cases`: hồ sơ mà phân công mới nhất của mình là `pending`, `accepted` hoặc `submitted`; và hồ sơ mình đã nộp phiếu ở vòng trước. Chỉ tính phiếu do chính tài khoản chuyên gia nộp, không tính phiếu cán bộ nhập thay. Mỗi hồ sơ có `id, code, source, problemId, status, statusAt, extraDays, author: {name, org}, cls: {sector}, evalSetup: {weights, version}, versions, assignments, rounds`, và `own: true` nếu mình là tác giả.
   - `versions`: đúng phiên bản được chấm, dạng `{n, at, data}`, có đủ nội dung. Phiên bản chỉ được chấm ở vòng trước thì `data` chỉ có `title`. Xếp theo `n` tăng dần.
   - `assignments`: chỉ phân công mới nhất của mình, kèm `draft` và `draftAt` nếu có nháp.
   - `rounds`: giữ đúng thứ tự vòng; mỗi vòng chỉ có `{at, version, evalSetup, assignments}` và chỉ phiếu của mình.
@@ -91,7 +92,7 @@ Không có: email tác giả, phiếu, tên và số lượng chuyên gia khác,
 | `recuse` | hồ sơ | `{sheet, reason}` | `pending` hoặc `accepted` |
 | `saveDraft` | hồ sơ | `{sheet, base?, s_*, r_*, recommend, comment}` | `accepted` |
 | `submitReview` | hồ sơ | như `saveDraft` | `accepted` |
-| `pauseExpert` | chính mình | `{reason}` | đang `active` |
+| `pauseExpert` | chính mình | `{reason}`, từ 10 đến 500 ký tự | đang `active` |
 | `resumeExpert` | chính mình | `{}` | tự mình tạm ngừng |
 
 - `sheet` bắt buộc, là `sheetKey(c, a)` như hiện nay: `a.at + '|' + evalSetup.version`.
@@ -114,7 +115,7 @@ Lỗi:
 | 409 `sheet_changed` | hồ sơ đã sang phiên bản hoặc vòng khác |
 | 409 `draft_newer` | có bản nháp mới hơn `base` |
 
-Giới hạn: 240 lần mỗi phút cho đọc, 120 lần cho ghi.
+Giới hạn: 240 lần mỗi phút cho đọc, 120 lần cho ghi. Tạm ngừng và tham gia trở lại: tổng cộng 10 lần đổi mỗi giờ, quá thì 429 `too_many`; gửi lại đúng trạng thái đang có không tính.
 
 ### Ghi cùng lúc với cán bộ
 Máy chủ đọc bản mới nhất, sửa đúng phần của chuyên gia rồi tăng `rev` trong một giao dịch, nên chuyên gia không gặp `state_conflict`. Cán bộ đang giữ `rev` cũ nhận 409 `state_conflict`, tải lại và chạy lại thao tác như hiện nay.

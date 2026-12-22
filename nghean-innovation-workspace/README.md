@@ -111,6 +111,13 @@ Nối với trang quản trị:
 **Phải làm trước khi dùng thật:**
 
 - Phân quyền giữa các vai trò cán bộ ở máy chủ: mọi tài khoản có quyền quản trị vẫn sửa được hồ sơ và ghi thay chuyên gia chưa có tài khoản. Máy chủ chỉ bảo vệ nhật ký và phiếu của chuyên gia đã liên kết.
+- Tài khoản chuyên gia, các điểm còn lại sau vòng rà soát:
+  - Lời mời sống lại nếu người tạo bị thu quyền cán bộ rồi được cấp lại trong 7 ngày.
+  - Hồ sơ của chuyên gia đang liên kết bị thiếu trong kho thì mọi lần lưu của cán bộ báo 400.
+  - Cán bộ vẫn sửa được nội dung hồ sơ nhập trực tiếp sau khi đã chấm.
+  - Người liên kết sau với cùng hồ sơ chuyên gia thấy phiếu của người liên kết trước.
+  - Máy chủ chưa kiểm dạng của mã chuyên gia.
+  - 30 mã mời sai từ một mạng chặn cả lời mời hợp lệ của mạng đó trong 15 phút.
 - Xác minh email khi đăng ký: hiện một địa chỉ IP tạo được 200 tài khoản mỗi giờ, và hạn mức hồ sơ tính theo từng tài khoản.
 - Phân trang `GET /api/submissions?after=`: hiện trả hết phần còn lại trong một lần.
 - Thời hạn giữ bản sao lưu: bản sao lưu cũ còn nội dung của tài khoản đã xóa cho tới khi bị xóa.

@@ -83,6 +83,8 @@ function guardSheets(state, was, linked) {
   const old = new Map(list(was?.cases).map(c => [c.id, c]));
   for (const c of state.cases) {
     const o = read(old.get(c.id)), n = read(c), left = {open: o.open.filter(x => firm(x.a)), past: o.past.filter(x => firm(x.a))};
+    // Đổi chủ hồ sơ sang tài khoản không có thật sẽ bị settle() coi là tác giả đã xóa, rồi phiếu mất theo.
+    if ([...o.open, ...o.past].some(x => firm(x.a)) && (old.get(c.id).userId ?? null) !== (c.userId ?? null)) refuse();
     const take = (from, key) => { const i = left[from].findIndex(x => x.key === key); return i >= 0 && !!left[from].splice(i, 1); };
     for (const where of ['past', 'open']) for (const {a, key} of n[where]) {
       delete a.draft; delete a.draftAt;

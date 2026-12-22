@@ -22,7 +22,7 @@ const task = (who, state = 'pending', more = {}) => ({expert: who, state, at: AT
 const store = (cases, more = {}) => ({v: 2, seq: {}, cases, problems: [{id: 'bt1', code: 'BT-1', status: 'published', note: 'mật', data: {title: 'Đề', org: 'Sở', contact: 'mật'}}, {id: 'bt2', code: 'BT-2', status: 'published', data: {title: 'mật'}}], log: [], ops: [], experts: [expert('ex1'), expert('ex2', {name: 'mật'})], config: {weights, sla: {evaluating: 10, review: 5}, minReviews: 2, ai: true}, ...more});
 const good = {...Object.fromEntries(CRITERIA.flatMap(k => [['s_' + k, '4'], ['r_' + k, 'Căn cứ đủ dài cho ' + k]])), recommend: 'approved', comment: 'Ý kiến'};
 const scored = {scores: Object.fromEntries(CRITERIA.map(k => [k, {score: 3, reason: 'lý do'}])), recommend: 'improve', comment: 'mật', at: AT};
-const put = async (btc, change) => { const {rev, state} = (await btc('GET', '/admin-state')).data, next = change(structuredClone(state)) || state; return btc('PUT', '/admin-state', {rev, state: next}); };
+const put = async (btc, change) => { const {rev, state} = (await btc('GET', '/admin-state')).data, next = structuredClone(state), changed = change(next); return btc('PUT', '/admin-state', {rev, state: changed?.v ? changed : next}); };
 const state = async btc => (await btc('GET', '/admin-state')).data;
 const link = async (btc, who, id = 'ex1') => { const {token} = (await btc('POST', '/expert-invites', {expert: id})).data, r = await who('POST', '/expert-invites/accept', {token}); assert.equal(r.status, 200, JSON.stringify(r.data)); return token; };
 const act = (who, name, id, payload) => who('POST', '/expert/action', {name, id, payload: {...(/Expert$/.test(name) ? {} : {sheet: KEY}), ...payload}});
@@ -77,7 +77,8 @@ test('trang cán bộ thấy ai đã nhận lời mời và email có khác khô
 test('chuyên gia chỉ đọc hồ sơ được giao, đúng phiên bản, không có gì nội bộ', async t => {
   const past = {at: AT, reason: 'mật', version: 1, evalSetup: {weights, minReviews: 3, version: 1}, minutes: {summary: 'mật'}, decision: {reason: 'mật'}, assignments: [task('ex1', 'submitted', {review: {...scored, comment: 'của tôi'}}), task('ex2', 'submitted', {review: scored})]};
   const cases = [makeCase('1', [task('ex1'), task('ex2', 'submitted', {review: scored})]), makeCase('2', [task('ex2')]), makeCase('3', [task('ex1', 'withdrawn', {reason: 'mật'})]), makeCase('4', [task('ex1', 'recused', {reason: 'mật'})]), makeCase('5', [], {status: 'review', evalSetup: null, rounds: [past]}), makeCase('6', [task('ex1', 'submitted', {review: {...scored, comment: 'của tôi'}})], {status: 'decided', decision: {outcome: 'approved', reason: 'mật'}, minutes: {summary: 'mật'}, rounds: [past]}), makeCase('7', [task('ex1', 'pending')], {problemId: ''})];
-  cases[4].versions[0].data.title = cases[5].versions[0].data.title = 'Tên cũ'; const {lam, btc} = await start(t, cases); await link(btc, lam);
+  cases[4].versions[0].data.title = cases[5].versions[0].data.title = 'Tên cũ'; const {lam, btc, server} = await start(t, cases); await link(btc, lam);
+  server.accounts.admin.apply({id: lam.id}, v => { for (const c of v.cases) for (const a of [...c.assignments, ...c.rounds.flatMap(r => r.assignments)]) if (a.expert === 'ex1' && a.review) a.via = 'account'; });
   const {data: r} = await lam('GET', '/expert/state'), s = r.state, get = id => s.cases.find(c => c.id === id); assert.ok(!/mật/.test(JSON.stringify(r)), JSON.stringify(r).match(/.{60}mật.{20}/)?.[0]);
   assert.deepEqual(s.cases.map(c => c.id), ['1', '5', '6', '7']); assert.deepEqual([r.expert, r.user, s.log, s.ops, s.problems.map(p => p.id), s.experts.map(e => e.id)], ['ex1', lam.id, [], [], ['bt1'], ['ex1']]);
   assert.deepEqual(get('1').author, {name: 'Tác giả 1', org: 'Trường 1'}); assert.deepEqual(get('1').versions.map(v => [v.n, v.data.title, Object.keys(v.data).length]), [[2, 'Bản hai 1', CASE_FIELDS.length]]); assert.deepEqual(get('1').evalSetup, {weights, version: 2}); assert.equal(get('1').assignments.length, 1);
@@ -134,6 +135,34 @@ test('cán bộ không ghi thay, sửa hay bỏ phiếu của chuyên gia có t�
   is(await put(btc, s => { s.cases[0].rounds[0].assignments[0].review.comment = 'sửa'; return s; }), 403, 'expert_sheet'); is(await put(btc, s => { const c = s.cases[0]; c.evalSetup = c.rounds[0].evalSetup; c.assignments = c.rounds.pop().assignments; return s; }), 403, 'expert_sheet');
   // Gỡ liên kết rồi: phiếu cũ vẫn khóa.
   await btc('POST', '/expert-accounts/unlink', {expert: 'ex1'}); is(await put(btc, s => { s.cases[0].rounds[0].assignments[0].review.comment = 'sửa'; return s; }), 403, 'expert_sheet');
+});
+test('cán bộ không làm mất phiếu bằng cách đổi chủ hồ sơ', async t => {
+  const {btc, lam, an} = await start(t, [makeCase('1', [task('ex1')]), makeCase('2', [task('ex1')])]);
+  await link(btc, lam); for (const id of ['1', '2']) await act(lam, 'acceptReview', id); await act(lam, 'submitReview', '1', good); const before = await state(btc);
+  for (const userId of ['ghost', an.id, '']) for (const id of ['1', '2']) for (const more of [{}, {status: 'decided', decision: {outcome: 'approved'}}])
+    is(await put(btc, s => { Object.assign(s.cases.find(c => c.id === id), {userId}, more); }), 403, 'expert_sheet');
+  await btc('POST', '/expert-accounts/unlink', {expert: 'ex1'}); is(await put(btc, s => { s.cases[0].userId = 'ghost'; }), 403, 'expert_sheet');
+  assert.deepEqual((await state(btc)).state.cases, before.state.cases);
+  assert.equal((await put(btc, s => { s.cases[0].userId = null; s.cases[0].notes.push({note: 'mới'}); })).status, 200);
+  assert.equal((await put(btc, s => { const c = s.cases[0]; c.rounds.push({at: AT, version: 2, evalSetup: c.evalSetup, assignments: c.assignments}); c.assignments = []; })).status, 200);
+  is(await put(btc, s => { s.cases[0].userId = 'ghost'; }), 403, 'expert_sheet');
+});
+test('phiếu cán bộ nhập thay không hiện như phiếu của chính chuyên gia', async t => {
+  const {btc, lam} = await start(t, [makeCase('1', [task('ex1')]), makeCase('2'), makeCase('3', [task('ex1', 'submitted', {review: scored})])]);
+  await link(btc, lam); await act(lam, 'acceptReview', '1'); await act(lam, 'submitReview', '1', good); await btc('POST', '/expert-accounts/unlink', {expert: 'ex1'});
+  const fake = () => task('ex1', 'submitted', {review: scored});
+  is(await put(btc, s => { s.cases[1].assignments.push({...fake(), via: 'account'}); }), 403, 'expert_sheet');
+  assert.equal((await put(btc, s => { s.cases[0].assignments.push(fake()); s.cases[1].assignments.push(fake()); s.cases[1].rounds.push({at: AT, version: 1, evalSetup: {weights, version: 1}, assignments: [fake()]}); })).status, 200);
+  await link(btc, lam); const {cases} = (await lam('GET', '/expert/state')).data.state;
+  assert.deepEqual(cases.map(c => c.id), ['1']); assert.deepEqual([cases[0].assignments[0].via, cases[0].assignments[0].review.comment], ['account', good.comment]);
+  is(await act(lam, 'submitReview', '2', good), 404, 'case'); is(await act(lam, 'recuse', '3', {reason: 'Cùng đơn vị với tác giả'}), 404, 'case');
+  assert.deepEqual((await state(btc)).state.cases.map(c => c.assignments.map(a => a.via || 'nhập thay')), [['account', 'nhập thay'], ['nhập thay'], ['nhập thay']]);
+});
+test('tạm ngừng: lý do tối đa 500 ký tự, 10 lần đổi mỗi giờ', async t => {
+  const {btc, lam, clock} = await start(t, []); await link(btc, lam); const pause = n => act(lam, 'pauseExpert', 'ex1', {reason: 'x'.repeat(n)});
+  is(await pause(501), 400, 'reason'); for (let i = 0; i < 5; i++) { assert.equal((await pause(500)).status, 200); assert.equal((await pause(500)).status, 200); assert.equal((await act(lam, 'resumeExpert', 'ex1')).status, 200); }
+  const {rev} = await state(btc); is(await pause(500), 429, 'too_many'); assert.equal((await act(lam, 'resumeExpert', 'ex1')).status, 200); assert.equal((await state(btc)).rev, rev);
+  clock.now += 36e5 + 1; assert.equal((await pause(20)).status, 200);
 });
 test('gỡ liên kết, cấp quyền cán bộ, đăng nhập nơi khác: có hiệu lực ngay', async t => {
   const {server, db, lam, an, btc, join} = await start(t, [makeCase('1', [task('ex1')])]); await link(btc, lam); const phone = await join('lam@example.com', '', false); await act(lam, 'acceptReview', '1'); await act(phone, 'saveDraft', '1', {s_fit: '2'}); assert.equal((await phone('GET', '/expert/state')).data.state.cases[0].assignments[0].draft.s_fit, '2');

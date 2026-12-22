@@ -3,17 +3,19 @@
 const {randomBytes, createHash} = require('node:crypto');
 const {Problem} = require('./problem.js'), {publicPart, PUBLISHED} = require('./admin-state.js');
 
-const INVITE_DAYS = 7, REASON_MIN = 10, TEXT_MAX = 5000;
+const INVITE_DAYS = 7, REASON_MIN = 10, TEXT_MAX = 5000, PAUSE_MAX = 500, PAUSE_PER_HOUR = 10;
 const CRITERIA = ['fit', 'novelty', 'feasible', 'impact', 'scale'], OUTCOMES = ['approved', 'improve', 'rejected'];
 const CASE_FIELDS = ['title', 'type', 'problem', 'solution', 'users', 'assumptions', 'evidence', 'risks', 'outcome', 'milestones', 'resources', 'deliverables', 'tests', 'links'];
 const LABELS = {acceptReview: 'Xác nhận không xung đột lợi ích', recuse: 'Khai báo xung đột lợi ích', submitReview: 'Gửi phiếu đánh giá', pauseExpert: 'Tạm ngừng tham gia', resumeExpert: 'Tham gia trở lại', saveDraft: 'Lưu nháp phiếu đánh giá'};
 const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v), list = v => Array.isArray(v) ? v.filter(isObject) : [];
 const str = v => typeof v === 'string' ? v : '', text = v => typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '';
 const sha = v => createHash('sha256').update(v).digest('hex'), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const lastOf = (c, id) => list(c.assignments).findLast(a => a.expert === id), sheetKey = (c, a) => a.at + '|' + c.evalSetup?.version;
+/* Phiếu đã nộp mà không có via là do cán bộ nhập thay, không phải phiếu của chính chuyên gia. */
+const standIn = a => a.state === 'submitted' && a.via !== 'account';
+const lastOf = (c, id) => list(c.assignments).findLast(a => a.expert === id && !standIn(a)), sheetKey = (c, a) => a.at + '|' + c.evalSetup?.version;
 const setup = e => isObject(e) ? {weights: isObject(e.weights) ? e.weights : {}, version: e.version} : null;
 
-function reason(v) { const t = text(v); if (t.length < REASON_MIN || t.length > TEXT_MAX) throw new Problem(400, 'reason'); return t; }
+function reason(v, max = TEXT_MAX) { const t = text(v); if (t.length < REASON_MIN || t.length > max) throw new Problem(400, 'reason'); return t; }
 const wrong = field => Object.assign(new Problem(400, 'sheet'), {field});
 /* Đọc các ô của phiếu. Nháp được thiếu; phiếu gửi đi phải đủ. */
 function readSheet(p, whole) {
@@ -62,7 +64,7 @@ function createExperts(db, admin, {now = Date.now, isDemo = () => false} = {}) {
   function caseFor(c, id, user) {
     const last = lastOf(c, id), a = last && ['pending', 'accepted', 'submitted'].includes(last.state) ? last : null, wanted = new Map();
     const rounds = list(c.rounds).map(r => {
-      const mine = list(r.assignments).filter(x => x.expert === id && x.state === 'submitted'); if (mine.length) wanted.set(r.evalSetup?.version, false);
+      const mine = list(r.assignments).filter(x => x.expert === id && x.state === 'submitted' && !standIn(x)); if (mine.length) wanted.set(r.evalSetup?.version, false);
       return {at: str(r.at), version: mine.length ? r.version : undefined, evalSetup: mine.length ? setup(r.evalSetup) : null, assignments: mine.map(ownSheet)};
     });
     if (a) wanted.set(c.evalSetup?.version, true); if (!wanted.size) return null;
@@ -100,9 +102,12 @@ function createExperts(db, admin, {now = Date.now, isDemo = () => false} = {}) {
     const save = edit => { admin.apply(user, edit); };
     if (name === 'pauseExpert' || name === 'resumeExpert') {
       if (target !== id) throw new Problem(400, 'action');
-      const mine = person.status === 'paused' && person.pause?.by === id, why = name === 'pauseExpert' && reason(p.reason);
+      const mine = person.status === 'paused' && person.pause?.by === id, why = name === 'pauseExpert' && reason(p.reason, PAUSE_MAX);
       if (why ? mine && person.pause.reason === why : person.status === 'active') return {};
       if (why ? person.status !== 'active' : !mine) throw new Problem(409, 'step');
+      // Mỗi lần đổi thêm một dòng nhật ký không xóa được, nên đếm ngay trong nhật ký để kho không bị làm đầy.
+      const recent = admin.read().state.log.filter(x => x.by === user.id && [LABELS.pauseExpert, LABELS.resumeExpert].includes(x.action) && Date.parse(x.at) > now() - 36e5);
+      if (recent.length >= PAUSE_PER_HOUR) throw Object.assign(new Problem(429, 'too_many'), {retry: Math.ceil((Date.parse(recent.at(-PAUSE_PER_HOUR).at) + 36e5 - now()) / 1000)});
       save((state, log) => { const e = personIn(state, id); e.status = why ? 'paused' : 'active'; e.pause = why ? {by: id, reason: why, at: iso()} : null; log(id, id, str(e.name), LABELS[name], why || ''); });
       return {};
     }
