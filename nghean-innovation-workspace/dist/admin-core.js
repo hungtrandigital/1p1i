@@ -81,7 +81,7 @@ const everRecused = c => [c.assignments, ...c.rounds.map(r => r.assignments)].fl
 const EXPERT_FIELDS = {name: 'Họ tên', title: 'Học vị, chức danh', org: 'Đơn vị', field: 'Chuyên môn', email: 'Email'};
 const EXPERT_STATUS = {active: 'Đang tham gia', paused: 'Tạm ngừng tham gia'};
 const findExpert = id => db.experts.find(e => e.id === id);
-const actors = () => [OFFICERS[0], ...db.experts, ...OFFICERS.slice(1)];
+const actors = () => remote?.expert ? db.experts : [OFFICERS[0], ...db.experts, ...OFFICERS.slice(1)];
 const findActor = id => actors().find(a => a.id === id);
 const freeExperts = c => db.experts.filter(a => a.status === 'active' && !c.assignments.some(x => x.expert === a.id && x.state !== 'withdrawn') && !everRecused(c).includes(a.id));
 const isPublished = p => ['published', 'testing'].includes(p.status);
@@ -250,13 +250,23 @@ async function request(method, path, body) {
   try {
     res = await fetch('/api' + path, {method, cache: 'no-store', signal: globalThis.AbortSignal?.timeout?.(30000), ...(body && {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})});
   } catch (e) { throw fail(0); }
-  if (!res.ok) throw fail(res.status, (await res.json().catch(() => null))?.error);
+  if (!res.ok) { const p = await res.json().catch(() => null); throw Object.assign(fail(res.status, p?.error), {field: p?.field}); }
   // Máy chủ tĩnh có thể trả trang HTML cho mọi đường dẫn.
   if (path === '/me' && !/json/.test(res.headers.get('content-type') || '')) throw fail(404);
   try { return await res.json(); } catch (e) { throw fail(0); }
 }
 const switched = e => e.code === 'account_changed';
-const explain = e => switched(e) ? 'Trình duyệt đã chuyển sang tài khoản khác. Tải lại trang rồi làm tiếp.' : ({0: 'Mất kết nối với máy chủ.', 401: 'Phiên đăng nhập đã hết. Đăng nhập lại ở cổng rồi mở lại trang này.', 404: 'Máy chủ chưa sẵn sàng cho trang quản trị. Báo người vận hành.', 403: 'Tài khoản này không có quyền vào trang quản trị.', 409: 'Nhiều người đang lưu cùng lúc. Thử lại sau ít giây.', 413: 'Kho dữ liệu đã đầy. Báo người vận hành.'})[e.status] || 'Máy chủ chưa xử lý được yêu cầu.';
+/* Lý do máy chủ từ chối, theo mã trong server/EXPERT-API.md. */
+const REFUSED = {
+  expert_sheet: 'Chuyên gia này có tài khoản riêng, nên chỉ họ được xác nhận, chấm hoặc sửa phiếu của mình.',
+  expert_only: 'Tài khoản này không còn quyền chuyên gia. Liên hệ điều phối viên nếu bạn cần tiếp tục.',
+  own_case: 'Bạn là tác giả của hồ sơ này nên chỉ có thể khai báo xung đột lợi ích.',
+  case: 'Hồ sơ này không còn được giao cho bạn.', step: 'Phân công vừa chuyển bước nên thao tác này không còn dùng được.',
+  sheet_changed: 'Hồ sơ đã sang phiên bản hoặc vòng thẩm định khác. Mở lại hồ sơ để chấm bản mới.',
+  sheet: 'Phiếu còn thiếu hoặc sai ở một ô.', reason: 'Lý do cần từ 10 đến 5.000 ký tự.',
+  expert: 'Không tìm thấy hồ sơ chuyên gia này trong kho chung.', expert_linked: 'Chuyên gia này đã có tài khoản.'
+};
+const explain = e => REFUSED[e.code] ? REFUSED[e.code] : switched(e) ? 'Trình duyệt đã chuyển sang tài khoản khác. Tải lại trang rồi làm tiếp.' : ({0: 'Mất kết nối với máy chủ.', 401: 'Phiên đăng nhập đã hết. Đăng nhập lại ở cổng rồi mở lại trang này.', 404: 'Máy chủ chưa sẵn sàng cho trang quản trị. Báo người vận hành.', 403: 'Tài khoản này không có quyền vào trang quản trị.', 409: 'Nhiều người đang lưu cùng lúc. Thử lại sau ít giây.', 429: 'Thao tác quá nhanh. Thử lại sau ít phút.', 413: 'Kho dữ liệu đã đầy. Báo người vận hành.'})[e.status] || 'Máy chủ chưa xử lý được yêu cầu.';
 const serial = job => (queue = queue.then(job, job));
 /* Kho trong trình duyệt chỉ dùng trên máy phát triển. Trên trang thật, thiếu máy chủ là lỗi. */
 const isLocal = () => location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname || '');
@@ -265,9 +275,9 @@ async function connect() {
   let me;
   try { me = await request('GET', '/me'); } catch (e) { if (e.status === 404 && isLocal()) return loadStore(); throw e; }
   if (!me.user) throw fail(401);
-  if (!me.user.staff) throw fail(403);
+  if (!me.user.staff && !me.user.expert) throw fail(403);
   if (me.user.demo === true) { demo = true; ADMIN_KEY = 'innovationworks-admin-demo'; return loadStore(); } // chỉ tin cờ này, không suy từ lỗi mạng hay 403
-  remote = {rev: 0, user: me.user.id, account: me.user.name || me.user.email, warning: '', skipped: [], inbox: emptyInbox()};
+  remote = {rev: 0, user: me.user.id, account: me.user.name || me.user.email, warning: '', skipped: [], inbox: emptyInbox(), accounts: null, ...(!me.user.staff && {expert: me.user.expert})};
   try { await serial(pull); } catch (e) {
     remote = null; db = undefined; throw e; // đã biết là cán bộ thì mọi lỗi đều là lỗi, không quay về kho trình duyệt
   }
@@ -297,8 +307,65 @@ async function readInbox() {
 }
 /* Chỉ việc xóa tài khoản mới làm mục từ cổng biến mất khỏi kho hoặc mất userId. */
 const someoneLeft = (old, store) => { const has = new Set([...store.cases, ...store.problems].filter(x => x.userId).map(x => x.id)); return [...old.cases, ...old.problems].some(x => x.userId && !has.has(x.id)); };
+/* ---------- Tài khoản chuyên gia ----------
+   Chuyên gia không đọc, không ghi kho chung: máy chủ chỉ trả phần của họ và tự ghi từng thao tác. Điền các ô bị lược bỏ để dùng lại màn hình sẵn có. */
+function ownStore(r) {
+  if (r?.state?.v !== 2 || r.expert !== remote.expert || r.state.experts?.length !== 1 || r.state.experts[0].id !== remote.expert) throw fail(500);
+  const s = r.state;
+  return {...emptyStore(), config: {...DEFAULT_CONFIG, ...s.config, ai: false}, log: [], ops: [],
+    experts: s.experts.map(e => ({sectors: [], ...e, role: 'expert'})),
+    problems: (s.problems || []).map(p => ({responses: [], note: '', ...p, data: problemData(p.data || {})})),
+    cases: (s.cases || []).map(c => ({...blankCase(), ...c, author: {...c.author}, versions: c.versions.map(v => ({...v, data: pickData(v.data)})), rounds: (c.rounds || []).map(x => ({assignments: [], ...x}))}))};
+}
+async function pullOwn() {
+  let r; try { r = await request('GET', '/expert/state'); } catch (e) { if (e.code === 'expert_only') remote.gone = true; throw e; }
+  const next = ownStore(r), changed = !db || face(next) !== face(db); // bản nháp không làm rev tăng, nên so nội dung
+  const added = db ? next.cases.filter(c => !db.cases.some(x => x.id === c.id)).length : 0;
+  if (changed) db = next;
+  remote.rev = r.rev; return {changed, added};
+}
+/* Thao tác chạy thử tại trang để báo lỗi ngay, rồi máy chủ kiểm lại và ghi. Gửi lại y nguyên thì máy chủ không ghi hai lần. */
+async function act(run) {
+  const base = db; let r; remote.action = null;
+  try { db = clone(base); r = run(); } finally { db = base; }
+  if (r.error || !remote.action) return r;
+  for (let i = 0; ; i++) {
+    try { const res = await request('POST', '/expert/action', {user: remote.user, ...remote.action}); db = ownStore(res); remote.rev = res.rev; return {...r, ...(res.at && {at: res.at})}; }
+    catch (e) {
+      if (!e.status || e.status >= 500) { if (!i) continue; return {error: explain(e) + ' Chưa rõ thao tác đã được lưu chưa. Khi có kết nối, bấm lại: thao tác không bị ghi hai lần.', unsure: true}; }
+      if (e.code === 'expert_only') remote.gone = true;
+      else if (!switched(e) && [404, 409].includes(e.status)) await pullOwn().catch(() => {});
+      return e.code === 'draft_newer' ? NEWER : {error: explain(e), ...(e.field && {at: e.field})};
+    }
+  }
+}
+/* Cán bộ: tài khoản và lời mời của từng chuyên gia. Không đọc được thì trang vẫn dùng bình thường, chỉ phần tài khoản báo lỗi. */
+async function readAccounts() {
+  try { const r = await request('GET', '/expert-accounts'), next = new Map(r.accounts.map(x => [x.expert, x])), changed = JSON.stringify([...next]) !== JSON.stringify([...(remote.accounts || [])]); remote.accounts = next; return changed; }
+  catch (e) { const had = !!remote.accounts; remote.accounts = null; return had; }
+}
+const hasAccount = id => !!remote?.accounts?.get(id)?.account;
+const ACCOUNT_STATE = {linked: ['Đã nhận', 'green'], pending: ['Đang chờ nhận', 'amber'], expired: ['Lời mời hết hạn', 'gray'], revoked: ['Đã thu hồi lời mời', 'gray'], unlinked: ['Đã gỡ quyền', 'gray'], none: ['Chưa mời', 'gray']};
+function accountState(id, now = Date.now()) {
+  const x = remote?.accounts?.get(id), i = x?.invite;
+  if (x?.account) return 'linked';
+  if (i && (i.state || 'pending') === 'pending') return Date.parse(i.expiresAt) > now ? 'pending' : 'expired';
+  return i ? i.state : x?.unlinkedAt ? 'unlinked' : 'none';
+}
+/* Tạo, thu hồi lời mời và gỡ quyền: máy chủ ghi thẳng, không đi qua kho. */
+const manage = (path, expert) => serial(async () => {
+  let r; try { r = await request('POST', path, {user: remote.user, expert}); } catch (e) { r = {error: explain(e)}; }
+  await pull().catch(() => {});
+  return r;
+});
+
 /* Tải kho mới nhất rồi nhận hồ sơ mới. Trả {changed, added}. */
 async function pull() {
+  if (remote.expert) return pullOwn();
+  const r = await pullStore();
+  return await readAccounts() ? {...r, changed: true} : r;
+}
+async function pullStore() {
   let full = false; // kho đầy: vẫn mở dữ liệu đã lưu, không nhận mục mới
   for (let i = 0; i < 5; i++) {
     const store = await request('GET', '/admin-state');
@@ -351,6 +418,7 @@ const mark = s => { let h = 5381; for (const ch of String(s ?? '')) h = (h * 33 
 const doneBefore = op => op && db.ops?.find(x => x.op === op);
 function change(run, op, sent) {
   if (!remote) return Promise.resolve(run());
+  if (remote.expert) return serial(() => act(run));
   return serial(async () => {
     for (let i = 0; i < 4; i++) {
       const old = doneBefore(op); if (old) return {...old.result, repeated: true, changed: old.sent !== mark(sent)};
@@ -361,7 +429,7 @@ function change(run, op, sent) {
       try { const {rev} = await request('PUT', '/admin-state', {user: remote.user, rev: remote.rev, state: slim(next)}); db = next; remote.rev = rev; return r; }
       catch (e) {
         if (switched(e) || [401, 403].includes(e.status)) return {error: explain(e)}; // máy chủ đã từ chối, không phải mất kết nối
-        try { await pull(); } catch (e2) { return {error: explain(e2) + ' Chưa rõ thao tác đã được lưu chưa. Khi có kết nối, bấm lại: thao tác không bị ghi hai lần.', unsure: true}; }
+        try { await pullStore(); } catch (e2) { return {error: explain(e2) + ' Chưa rõ thao tác đã được lưu chưa. Khi có kết nối, bấm lại: thao tác không bị ghi hai lần.', unsure: true}; }
         if (e.status !== 409 && !doneBefore(op)) return {error: explain(e) + ' Thao tác chưa được lưu, bạn có thể làm lại.'};
       }
     }
@@ -370,10 +438,10 @@ function change(run, op, sent) {
 }
 const pickData = d => Object.fromEntries(['title', 'type', ...Object.keys(CASE_FIELDS)].map(k => [k, text(d[k])]));
 const problemData = p => Object.fromEntries(Object.keys(PROBLEM_FIELDS).map(k => [k, text(p[k])]));
+const blankCase = () => ({versions: [], cls: {}, similar: {}, supplement: null, supplementCount: 0, assignments: [], evalSetup: null, minutes: null, decision: null,
+  records: [], follow: [], rounds: [], closing: null});
 function newCase({id, ideaId = null, source, problemId = '', author, at}) {
-  return {id, ideaId, source, problemId, author, code: nextCode('case'), status: 'received', receivedAt: at, statusAt: at, firstResponseAt: null,
-    versions: [], cls: {}, similar: {}, supplement: null, supplementCount: 0, assignments: [], evalSetup: null, minutes: null, decision: null,
-    records: [], follow: [], rounds: [], closing: null};
+  return {id, ideaId, source, problemId, author, code: nextCode('case'), status: 'received', receivedAt: at, statusAt: at, firstResponseAt: null, ...blankCase()};
 }
 function newProblem(p) {
   const at = p.at || new Date().toISOString();
@@ -401,7 +469,7 @@ const sheetProgress = (p, w) => ({done: CRITERIA.filter(k => criterionDone(p, k)
 const sheetKey = (c, a) => a.at + '|' + c.evalSetup?.version;
 function sheetError(c, a, p, state) {
   if (a?.state !== 'accepted') return state;
-  return p.sheet !== undefined && p.sheet !== sheetKey(c, a) ? 'Hồ sơ đã sang phiên bản hoặc vòng thẩm định khác. Mở lại hồ sơ để chấm bản mới.' : '';
+  return p.sheet !== undefined && p.sheet !== sheetKey(c, a) ? REFUSED.sheet_changed : '';
 }
 function readSheet(p) {
   const scores = {};
@@ -761,12 +829,15 @@ const COMMANDS = {
   acceptReview: {on: 'case', roles: ['expert'], from: ['evaluating'], label: 'Xác nhận không xung đột lợi ích', run(c, p, actor) {
     const a = assignmentOf(c, actor);
     if (a?.state !== 'pending') return {error: 'Phân công không còn chờ xác nhận.'};
+    if (c.own) return {error: REFUSED.own_case};
+    if (p.sheet !== undefined && p.sheet !== sheetKey(c, a)) return {error: REFUSED.sheet_changed};
     a.state = 'accepted';
   }},
   recuse: {on: 'case', roles: ['expert'], from: ['evaluating'], label: 'Khai báo xung đột lợi ích', run(c, p, actor) {
     const a = assignmentOf(c, actor), e = need(p.reason, 'Lý do');
     if (!['pending', 'accepted'].includes(a?.state)) return {error: 'Không thể khai báo ở bước này.'};
     if (e) return {error: e};
+    if (p.sheet !== undefined && p.sheet !== sheetKey(c, a)) return {error: REFUSED.sheet_changed};
     a.state = 'recused'; a.reason = text(p.reason);
     return {detail: a.reason};
   }},
@@ -907,6 +978,7 @@ function execute(name, id, payload, actor) {
   if (target?.lost) return {error: LOST + ' của mục này. Tải lại trang rồi thử lại.'};
   const logged = db.log.length, backup = clone(db), result = k.run(target, payload || {}, actor) || {};
   if (result.error) { db = backup; return result; }
+  if (remote?.expert) remote.action = {name, id, payload: payload || {}};
   const done = target || result.target;
   addLog(actor.id, done?.id || 'config', done ? done.code || done.name : 'Cấu hình', k.label, result.detail);
   if (remote) for (const l of db.log.slice(logged)) if (l.actor === actor.id) l.account = remote.account;

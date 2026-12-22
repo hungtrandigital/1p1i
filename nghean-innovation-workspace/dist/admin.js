@@ -6,6 +6,8 @@ const moment = iso => new Date(iso).toLocaleString('vi-VN', {day: '2-digit', mon
 const num = (n, d = 1) => Number(n).toLocaleString('vi-VN', {maximumFractionDigits: d});
 const lines = v => esc(v).replace(/\n/g, '<br>');
 
+/* Chuyên gia có tài khoản chỉ là chính mình. Cán bộ không xem thay vai của chuyên gia đã có tài khoản. */
+const pickActor = id => remote?.expert ? db.experts[0] : (!hasAccount(id) && findActor(id)) || OFFICERS[0];
 let actor = OFFICERS[0]; // đọc lại từ kho ở mỗi lần vẽ, vì hồ sơ chuyên gia sửa được
 let tab = 'dossier', shownCase = null, detailOpen = false, toastTimer;
 const NO_FILTER = {q: '', status: '', sector: '', late: false, sort: '', pq: '', pstatus: '', lq: '', lactor: '', rsector: '', handler: '', pkind: '', eq: '', esector: '', eload: ''};
@@ -194,13 +196,54 @@ const avatar = name => `<span class="avatar" aria-hidden="true">${esc(name.split
 function expertRows() {
   const q = filters.eq.toLowerCase().trim(), list = expertLoad().filter(x => (!filters.esector || x.expert.sectors.includes(filters.esector)) && (!filters.eload || workload(x) === filters.eload) && (!q || [x.expert.name, x.expert.title, x.expert.org, x.expert.field].join(' ').toLowerCase().includes(q)));
   if (!list.length) return `<section class="panel">${empty('Không có chuyên gia phù hợp bộ lọc.')}</section>`;
-  return `<p class="muted count">${list.length} chuyên gia</p><div class="panel flush">${table(['Chuyên gia', 'Đơn vị', 'Lĩnh vực nhận thẩm định', '#Chờ xác nhận', '#Đang chấm', '#Đã gửi', 'Tình trạng'], list.map(x => [`<div class="person">${avatar(x.expert.name)}<div><a href="#expert/${x.expert.id}">${esc(x.expert.name)}</a><small>${esc(x.expert.title)}</small></div></div>`, esc(x.expert.org), x.expert.sectors.map(esc).join('; '), x.pending, x.accepted, x.submitted, tag(WORKLOAD[workload(x)], LOAD_TONE[workload(x)])]), 'list')}</div>`;
+  return `<p class="muted count">${list.length} chuyên gia</p><div class="panel flush">${table(['Chuyên gia', 'Đơn vị', 'Lĩnh vực nhận thẩm định', '#Chờ xác nhận', '#Đang chấm', '#Đã gửi', 'Tình trạng'], list.map(x => [`<div class="person">${avatar(x.expert.name)}<div><a href="#expert/${x.expert.id}">${esc(x.expert.name)}</a><small>${esc(x.expert.title)}</small>${remote?.accounts && actor.role === 'coord' ? `<small>Tài khoản: ${ACCOUNT_STATE[accountState(x.expert.id)][0].toLowerCase()}</small>` : ''}</div></div>`, esc(x.expert.org), x.expert.sectors.map(esc).join('; '), x.pending, x.accepted, x.submitted, tag(WORKLOAD[workload(x)], LOAD_TONE[workload(x)])]), 'list')}</div>`;
 }
 function viewExperts() {
   const load = expertLoad(), sum = k => load.reduce((s, x) => s + x[k], 0);
   return pageHead('Chuyên gia', 'Lĩnh vực, tình trạng và hồ sơ thẩm định của từng chuyên gia.', allowed('createExpert', null, actor) ? askButton('createExpert', '', 'Thêm chuyên gia', 'primary') : '')
     + kpiRow([['people', 'blue', 'Chuyên gia', load.length, load.filter(x => workload(x) === 'free').length + ' đang sẵn sàng'], ['alert', 'amber', 'Chờ xác nhận', sum('pending'), 'phân công chưa khai báo xung đột lợi ích'], ['edit', 'violet', 'Đang chấm', sum('accepted'), 'phiếu chưa gửi'], ['check', 'green', 'Đã gửi', sum('submitted'), 'phiếu, tính cả các vòng trước']])
     + `<div class="filters"><input type="search" data-filter="eq" value="${esc(filters.eq)}" placeholder="Tìm theo tên, chức danh, đơn vị" aria-label="Tìm chuyên gia"><select data-filter="esector" aria-label="Lĩnh vực">${options(DIMS.sector[1], filters.esector, 'Mọi lĩnh vực')}</select><select data-filter="eload" aria-label="Tình trạng">${options(Object.entries(WORKLOAD), filters.eload, 'Mọi tình trạng')}</select></div><div id="results">${expertRows()}</div><p class="hint">Mười chuyên gia có sẵn là minh họa, tên người và đơn vị là hư cấu. Tình trạng tính theo số phiếu đang giữ: từ 3 phiếu là nhiều việc.</p>`;
+}
+/* Tài khoản đăng nhập của chuyên gia, chỉ có khi dùng kho chung. Mã mời chỉ hiện một lần nên không lưu ở đâu trong trang. */
+function accountPanel(e) {
+  if (!remote || actor.role !== 'coord') return '';
+  if (!remote.accounts) return '<section class="panel"><h2>Tài khoản đăng nhập</h2><p>Chưa tải được thông tin tài khoản. Trang sẽ thử lại sau một phút.</p></section>';
+  const k = accountState(e.id), x = remote.accounts.get(e.id), i = x?.invite, button = (act, label, cls = 'secondary') => `<button type="button" class="btn ${cls}" data-act="${act}" data-id="${esc(e.id)}">${label}</button>`;
+  const say = {
+    linked: () => `<p>${esc(x.account?.name)} (${esc(x.account?.email)}) đã nhận lời mời ngày ${day(x.linkedAt)}. Chuyên gia tự đăng nhập, xác nhận và chấm hồ sơ được giao.</p>${x.emailDiffers ? `<p class="notice">Email tài khoản khác email trong hồ sơ (${esc(e.email)}). Hãy hỏi lại chuyên gia; nếu không phải họ, gỡ quyền ngay.</p>` : ''}`,
+    pending: () => `<p>${i.by ? esc(i.by) + ' tạo' : 'Tạo'} liên kết ngày ${day(i.createdAt)}, hết hạn ${moment(i.expiresAt)}. Liên kết không xem lại được; nếu thất lạc, hãy tạo liên kết mới.</p>`,
+    expired: () => '<p>Liên kết đã hết hạn mà chưa được nhận.</p>', revoked: () => '<p>Liên kết đã bị thu hồi, không dùng được nữa.</p>',
+    unlinked: () => '<p>Tài khoản đã bị gỡ quyền. Phiếu đã gửi vẫn giữ nguyên.</p>',
+    none: () => '<p>Chuyên gia chưa có tài khoản. Tạo liên kết mời rồi tự gửi cho họ; hệ thống chưa gửi email.</p>'
+  }[k];
+  return `<section class="panel"><div class="split"><h2>Tài khoản đăng nhập</h2>${tag(...ACCOUNT_STATE[k])}</div>${say()}<div class="row gap">${k === 'linked' ? button('unlink', 'Gỡ quyền chuyên gia') : button('invite', k === 'none' ? 'Tạo liên kết mời' : 'Tạo liên kết mới', k === 'pending' ? 'secondary' : 'primary') + (k === 'pending' ? button('revoke', 'Thu hồi liên kết', 'quiet') : '')}</div></section>`;
+}
+/* Mọi thao tác tài khoản: hỏi lại khi không lấy lại được, chờ máy chủ, rồi vẽ lại. */
+async function manageAccount(act, id) {
+  const e = findExpert(id), open = expertCases(id).filter(x => x.live && ['pending', 'accepted'].includes(x.a.state)).length;
+  const ask = {invite: accountState(id) === 'pending' && 'Tạo liên kết mới? Liên kết đã gửi trước đó sẽ không dùng được nữa.', revoke: `Thu hồi liên kết mời của ${e.name}?`,
+    unlink: `Gỡ quyền của ${e.name}? Họ mất quyền vào ngay và bản nháp chưa gửi bị xóa. Phiếu đã gửi vẫn giữ.` + (open ? ` Còn ${open} phân công chưa gửi phiếu, bạn cần thu hồi ở từng hồ sơ.` : '')}[act];
+  if (saving || (ask && !confirm(ask))) return;
+  saving = true; busy(true);
+  let r; try { r = await manage({invite: '/expert-invites', revoke: '/expert-invites/revoke', unlink: '/expert-accounts/unlink'}[act], id); } finally { saving = false; busy(false); }
+  const restore = keepDrafts(); render(); showRescue(restore());
+  if (r.error) return toast(r.error, true);
+  if (act !== 'invite') return toast(act === 'revoke' ? 'Đã thu hồi liên kết' : 'Đã gỡ quyền');
+  $('#dialog').innerHTML = `<h2 id="dialog-title">Liên kết mời ${esc(e.name)}</h2><p>Chỉ hiện một lần. Dùng được một lần, hết hạn ${moment(r.expiresAt)}. Ai có liên kết này đều nhận được quyền, nên hãy gửi riêng cho chuyên gia.</p><label class="field"><span>Liên kết</span><input type="text" id="invite-link" readonly value="${esc(new URL('index.html#expert-invite/' + r.token, location.href).href)}"></label><div class="row end"><button type="button" class="btn secondary" data-act="cancel">Đóng</button><button type="button" class="btn primary" data-act="copy-invite">Sao chép</button></div>`;
+  $('#dialog').classList.remove('wide'); $('#dialog').showModal(); $('#invite-link').select();
+}
+async function copyInvite() {
+  const box = $('#invite-link'); box.select();
+  try { await navigator.clipboard.writeText(box.value); toast('Đã sao chép liên kết'); } catch (e) { toast('Chưa sao chép được. Liên kết đã được chọn, hãy bấm Ctrl+C.', true); }
+}
+/* Quyền vừa bị gỡ: bỏ mọi dữ liệu hồ sơ khỏi trang. Chữ đang gõ là của chuyên gia nên đưa ra để họ sao lại. */
+function lockOut() {
+  const kept = [$('.rescue')?.value, ...draftText(unsent())].filter(Boolean).join('\n\n');
+  parked = []; db = shown = undefined; remote = null;
+  if ($('#dialog').open) $('#dialog').close(); $('#dialog').innerHTML = '';
+  $('#nav').innerHTML = ''; $('.poc').textContent = ''; document.title = 'Quản trị InnovationWorks';
+  $('#main').innerHTML = `<section class="panel"><h1>Bạn không còn quyền chuyên gia</h1><p>${REFUSED.expert_only} Phiếu đã gửi vẫn được giữ.</p><p class="row"><a class="btn secondary" href="index.html">Về cổng công khai</a></p></section>`;
+  showRescue(kept);
 }
 function viewExpert(id) {
   const x = expertLoad().find(l => l.expert.id === id);
@@ -209,6 +252,7 @@ function viewExpert(id) {
   return `<a class="back" href="#experts">Chuyên gia</a>${pageHead(e.name, [e.title, e.org].filter(Boolean).join(' · '), `<div class="row">${tag(WORKLOAD[workload(x)], LOAD_TONE[workload(x)])}${['saveExpert', 'pauseExpert'].filter(n => allowed(n, e, actor)).map(n => askButton(n, id, n === 'saveExpert' ? 'Sửa' : e.status === 'paused' ? 'Giữ tạm ngừng' : COMMANDS[n].label)).join('')}${allowed('resumeExpert', e, actor) ? cmdButton('resumeExpert', id, COMMANDS.resumeExpert.label) : ''}</div>`)}`
     + `<div class="two"><section class="panel"><h2>Hồ sơ thẩm định</h2>${jobs.length ? table(['Hồ sơ', 'Ngày mời', 'Tình trạng phiếu', 'Bước của hồ sơ'], jobs.map(({c, a, live, round}) => [caseLink(c) + (round ? `<small>Vòng ${round}</small>` : ''), day(a.at), live || !['pending', 'accepted'].includes(a.state) ? tag(...ASSIGN_STATE[a.state]) : tag('Đã dừng', 'gray'), statusTag(c)]), 'queue') : empty('Chưa có hồ sơ thẩm định nào.')}</section>`
     + `<section class="panel"><h2>Thông tin</h2>${facts([['Chuyên môn', esc(e.field || 'Chưa có')], ['Nhận thẩm định', e.sectors.map(esc).join('<br>')], ['Email', esc(e.email || 'Chưa có')], ['Chờ xác nhận', x.pending], ['Đang chấm', x.accepted], ['Đã gửi', x.submitted], ['Rút do xung đột', x.recused]])}${pauseNote(e)}${e.source === 'sample' ? '<p class="hint">Hồ sơ minh họa, tên người và đơn vị là hư cấu.</p>' : ''}</section></div>`
+    + accountPanel(e)
     + `<section class="panel"><h2>Lịch sử thay đổi</h2>${db.log.some(l => l.ref === id) ? `<ul class="plain">${db.log.filter(l => l.ref === id).reverse().map(logRow).join('')}</ul>` : empty('Chưa có thay đổi nào.')}</section>`;
 }
 
@@ -341,14 +385,14 @@ function viewMe() {
   return pageHead(e.name, [e.title, e.org].filter(Boolean).join(' · '), `<div class="row">${tag(WORKLOAD[workload(x)], LOAD_TONE[workload(x)])}${allowed('pauseExpert', e, actor) ? askButton('pauseExpert', e.id, 'Tạm ngừng tham gia') : ''}${allowed('resumeExpert', e, actor) ? cmdButton('resumeExpert', e.id, 'Tham gia trở lại') : ''}</div>`)
     + pauseNote(e) + (e.status === 'paused' && !allowed('resumeExpert', e, actor) ? '<p class="hint">Liên hệ điều phối viên để tham gia trở lại.</p>' : '')
     + `<div class="two even"><section class="panel"><h2>Thông tin</h2>${facts([['Chuyên môn', esc(e.field || 'Chưa có')], ['Nhận thẩm định', e.sectors.map(esc).join('<br>')], ['Email', esc(e.email || 'Chưa có')]])}<p class="hint">Thông tin do điều phối viên quản lý. Cần sửa thì báo điều phối viên.</p></section>`
-    + `<section class="panel"><h2>Hồ sơ thẩm định</h2>${facts([['Chờ xác nhận', x.pending], ['Đang chấm', x.accepted], ['Đã gửi', x.submitted], ['Rút do xung đột', x.recused]])}</section></div>`;
+    + `<section class="panel"><h2>Hồ sơ thẩm định</h2>${facts([['Chờ xác nhận', x.pending], ['Đang chấm', x.accepted], ['Đã gửi', x.submitted], !remote?.expert && ['Rút do xung đột', x.recused]])}</section></div>`;
 }
 function viewSheet(c) {
   const a = assignmentOf(c, actor), live = c.status === 'evaluating', v = versionFor(c, actor), [fields, info] = dossier(c);
   let side;
   if (a.state === 'submitted') side = `<section class="panel"><h2>Phiếu của bạn</h2><p>Đã gửi ngày ${day(a.review.at)}. Phiếu không sửa được.</p>${reviewCard(a, c.evalSetup.weights)}</section>`;
   else if (!live) side = `<section class="panel">${empty('Hồ sơ không còn ở bước thẩm định, bạn không cần làm gì thêm.')}</section>`;
-  else if (a.state === 'pending') side = `<section class="panel"><h2 id="sheet-title" tabindex="-1">Xác nhận trước khi chấm</h2><p>Đọc thông tin tác giả và nội dung hồ sơ. Khai báo xung đột nếu bạn có một trong các quan hệ sau:</p><ul class="bullets"><li>Là tác giả, thành viên nhóm hoặc người thân của họ.</li><li>Cùng đơn vị, đang hướng dẫn hoặc hợp tác với nhóm.</li><li>Có lợi ích tài chính từ kết quả của hồ sơ.</li></ul><p class="hint">Danh sách gợi ý, chưa phải quy chế của tỉnh.</p><div class="row gap">${cmdButton('acceptReview', c.id, 'Tôi không có xung đột lợi ích')}${askButton('recuse', c.id, 'Khai báo xung đột')}</div></section>`;
+  else if (a.state === 'pending') side = `<section class="panel"><h2 id="sheet-title" tabindex="-1">Xác nhận trước khi chấm</h2><p>Đọc thông tin tác giả và nội dung hồ sơ. Khai báo xung đột nếu bạn có một trong các quan hệ sau:</p><ul class="bullets"><li>Là tác giả, thành viên nhóm hoặc người thân của họ.</li><li>Cùng đơn vị, đang hướng dẫn hoặc hợp tác với nhóm.</li><li>Có lợi ích tài chính từ kết quả của hồ sơ.</li></ul><p class="hint">Danh sách gợi ý, chưa phải quy chế của tỉnh.</p>${c.own ? '<p class="notice">Bạn là tác giả của hồ sơ này nên không chấm được. Hãy khai báo xung đột để điều phối viên mời người khác.</p>' : ''}<div class="row gap">${c.own ? '' : cmdButton('acceptReview', c.id, 'Tôi không có xung đột lợi ích')}${askButton('recuse', c.id, 'Khai báo xung đột')}</div></section>`;
   else side = sheetPanel(c, a);
   return `<a class="back" href="#work">Việc của tôi</a>${pageHead(v.data.title, `${c.code} · Phiên bản ${v.n}`, `<div class="row">${a.state === 'submitted' || !live ? statusTag(c) : tag(...ASSIGN_STATE[a.state]) + dueTag(c)}</div>`)}`
     + (live && a.state !== 'submitted' ? `<p class="to-sheet"><button type="button" class="btn secondary" data-act="to-sheet">${a.state === 'pending' ? 'Tới phần xác nhận' : 'Tới phiếu chấm'}</button></p>` : '')
@@ -379,6 +423,7 @@ const draftBase = f => doneBefore(f.dataset.draftOp)?.result.at || f.dataset.sav
 async function saveSheet(f, over) {
   const p = sheetData(f), id = f.dataset.id, by = actor, box = f.querySelector('.error'), op = f.dataset.draftOp ||= newOp();
   const r = await change(() => execute('saveDraft', id, {...p, ...(over ? {} : {base: f.dataset.saved})}, by), op, JSON.stringify(p));
+  if (remote?.gone) { lockOut(); return r; }
   if (r.ok) { f.dataset.saved = r.at; delete f.dataset.draftOp; }
   if (r.changed) return saveSheet(f, over); // lần trước mất phản hồi nhưng đã lưu nội dung cũ
   if (r.error) {
@@ -513,7 +558,7 @@ function exportCSV() {
 const PARENT = {case: 'cases', problem: 'problems', expert: 'experts'};
 function render() {
   shown = db; stale = false;
-  actor = findActor(actor.id) || OFFICERS[0];
+  actor = pickActor(actor.id);
   if (location.hash === '#reports') history.replaceState(null, '', '#dashboard'); // đường dẫn cũ
   const [route, id] = location.hash.slice(1).split('/'), pages = NAV.filter(n => n[2].includes(actor.role));
   const section = actor.role === 'expert' && route === 'case' ? 'work' : PARENT[route] || route, groups = [...new Set(pages.map(n => n[3]))];
@@ -522,7 +567,7 @@ function render() {
   $('.brand small').textContent = actor.role === 'expert' ? 'Chuyên gia thẩm định' : 'Ban tổ chức';
   if (page !== 'case') shownCase = null;
   $('#nav').innerHTML = groups.map(g => `<div><p>${g}</p>${pages.filter(n => n[3] === g).map(n => { const k = ['cases', 'work'].includes(n[0]) ? db.cases.filter(todo).length : n[0] === 'problems' && actor.role === 'auth' ? db.problems.filter(p => p.status === 'pending').length : n[0] === 'assistant' && actor.role === 'coord' ? db.cases.filter(aiPending).length : 0; return `<a href="#${n[0]}" ${active === n[0] ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${n[4]}"/></svg>${n[1]}${k ? `<span title="Việc cần xử lý">${k}</span>` : ''}</a>`; }).join('')}</div>`).join('');
-  $('#actor').innerHTML = [['Ban tổ chức', OFFICERS], ['Chuyên gia', db.experts]].map(([l, list]) => `<optgroup label="${l}">${options(list.map(a => [a.id, a.name + (a.status === 'paused' ? ' (tạm ngừng)' : a.field ? ' (' + a.field + ')' : '')]), actor.id)}</optgroup>`).join('');
+  $('#actor').innerHTML = [['Ban tổ chức', OFFICERS], ['Chuyên gia', db.experts.filter(e => !hasAccount(e.id))]].map(([l, list]) => `<optgroup label="${l}">${options(list.map(a => [a.id, a.name + (a.status === 'paused' ? ' (tạm ngừng)' : a.field ? ' (' + a.field + ')' : '')]), actor.id)}</optgroup>`).join('');
   $('#main').innerHTML = legacyNote() + skippedNote() + {work: viewWork, done: viewDone, me: viewMe, dashboard: viewDashboard, evaluation: viewEvaluation, experts: viewExperts, expert: () => viewExpert(id), assistant: viewAssistant, results: viewResults, cases: viewCases, case: () => viewCase(id), problems: viewProblems, problem: () => viewProblem(id), log: viewLog, config: viewConfig}[page]();
   sheetStatus();
   unpark();
@@ -586,13 +631,16 @@ function staleNote() {
 function catchUp() { if (!stale || $('#dialog').open) return; if (typing()) staleNote(); else render(); }
 $('#dialog').addEventListener('close', catchUp);
 async function runCommand(name, id, payload, form) {
-  const by = actor, inDialog = !!form?.closest('dialog'), base = inDialog ? dialogBase : shown, sent = JSON.stringify(payload);
+  const by = actor, inDialog = !!form?.closest('dialog'), base = inDialog ? dialogBase : shown;
+  if (['acceptReview', 'recuse'].includes(name)) { const c = base.cases.find(x => x.id === id), a = c && assignmentOf(c, by); if (a) payload = {...payload, sheet: sheetKey(c, a)}; } // khai báo cho đúng bản đang đọc
+  const sent = JSON.stringify(payload);
   const op = form ? form.dataset.op ||= newOp() : newOp(); let drift;
   const r = await save(() => {
     drift = differs(base, name, id);
     return outdated(base, name, id) ? MOVED : execute(name, id, name === 'submitReview' ? {...payload, base: draftBase(form)} : payload, by);
   }, op, sent).then(x => x && {...x}); // MOVED, NEWER là hằng số dùng chung, không sửa thẳng
   if (!r) return;
+  if (remote?.gone) return lockOut();
   if (r.repeated && name === 'addNote') drift = differs(base, name, id);
   if (r.changed && form) { delete form.dataset.op; r.ok = false; r.error = 'Lần gửi trước đã được lưu với nội dung cũ. Phần bạn vừa sửa thêm chưa được lưu.'; }
   if (r.duplicate && form && !form.elements.same) form.querySelector('.error').insertAdjacentHTML('beforebegin', '<label class="check"><input type="checkbox" name="same" value="yes"> <span>Đây là người khác, vẫn lưu</span></label>');
@@ -672,6 +720,8 @@ document.addEventListener('click', e => {
   else if (act === 'to-sheet') $('#sheet-title').focus();
   else if (act === 'open-ai') { shownCase = id; tab = 'ai'; location.hash = 'case/' + id; }
   else if (act === 'bulk') runBulk(value);
+  else if (['invite', 'revoke', 'unlink'].includes(act)) manageAccount(act, id);
+  else if (act === 'copy-invite') copyInvite();
   else if (act === 'print') window.print();
   else if (act === 'export') exportCSV();
   else if (act === 'reload-view') { const restore = keepDrafts(); render(); showRescue(restore()); }
@@ -732,13 +782,14 @@ async function refresh() {
     if (saving) return;
     const idle = !typing() && !$('#dialog').open; catchUp();
     if (idle && r.added) toast('Có ' + r.added + ' hồ sơ mới từ cổng');
-  } catch (e) { noteOnce(explain(e)); }
+  } catch (e) { if (remote?.gone) return lockOut(); noteOnce(explain(e)); }
 }
 setInterval(refresh, 60000);
 document.addEventListener('visibilitychange', refresh);
 connect().then(() => {
-  actor = findActor(sessionStorage.getItem('admin-actor')) || OFFICERS[0];
-  $('.poc').textContent = remote ? 'Kho dùng chung, tài khoản ' + remote.account + '. Có thông tin thật của người gửi hồ sơ.' : demo ? 'Đang xem thử với dữ liệu mẫu. Tên người, đơn vị là hư cấu. Thao tác chỉ lưu trên trình duyệt này.' : 'Dữ liệu minh họa, tên người và đơn vị là hư cấu. Thao tác chỉ lưu trên trình duyệt này.';
+  actor = pickActor(sessionStorage.getItem('admin-actor'));
+  $('.role').hidden = !!remote?.expert;
+  $('.poc').textContent = remote?.expert ? 'Tài khoản ' + remote.account + '. Hồ sơ là thông tin riêng của người gửi, chỉ dùng để thẩm định.' : remote ? 'Kho dùng chung, tài khoản ' + remote.account + '. Có thông tin thật của người gửi hồ sơ.' : demo ? 'Đang xem thử với dữ liệu mẫu. Tên người, đơn vị là hư cấu. Thao tác chỉ lưu trên trình duyệt này.' : 'Dữ liệu minh họa, tên người và đơn vị là hư cấu. Thao tác chỉ lưu trên trình duyệt này.';
   render();
   if (remote) noteOnce(remote.warning);
 }).catch(e => {
