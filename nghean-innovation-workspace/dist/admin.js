@@ -827,15 +827,17 @@ async function refresh() {
 }
 setInterval(refresh, 60000);
 /* Tab bị ẩn hoặc trang được nút Back đưa lại từ bộ nhớ trình duyệt: che trang từ lúc rời đi, chỉ mở khi biết vẫn đúng người.
-   Dùng hộp thoại để nằm trên mọi hộp thoại khác và trả con trỏ về đúng ô đang gõ khi mở lại. */
+   Dùng hộp thoại để nằm trên mọi hộp thoại khác. Tự nhớ ô đang gõ, vì đóng rồi mở lại hộp thoại (Esc) thì trình duyệt quên. */
+let typingAt = null;
 const cover = $('#cover'), covered = () => document.documentElement.classList.contains('away');
 function hide(failed) {
   cover.innerHTML = failed ? '<h2 id="cover-title">Chưa kiểm tra được phiên đăng nhập</h2><p>Nội dung được ẩn cho tới khi kết nối lại với máy chủ. Phần bạn đang gõ vẫn còn.</p><div class="row end"><button type="button" class="btn primary" id="recheck">Thử lại</button></div>' : '<h2 id="cover-title" class="soon">Đang kiểm tra phiên đăng nhập</h2>';
-  if (!cover.open) cover.showModal(); // trước khi ẩn, để trình duyệt còn nhớ ô đang gõ
+  if (!covered()) typingAt = document.activeElement;
+  if (!cover.open) cover.showModal();
   document.documentElement.classList.add('away');
   if (failed) { $('#recheck').onclick = recheck; $('#recheck').focus(); }
 }
-function unhide() { document.documentElement.classList.remove('away'); if (cover.open) cover.close(); }
+function unhide() { document.documentElement.classList.remove('away'); if (cover.open) cover.close(); if (typingAt?.isConnected && typingAt !== document.body) typingAt.focus({preventScroll: true}); typingAt = null; }
 cover.addEventListener('cancel', e => e.preventDefault());
 cover.addEventListener('close', () => { if (covered()) cover.showModal(); }); // Esc hai lần vẫn đóng được hộp thoại
 let checking = false;
