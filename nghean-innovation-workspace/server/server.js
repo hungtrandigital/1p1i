@@ -36,8 +36,8 @@ function readBody(req) {
   });
 }
 
-function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustProxy = false, adminOpen = false}) {
-  const accounts = createAccounts(dbFile), limit = limiter(), cache = new Map();
+function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustProxy = false, adminOpen = false, now}) {
+  const accounts = createAccounts(dbFile, {now}), limit = limiter(), cache = new Map();
   const cookieOf = req => /(?:^|;\s*)iw_session=([\w-]+)/.exec(req.headers.cookie || '')?.[1];
   const ipOf = req => (trustProxy && req.headers['cf-connecting-ip']) || req.socket.remoteAddress;
   const secure = req => trustProxy && req.headers['x-forwarded-proto'] === 'https';
@@ -68,11 +68,14 @@ function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustP
     if (key === 'GET /me') return json(res, 200, {user: user ? accounts.view(user) : null});
     if (!user) throw new Problem(401, 'signed_out');
     // Trình duyệt có thể đang hiện tài khoản khác với cookie: chỉ sửa khi hai bên khớp.
-    if (['PATCH /me', 'DELETE /me', 'POST /lang', 'POST /password'].includes(key) && body.user !== user.id) throw new Problem(409, 'account_changed');
+    if (['PATCH /me', 'DELETE /me', 'POST /lang', 'POST /password', 'POST /credits/visit', 'POST /credits/spend', 'POST /credits/topup'].includes(key) && body.user !== user.id) throw new Problem(409, 'account_changed');
     if (key === 'PATCH /me') return json(res, 200, {user: accounts.update(user, body)});
     if (key === 'POST /lang') { accounts.setLang(user, body.lang); return json(res, 200, {ok: true}); }
     if (key === 'POST /password') { limit('pw ' + user.id, 10, 15); const t = await accounts.changePassword(user, body); return json(res, 200, {ok: true}, {'Set-Cookie': cookie(req, t, accounts.sessionSeconds)}); }
     if (key === 'DELETE /me') { limit('pw ' + user.id, 10, 15); await accounts.remove(user, body); return json(res, 200, {ok: true}, {'Set-Cookie': cookie(req, '', 0)}); }
+    if (key === 'POST /credits/visit') { limit('visit ' + user.id, 60, 1); return json(res, 200, accounts.credits.visit(user.id)); }
+    if (key === 'POST /credits/spend') { limit('spend ' + user.id, 120, 1); return json(res, 200, accounts.credits.spend(user.id, body.step, body.ref)); }
+    if (key === 'POST /credits/topup') { limit('topup ' + user.id, 60, 60); return json(res, 200, accounts.credits.topup(user.id, body.amount, body.ref)); }
     if (key === 'GET /state') return json(res, 200, {user: user.id, ...accounts.state(user)});
     if (key === 'PUT /state') return json(res, 200, accounts.saveState(user, body));
     if (key === 'GET /submissions') { if (!user.staff) throw new Problem(403, 'staff_only'); return json(res, 200, {submissions: accounts.submissions()}); }

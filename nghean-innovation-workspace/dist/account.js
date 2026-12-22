@@ -4,12 +4,15 @@ const STATE_KEY = 'innovationworks-na-v1', SYNC_KEY = 'iw-sync', STASH_KEY = 'iw
 const ROLES = ['Nhà sáng tạo', 'Sinh viên', 'Giảng viên', 'Doanh nghiệp', 'Đơn vị chính quyền'];
 const accountPages = {login: 'Đăng nhập', register: 'Đăng ký', forgot: 'Quên mật khẩu', reset: 'Đặt lại mật khẩu', account: 'Tài khoản'};
 let account = null, accountsReady = false, accountsDown = false, syncRev = 0, syncTimer, syncing = null, syncError = '', edits = 0, pulledAt = 0, base = null;
+let wallet = null, walletAt = 0, walletError = ''; // Ví điểm AI của tài khoản đang mở, do máy chủ giữ.
 
 const readStore = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const setSync = dirty => localStorage.setItem(SYNC_KEY, JSON.stringify({user: account.id, dirty}));
-async function api(method, path, body) {
+let waitMinutes = 15; // Máy chủ cho biết phải chờ bao lâu khi chặn vì gọi quá nhiều.
+async function api(method, path, body, timeout) {
   let r;
-  try { r = await fetch('/api' + path, {method, headers: body ? {'Content-Type': 'application/json'} : {}, body: body && JSON.stringify(body)}); } catch (e) { throw {code: 'offline'}; }
+  try { r = await fetch('/api' + path, {method, headers: body ? {'Content-Type': 'application/json'} : {}, body: body && JSON.stringify(body), signal: timeout ? AbortSignal.timeout(timeout) : undefined}); } catch (e) { throw {code: 'offline'}; }
+  if (r.status === 429) waitMinutes = Math.max(1, Math.ceil(Number(r.headers.get('Retry-After') || 900) / 60));
   const data = await r.json().catch(() => null);
   if (!data) throw {code: 'offline'};
   if (!r.ok) throw {code: data.error || 'server'};
@@ -71,21 +74,21 @@ async function useAccount(user) {
   // Đọc dữ liệu trên máy sau khi có trả lời, vì người dùng có thể vẫn đang gõ trong lúc chờ.
   const owner = readStore(SYNC_KEY), local = readStore(STATE_KEY), stash = readStore(stashKey(user.id)), guest = !owner && local ? local : null;
   if (owner?.dirty && owner.user !== user.id) localStorage.setItem(stashKey(owner.user), JSON.stringify({state: local, base: readStore(BASE_KEY)}));
-  account = user; tabOwner = user.id; syncRev = remote.rev;
+  account = user; tabOwner = user.id; syncRev = remote.rev; wallet = null; walletAt = 0; walletError = '';
   let next = {...freshState(), ...(remote.state || guest || {})};
   if (stash) next = mergeState(stash.state, next, stash.base);
   if (owner?.dirty && owner.user === user.id) next = mergeState(local, next, readStore(BASE_KEY));
   const drafts = guest && remote.state ? guest.ideas.filter(i => !next.ideas.some(x => x.id === i.id)).length : 0;
   if (guest && remote.state) next = {...next, selected: guest.selected || next.selected, ideas: mergeById(next.ideas, guest.ideas), customChallenges: mergeById(next.customChallenges, guest.customChallenges)};
   state = {...next, profile: {name: user.name, role: user.role, org: user.org, email: user.email}};
-  writeState(); setBase(remote.state && JSON.stringify(remote.state)); setSync(true); localStorage.removeItem(stashKey(user.id)); await pushState();
+  writeState(); setBase(remote.state && JSON.stringify(remote.state)); setSync(true); localStorage.removeItem(stashKey(user.id)); await pushState(); visitWallet();
   return drafts;
 }
 function dropAccount() {
   const owner = readStore(SYNC_KEY);
   if (owner?.dirty) localStorage.setItem(stashKey(owner.user), JSON.stringify({state: readStore(STATE_KEY), base: readStore(BASE_KEY)}));
   if (owner) for (const k of [STATE_KEY, SYNC_KEY, BASE_KEY]) localStorage.removeItem(k);
-  account = null; tabOwner = null; base = null; syncRev = 0; state = {...freshState(), ...(owner ? {} : readStore(STATE_KEY))}; wrote = localStorage.getItem(STATE_KEY);
+  account = null; tabOwner = null; wallet = null; base = null; syncRev = 0; state = {...freshState(), ...(owner ? {} : readStore(STATE_KEY))}; wrote = localStorage.getItem(STATE_KEY);
 }
 function scheduleSync() {
   edits++;
@@ -135,6 +138,35 @@ addEventListener('focus', pullState);
 addEventListener('pagehide', () => { if (account && ownsState() && isDirty()) fetch('/api/state', {method: 'PUT', keepalive: true, headers: {'Content-Type': 'application/json'}, body: JSON.stringify({user: account.id, rev: syncRev, state})}).catch(() => {}); });
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 addEventListener('storage', e => { if (e.key !== SYNC_KEY) return; const now = JSON.parse(e.newValue || 'null')?.user || null; if (now !== tabOwner || now !== (account?.id || null)) location.reload(); });
+
+/* ---------- Điểm AI ----------
+   Lần ghé đầu tiên trong ngày (giờ Việt Nam) được cộng điểm. Trang có thể mở sẵn qua đêm nên hỏi lại khi người dùng quay lại hoặc chuyển trang. */
+const vnDay = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+let walletDay = '';
+function takeWallet(w) { walletError = ''; if (!wallet || w.rev >= wallet.rev) wallet = w; refreshChrome(); }
+async function creditCall(path, body) {
+  const who = account.id; let r;
+  // Đã đăng xuất trong lúc chờ thì bỏ qua phản hồi, dù thành công hay lỗi.
+  try { r = await api('POST', '/credits/' + path, {...body, user: who}, 15000); } catch (e) { throw account ? e : {code: 'left'}; }
+  if (!account) throw {code: 'left'};
+  if (account?.id !== who || !ownsState()) throw {code: 'account_changed'};
+  takeWallet(r.wallet); if (r.granted) notifyLater(T('Bạn nhận {n} điểm AI cho hôm nay, dùng trong 7 ngày.', {n: fmt(r.granted)})); return r;
+}
+async function visitWallet(force) {
+  if (!account || (!force && Date.now() - walletAt < 60000 && walletDay === vnDay())) return;
+  walletAt = Date.now(); walletDay = vnDay();
+  try { await creditCall('visit'); }
+  catch (e) { walletAt = 0; if (e?.code === 'left') return; if (['signed_out', 'account_changed'].includes(e?.code)) return location.reload(); walletError = e?.code || 'server'; refreshChrome(); }
+}
+/* Chỉ bỏ mã khi máy chủ chắc chắn chưa tính điểm. Giữ mã của lần gọi chưa rõ kết quả, kể cả khi hết phiên phải đăng nhập lại, kể cả khi tải lại trang, để bấm lại sau khi mất mạng không bị tính hai lần. */
+const REFS_KEY = 'iw-credit-refs', creditRefs = JSON.parse(sessionStorage.getItem(REFS_KEY) || '{}'), keepRefs = () => sessionStorage.setItem(REFS_KEY, JSON.stringify(creditRefs));
+async function creditOnce(path, key, body) {
+  key = account.id + ':' + key; const ref = creditRefs[key] ??= uid() + uid(); keepRefs();
+  try { const r = await creditCall(path, {...body, ref}); delete creditRefs[key]; keepRefs(); return r; }
+  catch (e) { if (['credits', 'step', 'amount', 'ref'].includes(e?.code)) { delete creditRefs[key]; keepRefs(); } throw e; }
+}
+const comeBack = () => { if (!document.hidden) visitWallet(); };
+document.addEventListener('visibilitychange', comeBack); addEventListener('focus', comeBack); addEventListener('hashchange', comeBack); addEventListener('online', comeBack);
 async function startAccounts() {
   try { const {user} = await api('GET', '/me'); if (user) await useAccount(user); else dropAccount(); }
   catch (e) { accountsDown = true; }
@@ -142,10 +174,10 @@ async function startAccounts() {
 }
 
 /* ---------- Màn hình ---------- */
-const errorText = code => T({
+const errorText = code => code === 'too_many' ? T('Bạn đã thử quá nhiều lần. Hãy đợi khoảng {n} phút rồi thử lại.', {n: waitMinutes}) : T({
   email: 'Email chưa đúng định dạng, ví dụ ten@truong.edu.vn.', email_taken: 'Email này đã có tài khoản. Bạn hãy đăng nhập hoặc đặt lại mật khẩu.', name: 'Hãy nhập họ và tên, từ 2 ký tự.',
   password_length: 'Mật khẩu cần từ 8 ký tự.', password_weak: 'Mật khẩu này quá dễ đoán. Hãy chọn một cụm từ dài hơn, chỉ bạn biết.', password_match: 'Hai lần nhập mật khẩu chưa giống nhau.', password_wrong: 'Mật khẩu hiện tại chưa đúng.',
-  consent: 'Cần đồng ý để chúng tôi tạo và lưu tài khoản của bạn.', login: 'Email hoặc mật khẩu chưa đúng.', too_many: 'Bạn đã thử quá nhiều lần. Hãy đợi khoảng 15 phút rồi thử lại.',
+  consent: 'Cần đồng ý để chúng tôi tạo và lưu tài khoản của bạn.', login: 'Email hoặc mật khẩu chưa đúng.',
   reset_link: 'Liên kết đã hết hạn hoặc đã được dùng. Hãy yêu cầu liên kết mới.', offline: 'Chưa kết nối được máy chủ. Nội dung bạn nhập vẫn còn, hãy thử lại.', too_large: 'Dữ liệu quá lớn nên chưa lưu được vào tài khoản. Hãy rút ngắn nội dung.', busy: 'Máy chủ đang bận. Hãy thử lại sau vài giây.', signed_out: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.'
 }[code] || 'Có lỗi ở máy chủ. Hãy thử lại sau ít phút.');
 const errorField = {email: 'email', email_taken: 'email', name: 'name', password_length: 'password', password_weak: 'password', password_match: 'again', password_wrong: 'current', consent: 'consent'};
