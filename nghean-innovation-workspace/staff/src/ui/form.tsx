@@ -2,7 +2,7 @@ import {useEffect, useId, useRef, useState, type FormEvent, type ReactNode} from
 import type {ApiError} from '../api/client.ts';
 import {drafts, session} from '../app.ts';
 import {FIELD_LABELS} from '../rules/cases.ts';
-import {plain, draftText, orphans, rebase, same, type Pending, type Seen, type Values} from '../rules/drafts.ts';
+import {plain, straight, draftText, orphans, rebase, same, type Pending, type Seen, type Values} from '../rules/drafts.ts';
 import {check, explain, oneLine, prepare, signOn, unsure, visible, type Rule} from '../rules/submit.ts';
 import {Dialog, settle, toast} from './bits.tsx';
 import {asError, useDrafts} from './hooks.ts';
@@ -113,9 +113,9 @@ export function CommandForm<T>({command: c, tone = 'primary', dialog = false, pa
       {f.options?.map(o => { const on = (values[f.name] ?? '').split(',').filter(v => f.options!.some(x => x.value === v)); return <label key={o.value} className="check"><input type="checkbox" {...wires(f)} value={o.value} checked={on.includes(o.value)} onChange={e => change(f.name, (e.target.checked ? [...on, o.value] : on.filter(x => x !== o.value)).join())} /><span>{o.label}{o.note}</span></label>; })}{error(f.name)}</fieldset>
       : f.kind === 'agree' ? <div key={f.name} className="field"><label className="check"><input type="checkbox" {...wires(f)} checked={values[f.name] === 'yes'} onChange={e => change(f.name, e.target.checked ? 'yes' : '')} /> {f.label}</label>{error(f.name)}</div>
       : <div key={f.name} className="field"><label htmlFor={uid + f.name}>{f.label}{(f.optional ?? (!f.rule?.required && f.kind !== 'select')) && <span className="muted"> (tùy chọn)</span>}</label>
-        {f.kind === 'area' ? <textarea id={uid + f.name} {...wires(f)} value={values[f.name] ?? ''} onChange={e => change(f.name, e.target.value)} />
+        {f.kind === 'area' ? <textarea id={uid + f.name} {...wires(f)} value={values[f.name] ?? ''} onChange={e => change(f.name, straight(e.target.value))} />
           : f.kind === 'select' ? <select id={uid + f.name} {...wires(f)} value={values[f.name] ?? ''} onChange={e => change(f.name, e.target.value)}>{f.blank !== undefined && <option value="">{f.blank}</option>}{f.options?.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
-          : <input id={uid + f.name} {...wires(f)} type={f.kind === 'number' ? 'text' : f.kind ?? 'text'} inputMode={f.kind === 'number' ? 'numeric' : undefined} autoComplete="off" value={values[f.name] ?? ''} onChange={e => change(f.name, oneLine(e.target.value))} />}
+          : <input id={uid + f.name} {...wires(f)} type={f.kind === 'number' ? 'text' : f.kind ?? 'text'} inputMode={f.kind === 'number' ? 'numeric' : undefined} autoComplete="off" value={values[f.name] ?? ''} onChange={e => change(f.name, straight(oneLine(e.target.value)))} />}
         {f.hint && <small className="hint" id={uid + f.name + '-hint'}>{f.hint}</small>}{error(f.name)}</div>)}
     {c.file && <div className="field"><label htmlFor={uid + 'file'}>{c.file.label}</label><input type="file" id={uid + 'file'} ref={picker} accept={c.file.accept} {...wires({name: 'file', hint: c.file.hint})} onChange={() => setErrors(({file: _, ...rest}) => rest)} /><small className="hint" id={uid + 'file-hint'}>{c.file.hint}</small>{error('file')}</div>}
     {draft?.note && fields.length > 0 && <p className="error" role="alert">{draft.note}</p>}

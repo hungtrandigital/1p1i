@@ -4,9 +4,9 @@ import {ApiError, type Schemas} from '../api/client.ts';
 import {FIELDS, OUTCOME} from '../rules/cases.ts';
 import {day, moment, num, size} from '../rules/format.ts';
 import type {Route} from '../rules/route.ts';
-import {draftBody, finalBody, gaps, resume, SCORES, Sheet, total, unfinished, type Criterion, type Task} from '../rules/sheet.ts';
+import {draftBody, finalBody, gaps, LIMIT, resume, SCORES, Sheet, tooLong, total, unfinished, type Criterion, type Task} from '../rules/sheet.ts';
 import {explain, prepare, unsure} from '../rules/submit.ts';
-import {same, type Pending, type Values} from '../rules/drafts.ts';
+import {plain, same, type Pending, type Values, straight} from '../rules/drafts.ts';
 import {Brand, Cover, Failed, hush, Lines, More, SignOut, Toast, useTitle} from '../ui/bits.tsx';
 import {CommandForm, Rescue} from '../ui/form.tsx';
 import {Help} from '../ui/help.tsx';
@@ -91,7 +91,7 @@ function Marking({t, load, step: asked}: {t: Task; load: Loaded<Task>; step: str
       {state}<div className="row"><button className="btn primary">Tiếp tục</button><button type="button" className="btn secondary" onClick={() => to(at > 1 ? String(at - 1) : 'read')}>Quay lại</button></div></form><Peek t={t} /></Screen>;
   }
   if (step === 'result') {
-    const next = (e: FormEvent) => { e.preventDefault(); if (!values.recommend) { setTried(step); (e.currentTarget as HTMLFormElement).querySelector('input')?.focus(); return; } to('check'); };
+    const next = (e: FormEvent) => { e.preventDefault(); const f = e.currentTarget as HTMLFormElement; if (!values.recommend) { setTried(step); f.querySelector('input')?.focus(); return; } if (tooLong(values.comment ?? '')) { f.querySelector('textarea')?.focus(); return; } to('check'); };
     return <Screen title="Ý kiến chung" name={t.title ?? ''}>{choice}<p className="lead">Theo Quý chuyên gia, ban tổ chức nên làm gì với hồ sơ này?</p><form className="panel" noValidate onSubmit={next}><p className="where">Câu {n + 1} trên {n + 1}</p>
       <Choices name="recommend" legend="Đề nghị" value={values.recommend ?? ''} set={set('recommend')} options={Object.entries(OUTCOME)} error={tried === step && !values.recommend ? 'Hãy chọn một mục.' : undefined} />
       <Text name="comment" label="Góp ý thêm (không bắt buộc)" value={values.comment ?? ''} set={set('comment')} />{state}<div className="row"><button className="btn primary">Xem lại phiếu</button><button type="button" className="btn secondary" onClick={() => to(String(n))}>Quay lại</button></div></form><Peek t={t} /></Screen>;
@@ -108,8 +108,9 @@ function answerOf(name: string, criteria: Criterion[]): [string, (v: string) => 
 function Choices({name, legend, value, set, options, error}: {name: string; legend: string; value: string; set(v: string): void; options: [string, string][]; error?: string}) {
   return <fieldset className="choices"><legend>{legend}</legend>{options.map(([v, l]) => <label key={v}><input type="radio" name={name} value={v} checked={value === v} onChange={() => set(v)} aria-describedby={error && name + '-error'} /><span>{l}</span></label>)}{error && <p className="error" id={name + '-error'} role="alert">{error}</p>}</fieldset>;
 }
-function Text({name, label, hint, value, set, error}: {name: string; label: string; hint?: string; value: string; set(v: string): void; error?: string}) {
-  return <div className="field"><label htmlFor={name}>{label}</label>{hint && <small className="hint" id={name + '-hint'}>{hint}</small>}<textarea id={name} name={name} maxLength={5000} value={value} onChange={e => set(e.target.value)} aria-invalid={!!error || undefined} aria-describedby={[hint && name + '-hint', error && name + '-error'].filter(Boolean).join(' ') || undefined} />{error && <p className="error" id={name + '-error'} role="alert">{error}</p>}</div>;
+function Text({name, label, hint, value, set, error: missing}: {name: string; label: string; hint?: string; value: string; set(v: string): void; error?: string}) {
+  const error = tooLong(value) ? `Câu này dài ${plain(value).length} ký tự, tối đa ${LIMIT}. Xin viết ngắn lại.` : missing;
+  return <div className="field"><label htmlFor={name}>{label}</label>{hint && <small className="hint" id={name + '-hint'}>{hint}</small>}<textarea id={name} name={name} value={value} onChange={e => set(straight(e.target.value))} aria-invalid={!!error || undefined} aria-describedby={[hint && name + '-hint', error && name + '-error'].filter(Boolean).join(' ') || undefined} />{error && <p className="error" id={name + '-error'} role="alert">{error}</p>}</div>;
 }
 const Peek = ({t}: {t: Task}) => <details className="panel"><summary>Xem lại hồ sơ</summary><Dossier t={t} /></details>;
 function Dossier({t}: {t: Task}) {

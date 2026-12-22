@@ -2,7 +2,7 @@ import {api, expect, fits, login, newCase, openCase, openFilters, pickStatus, te
 
 test('đăng nhập: báo thiếu, cài hai lớp, vào trang', async ({page}) => {
   await page.goto('/'); await fits(page); await page.getByRole('button', {name: 'Đăng nhập'}).click(); await expect(page.getByRole('alert')).toContainText('Hãy nhập tên đăng nhập'); await expect(page.getByLabel('Tên đăng nhập')).toBeFocused();
-  await page.getByLabel('Tên đăng nhập').fill('khongco@example.test'); await page.locator('#password').fill('x'); await page.keyboard.press('Enter'); await expect(page.getByRole('alert')).toContainText('chưa đúng');
+  await page.getByLabel('Tên đăng nhập').fill('khongco@example.test'); await page.locator('#password').fill('x'); await page.keyboard.press('Enter'); await expect(page.getByRole('alert')).toContainText('chưa đúng'); await expect(page.locator('#password')).toBeFocused();
   await page.route('**/auth/mfa/enroll', r => r.fulfill({json: {secret: 'JBSWY3DPEHPK3PXP', uri: 'otpauth://totp/InnovationWorks:mau?secret=JBSWY3DPEHPK3PXP&issuer=InnovationWorks'}}));
   await page.route('**/auth/login', async r => { const x = await r.fetch(), d = await x.json(); await r.fulfill({response: x, json: {...d, mfa: 'enroll'}}); });
   await page.getByLabel('Tên đăng nhập').fill('dieuphoi@example.test'); await page.keyboard.press('Enter'); await page.getByRole('button', {name: 'Bắt đầu cài'}).click(); await expect(page.getByRole('img', {name: /Mã QR/})).toBeVisible(); await expect(page.getByText('JBSWY3DPEHPK3PXP')).toBeVisible(); await fits(page);

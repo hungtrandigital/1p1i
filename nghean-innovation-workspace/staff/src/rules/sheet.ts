@@ -9,12 +9,14 @@ export const sheetOf = (t: Task): Values => ({...Object.fromEntries(t.criteria.f
 export const draftBody = (v: Values, criteria: Criterion[]) => ({scores: criteria.map(k => ({criterion: k.id, score: v['d.' + k.id] ? Number(v['d.' + k.id]) : null, reason: plain(v['r.' + k.id] ?? '')})), recommend: (v.recommend || null) as Outcome | null, comment: plain(v.comment ?? '')});
 export const finalBody = (v: Values, criteria: Criterion[]) => ({scores: criteria.map(k => ({criterion: k.id, score: Number(v['d.' + k.id]), reason: plain(v['r.' + k.id] ?? '')})), recommend: v.recommend as Outcome, comment: plain(v.comment ?? '')});
 export const SCORES = ['Không đáp ứng', 'Rất yếu', 'Yếu', 'Đạt', 'Tốt', 'Rất tốt'];
+/* Đếm theo dạng máy chủ lưu: chữ có dấu tách rời dài gấp ba khi còn ở ô nhập. */
+export const LIMIT = 5000, tooLong = (v: string) => plain(v).length > LIMIT;
 /* Còn thiếu gì ở một tiêu chí; rỗng là xong. */
-export function gaps(v: Values, id: string) { const e: {score?: string; reason?: string} = {}; if (!v['d.' + id]) e.score = 'Hãy chọn một mức điểm.'; const r = check({required: true, min: 10}, v['r.' + id] ?? ''); if (r) e.reason = v['r.' + id]?.trim() ? r : 'Hãy viết ngắn gọn lý do chọn mức này.'; return e; }
+export function gaps(v: Values, id: string) { const e: {score?: string; reason?: string} = {}; if (!v['d.' + id]) e.score = 'Hãy chọn một mức điểm.'; const r = check({required: true, min: 10, max: LIMIT}, v['r.' + id] ?? ''); if (r) e.reason = v['r.' + id]?.trim() ? r : 'Hãy viết ngắn gọn lý do chọn mức này.'; return e; }
 const whole = (v: Values, id: string) => Object.keys(gaps(v, id)).length === 0;
 /* Bước tính từ dữ liệu nên đăng nhập lại ở máy khác vẫn vào đúng chỗ đang làm dở. */
 export const resume = (v: Values, criteria: Criterion[]): string => { const i = criteria.findIndex(k => !whole(v, k.id)), begun = Object.values(v).some(x => x.trim()); return !begun ? 'read' : i >= 0 ? String(i + 1) : v.recommend ? 'check' : 'result'; };
-export const unfinished = (v: Values, criteria: Criterion[]) => [...criteria.flatMap((k, i) => whole(v, k.id) ? [] : [{step: String(i + 1), label: k.name}]), ...(v.recommend ? [] : [{step: 'result', label: 'Ý kiến chung'}])];
+export const unfinished = (v: Values, criteria: Criterion[]) => [...criteria.flatMap((k, i) => whole(v, k.id) ? [] : [{step: String(i + 1), label: k.name}]), ...(v.recommend && !tooLong(v.comment ?? '') ? [] : [{step: 'result', label: 'Ý kiến chung'}])];
 export const total = (v: Values, criteria: Criterion[]) => { const w = criteria.reduce((n, k) => n + k.weight, 0); return w ? criteria.reduce((n, k) => n + Number(v['d.' + k.id] || 0) * k.weight, 0) / w * 20 : 0; };
 
 type Io = {save(version: number, values: Values): Promise<Task>; load(): Promise<Task>; keep(values: Values | null, base: Values): void;
@@ -62,10 +64,11 @@ export class Sheet {
     while (this.dirty || Object.keys(this.#state.theirs).length) {
       if (this.#closed) return false;
       if (Object.keys(this.#state.theirs).length) { this.#set({status: 'clash'}); return false; }
-      const sent = this.#state.values; this.#set({status: 'saving'});
-      try { const t = (this.#sent.push(sent), await this.#io.save(this.#version, sent)); this.#sent = []; if (t.version >= this.#version) { this.#base = sheetOf(t); this.#version = t.version; }
-        /* Chữ gõ thêm trong lúc chờ vẫn nằm trong values. Ô không gõ thêm mà máy chủ lưu khác đi thì theo bản đã lưu, nếu không sẽ lưu lặp mãi. */
-        const now = this.#state.values; this.#set({values: {...now, ...pick(this.#base, Object.keys(this.#base).filter(k => now[k] === sent[k] && plain(now[k] ?? '') !== plain(this.#base[k]!)))}}); this.#io.got(t); }
+      const sent = this.#state.values; if (Object.values(sent).some(tooLong)) return stuck('Có câu dài quá ' + LIMIT + ' ký tự.'); this.#set({status: 'saving'});
+      try { const t = (this.#sent.push(sent), await this.#io.save(this.#version, sent)); this.#sent = []; /* Chữ gõ thêm trong lúc chờ vẫn nằm trong values. */ const now = this.#state.values; let fixed: Values = {};
+        /* Ô không gõ thêm mà máy chủ lưu khác đi thì theo bản đã lưu, nếu không sẽ lưu lặp mãi. Chỉ làm khi đây là câu trả lời mới nhất: nếu bản của máy khác đã tới trước thì #base là chữ của máy đó, không phải của lần lưu này. */
+        if (t.version >= this.#version) { this.#base = sheetOf(t); this.#version = t.version; fixed = pick(this.#base, Object.keys(this.#base).filter(k => now[k] === sent[k] && plain(now[k] ?? '') !== plain(this.#base[k]!))); }
+        this.#set({values: {...now, ...fixed}}); this.#io.got(t); }
       catch (e) {
         if (!(e instanceof ApiError)) return stuck();
         if (LOST.includes(e.code)) return stuck();

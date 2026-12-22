@@ -51,3 +51,7 @@ test('máy chủ đổi dạng chữ khi lưu: chỉ lưu một lần, không b�
     s.change('comment', 'Đỗ Thị \u202eNgữ'.normalize('NFD')); assert.equal(await s.flush(), true); assert.equal(n, 1); assert.equal(s.snapshot().status, 'saved'); s.adopt(task(3, {comment: change('Đỗ Thị Ngữ')})); assert.deepEqual(s.snapshot().theirs, {});
   }
 });
+test('câu trả lời của lần lưu cũ tới sau khi máy khác đã sửa cùng ô: chữ đang gõ còn nguyên, vẫn hỏi giữ câu nào', async () => {
+  const t = make(task(1)); t.io.hook = async n => { if (n === 1) t.s.adopt(task(3, {comment: 'CHU MAY KIA'})); }; t.s.change('comment', 'CHU CUA TOI'); assert.equal(await t.s.flush(), false);
+  assert.equal(t.s.snapshot().values.comment, 'CHU CUA TOI'); assert.deepEqual(t.s.snapshot().theirs, {comment: 'CHU MAY KIA'}); assert.equal(t.s.snapshot().status, 'clash'); assert.equal(t.s.version, 3); assert.equal(t.keeps.at(-1)!.comment, 'CHU CUA TOI');
+});

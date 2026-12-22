@@ -31,6 +31,8 @@ export class Drafts {
   snapshot = () => this.#count;
   #changed() { this.#count++; for (const f of this.#listeners) f(); }
 }
+/* Ký tự ép chiều làm chữ hiện ra khác với chữ được lưu, nên bỏ ngay khi nhập hay dán. */
+export const straight = (v: string) => v.replace(/[\u202a-\u202e\u2066-\u2069]/g, '');
 /* Đoạn văn đúng như máy chủ sẽ lưu: dạng NFC, không có ký tự ép chiều chữ, NUL hay nửa cặp thay thế. So sánh cũng dùng dạng này, để bản đọc lại không bị coi là nội dung khác. */
 export const plain = (v: string) => v.replace(/[\u0000\p{Cs}\u202a-\u202e\u2066-\u2069]/gu, '').normalize('NFC').trim();
 const trimmed = (v: Values) => JSON.stringify(Object.entries(v).map(([k, x]) => [k, plain(x)]).filter(([, x]) => x).sort(([a], [b]) => a! < b! ? -1 : 1));

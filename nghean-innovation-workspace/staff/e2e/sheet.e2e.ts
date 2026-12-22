@@ -54,3 +54,15 @@ test('dán chữ có dấu dạng tách rời, kèm ký tự ép chiều: lưu �
   const {p, read} = await begin(page, browser); let saves = 0; p.on('request', r => { if (r.method() === 'PUT' && r.url().endsWith('/draft')) saves++; });
   await p.getByLabel(WHY).fill('Đề tài có cơ sở \u202evà cách kiểm chứng'.normalize('NFD')); await saved(p); await p.waitForTimeout(2500); expect(saves).toBe(1); expect((await read()).draft.scores[0].reason).toBe('Đề tài có cơ sở và cách kiểm chứng'); await expect(p.getByText('Cần giữ câu nào?')).toHaveCount(0); await p.context().close();
 });
+test('đang lưu chậm thì máy khác sửa cùng câu: chữ của máy này không bị thay, chọn giữ thì lưu đúng chữ đó', async ({page, browser}) => {
+  const {p, read, elsewhere} = await begin(page, browser); let release = () => {}, held = 0; await p.route('**/my/assignments/*/draft', async r => { const reply = await r.fetch(); if (!held++) await new Promise<void>(f => { release = f; }); await r.fulfill({response: reply}); });
+  await p.getByLabel(WHY).fill('CHU CUA TOI'); await expect.poll(async () => (await read()).draft?.scores[0].reason).toBe('CHU CUA TOI'); await page.waitForTimeout(100);
+  /* Máy kia: cùng tài khoản, không đi qua route đang giữ của trang này. */
+  await elsewhere(d => { d.scores[0].reason = 'CHU MAY KIA'; return d; }); await setHidden(p, true); await setHidden(p, false); await expect(p.getByText('Máy kia: CHU MAY KIA')).toBeVisible(); release(); await p.waitForTimeout(1500);
+  await expect(p.getByLabel(WHY)).toHaveValue('CHU CUA TOI'); await expect(p.getByText('Máy này: CHU CUA TOI')).toBeVisible(); await p.getByRole('button', {name: 'Giữ của máy này'}).click(); await saved(p); expect((await read()).draft.scores[0].reason).toBe('CHU CUA TOI'); await p.context().close();
+});
+test('dán chữ dài có dấu tách rời: không bị cắt lặng lẽ; quá dài thì báo và không lưu', async ({page, browser}) => {
+  const {p, read} = await begin(page, browser), box = p.getByLabel(WHY); await box.fill('ệ'.repeat(3000).normalize('NFD')); await saved(p); expect((await read()).draft.scores[0].reason).toBe('ệ'.repeat(3000));
+  await box.fill('ệ'.repeat(5001).normalize('NFD')); await expect(p.getByText('Câu này dài 5001 ký tự, tối đa 5000. Xin viết ngắn lại.')).toBeVisible(); await expect(p.getByRole('status').filter({hasText: 'Chưa lưu được'})).toBeVisible(); expect((await read()).draft.scores[0].reason).toHaveLength(3000);
+  await box.fill('Câu \u202eđã viết lại'); await expect(box).toHaveValue('Câu đã viết lại'); await saved(p); expect((await read()).draft.scores[0].reason).toBe('Câu đã viết lại'); await p.context().close();
+});
