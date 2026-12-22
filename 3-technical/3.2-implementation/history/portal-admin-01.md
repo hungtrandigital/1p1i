@@ -2,7 +2,7 @@
 
 - Scope: `nghean-innovation-workspace/dist/admin.html`, `admin.js`, `admin-core.js`, `admin.css`, and `tests/admin-core.test.js`
 - Requested outcome: fix the left-aligned layout, add missing content and operations, and make the AI support explicit
-- Status: admin page deployed to staging; portal update not deployed
+- Status: full build (portal, admin page, account server) deployed to staging
 - Requirement source: sections 3–8 of `shared/context/De_an_Portal_DMST_Nghe_An_v0.1.docx`
 
 ## Checkpoint 2026-12-22 (ICT)
@@ -54,3 +54,12 @@
 - Approved by the owner on 2026-12-22, to start only after the pending deployment. The admin page reads submissions from the server and writes a shared admin store; authors read their own status and requests.
 - Constraints: staff access is checked by the server per account, not by the role switcher. On a version conflict the page reloads and reruns the action. Records are keyed by user id plus item id.
 - Open decision for the owner: what happens to submitted cases when an account is deleted.
+
+## Checkpoint 2026-12-22 (ICT), staging deployment
+
+- Done: portal, admin page and account server deployed to stg-1p1ip.prismate.online; admin files now require a staff account.
+- Tests: `node --test`, 51 passed, 0 failed. Live checks: health, security headers, Secure cookie, guest redirect, staff sign-in, CSV content.
+- Not checked: client IP through the tunnel, saving the CSV file, two devices.
+- Known issue: at about 920 px wide the notice in the admin header is squeezed into a narrow column.
+- Rollback: restore `dist` and `compose.yaml` from `backups/20261222-pre-accounts` on the server, then `docker compose up -d`. Keep `data/`.
+- Next action / owner: fix the header notice; add scheduled database backups before real users join.
