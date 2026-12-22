@@ -10,9 +10,9 @@ import type {FileStore} from './files.ts';
 import {validator} from './validate.ts';
 
 export const API = '/api/v1', MAX_FILE = 20 * 1024 * 1024;
-export type Call = {route: Route; name: string; actor: Actor | null; scope: Scope | null; requestId: string; ip: string; key: string | null; input: {params: unknown; query: unknown; body: unknown}; setCookie(value: string): void};
+export type Call = {route: Route; name: string; actor: Actor | null; scope: Scope | null; requestId: string; ip: string; key: string | null; input: {params: unknown; query: unknown; body: unknown}; setCookie(value: string): void; prepared?: unknown};
 /* Một hàm xử lý. Tx là kết nối đã mở giao dịch, do `run` bên dưới đưa vào. */
-export type Context<R extends Route, Tx> = Input<R> & {tx: Tx; actor: Actor | null; scope: Scope | null; requestId: string; ip: string; setCookie(value: string): void};
+export type Context<R extends Route, Tx> = Input<R> & {tx: Tx; actor: Actor | null; scope: Scope | null; requestId: string; ip: string; setCookie(value: string): void; /* Kết quả bước chuẩn bị, xem `staged` ở run.ts. */ prepared?: unknown};
 export type Handlers<R extends Routes, Tx> = {[K in keyof R]?: (c: Context<R[K], Tx>) => Promise<Output<R[K]>>};
 export type Deps<Tx> = {
   config: Config;
@@ -88,7 +88,7 @@ export function createServer<R extends Routes, Tx>(deps: Deps<Tx>, routes: R, ha
         const call: Call = {route, name, actor: req.actor, scope: req.scope, requestId: req.id, ip: req.ip, key: route.key ? key as string : null, input, setCookie};
         let used = false, out: unknown;
         /* Lỗi không rõ thì giữ tệp lại, vì giao dịch có thể đã ghi; việc dọn hằng ngày sẽ xét. */
-        try { out = await deps.run(call, async tx => { const x = await handler({...input, tx, actor: req.actor, scope: req.scope, requestId: req.id, ip: req.ip, setCookie}); used = true; return x; }); } catch (e) { if (file && e instanceof Problem) await deps.store!.remove(file.key); throw e; }
+        try { out = await deps.run(call, async tx => { const x = await handler({...input, tx, actor: req.actor, scope: req.scope, requestId: req.id, ip: req.ip, setCookie, prepared: call.prepared}); used = true; return x; }); } catch (e) { if (file && e instanceof Problem) await deps.store!.remove(file.key); throw e; }
         if (file && !used) await deps.store!.remove(file.key);
         for (const c of cookies) reply.header('Set-Cookie', c);
         reply.code(route.status);

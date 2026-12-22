@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {CASE_FIELDS} from '../../contracts/catalog.ts';
 import type {CASES} from '../../contracts/portal/cases.ts';
 import * as S from '../../contracts/states.ts';
-import {sameVersion} from '../../core/allowed.ts';
+import {sameBasis, sameVersion} from '../../core/allowed.ts';
 import {fails, Problem} from '../../core/errors.ts';
 import {type Handlers} from '../../core/server.ts';
 import {list} from '../base.ts';
@@ -16,7 +16,7 @@ export const cases = ({db, me, year, needEmail, required, open, shown, seat, fil
   discardCase: async c => { const x = lock(c, c.params.id, 'case.discard_draft', c.query.version); db.cases.splice(db.cases.indexOf(x), 1); return null; },
   saveDraft: async c => { const x = find(c, c.params.id, 'case.edit_draft'); if (x.busy) { x.busy = false; x.draft.version++; } sameVersion(c.body.version, x.draft.version); Object.assign(x.draft, {content: c.body.content, version: x.draft.version + 1, savedAt: now()}); return view(c, x); },
   submitCase: async c => {
-    const x = lock(c, c.params.id, 'case.submit', c.body.version), d = x.draft, first = !x.versions.length, p = db.problems.find(p => p.id === x.problemId); sameVersion(c.body.draftVersion, d.version); needEmail(c); required(d.content, CASE_FIELDS);
+    const x = lock(c, c.params.id, 'case.submit', c.body.version), d = x.draft, first = !x.versions.length, p = db.problems.find(p => p.id === x.problemId); sameVersion(c.body.draftVersion, d.version); sameBasis('fileIds', c.body.fileIds, d.files.map(f => f.id), x.version); needEmail(c); required(d.content, CASE_FIELDS);
     const bad = d.files.map(file).filter(f => f.scan !== 'clean'); if (bad.length) throw new Problem('rule_failed', {fields: bad.map(f => ({path: 'files/' + f.id, code: 'scan_' + f.scan}))}); if (first && x.problemId && !(p && open(p))) throw fails('problem', 'closed');
     x.versions.push({n: x.versions.length + 1, submittedAt: now(), content: structuredClone(d.content), files: [...d.files]}); if (first) x.code = `SK-${year}-${String(Math.max(...db.cases.map(y => Number(y.code?.slice(-4) ?? 0))) + 1).padStart(4, '0')}`; enter(x, S.SUBMIT_TO[x.status]!); return view(c, x);
   },

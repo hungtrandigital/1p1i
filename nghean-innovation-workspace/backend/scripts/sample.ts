@@ -83,6 +83,7 @@ export async function load(db: Db, save: (logins: Login[]) => Promise<void> = as
   });
 }
 
+export class InUse extends Error {}
 /* Xóa dữ liệu mẫu cùng mọi thứ người dùng thử đã làm trên đó, trong một giao dịch. Bản ghi thật còn trỏ tới dữ liệu mẫu thì khóa ngoại chặn và không xóa gì. Trả khóa của các tệp cần xóa trong kho. */
 export async function clear(db: Db): Promise<{cases: number; problems: number; files: string[]}> {
   return db.transaction().execute(async (tx: Tx) => {
@@ -90,6 +91,11 @@ export async function clear(db: Db): Promise<{cases: number; problems: number; f
     await sql`CREATE TEMP TABLE sample_cases ON COMMIT DROP AS SELECT c.id FROM cases c WHERE ${mine('c.id')} OR EXISTS (SELECT 1 FROM case_members m WHERE m.case_id = c.id AND m.role = 'lead' AND ${mine('m.portal_account_id')}) OR (c.source = 'direct' AND EXISTS (SELECT 1 FROM case_versions v WHERE v.case_id = c.id AND ${mine('v.submitted_by_staff')}))`.execute(tx);
     await sql`CREATE TEMP TABLE sample_problems ON COMMIT DROP AS SELECT p.id FROM problems p WHERE ${mine('p.id')} OR ${mine('p.proposer_id')} OR (p.source = 'direct' AND EXISTS (SELECT 1 FROM problem_revisions r WHERE r.problem_id = p.id AND r.n = 1 AND ${mine('r.created_by_staff')}))`.execute(tx);
     const C = sql`(SELECT id FROM sample_cases)`, P = sql`(SELECT id FROM sample_problems)`, V = sql`(SELECT id FROM case_versions WHERE case_id IN ${C})`, R = sql`(SELECT id FROM review_rounds WHERE case_id IN ${C})`, A = sql`(SELECT id FROM assignments WHERE round_id IN ${R})`, W = sql`(SELECT id FROM reviews WHERE assignment_id IN ${A})`, B = sql`(SELECT id FROM problem_revisions WHERE problem_id IN ${P})`;
+    /* Người mẫu đã làm việc trên bản ghi thật: xóa dòng nhật ký đó là mất dấu của bản ghi thật, giữ thì không xóa được người. Dừng và nói rõ. */
+    const {rows: real} = await sql<{what: string}>`WITH a AS (SELECT * FROM audit_log WHERE ${mine('staff_account_id')} OR ${mine('portal_account_id')} OR ${mine('subject_id')})
+      SELECT DISTINCT 'hồ sơ ' || coalesce(c.code, c.id::text) AS what FROM a JOIN cases c ON c.id = a.case_id WHERE c.id NOT IN ${C} UNION SELECT 'bài toán ' || coalesce(p.code, p.id::text) FROM a JOIN problems p ON p.id = a.problem_id WHERE p.id NOT IN ${P}
+      UNION SELECT 'chuyên gia ' || e.id FROM a JOIN experts e ON e.id = a.subject_id WHERE NOT ${mine('e.id')} UNION SELECT 'tài khoản làm việc ' || s.id FROM a JOIN staff_accounts s ON s.id = a.subject_id WHERE NOT ${mine('s.id')} UNION SELECT 'đơn vị ' || u.id FROM a JOIN org_units u ON u.id = a.subject_id WHERE NOT ${mine('u.id')} ORDER BY 1`.execute(tx);
+    if (real.length) throw new InUse(`Không xóa gì: người trong dữ liệu mẫu đã xử lý bản ghi thật, nhật ký của chúng phải còn. ${real.slice(0, 20).map(x => x.what).join('; ')}${real.length > 20 ? ` và ${real.length - 20} bản ghi khác` : ''}`);
     await sql`UPDATE problems SET test_case_id = NULL WHERE id IN ${P}`.execute(tx); await sql`UPDATE cases SET current_round_id = NULL WHERE id IN ${C}`.execute(tx);
     for (const q of [sql`case_texts WHERE case_id IN ${C}`, sql`review_scores WHERE review_id IN ${W}`, sql`review_exclusions WHERE review_id IN ${W}`, sql`decisions WHERE round_id IN ${R}`, sql`minutes_returns WHERE minutes_id IN (SELECT id FROM minutes WHERE round_id IN ${R})`, sql`minutes WHERE round_id IN ${R}`, sql`reviews WHERE assignment_id IN ${A}`, sql`review_drafts WHERE assignment_id IN ${A}`, sql`assignments WHERE round_id IN ${R}`, sql`review_rounds WHERE case_id IN ${C}`,
       sql`supplement_requests WHERE case_id IN ${C}`, sql`case_records WHERE case_id IN ${C}`, sql`case_followups WHERE case_id IN ${C}`, sql`case_classes WHERE case_id IN ${C}`, sql`case_version_files WHERE version_id IN ${V}`, sql`case_version_members WHERE version_id IN ${V}`, sql`case_version_content WHERE version_id IN ${V}`, sql`case_draft_files WHERE case_id IN ${C}`]) await run(sql`DELETE FROM ${q}`);
@@ -113,5 +119,5 @@ if (import.meta.main) {
       const n = await load(db, async logins => { await mkdir(dirname(file), {recursive: true}); await writeFile(file, logins.map(l => [l.login, l.password, l.what].join('\t')).join('\n') + '\n', {mode: 0o600}); });
       console.log(`Đã nạp ${n.cases} hồ sơ, ${n.problems} bài toán, ${n.experts} chuyên gia. Tên đăng nhập và mật khẩu ngẫu nhiên nằm ở ${file}`);
     } else { const {files, ...n} = await clear(db), store = diskStore(env.FILES_DIR || 'var/files'); for (const f of files) await store.remove(f); console.log(`Đã xóa ${n.cases} hồ sơ, ${n.problems} bài toán, ${files.length} tệp mẫu.`); }
-  } catch (e) { const x = e as {code?: string; constraint?: string; table?: string}; if (x.code !== '23503') throw e; console.error(`Không xóa gì: còn dữ liệu thật ở bảng ${x.table} trỏ tới dữ liệu mẫu (${x.constraint}).`); process.exitCode = 1; } finally { await db.destroy(); }
+  } catch (e) { if (e instanceof InUse) { console.error(e.message); process.exitCode = 1; } else { const x = e as {code?: string; constraint?: string; table?: string}; if (x.code !== '23503') throw e; console.error(`Không xóa gì: còn dữ liệu thật ở bảng ${x.table} trỏ tới dữ liệu mẫu (${x.constraint}).`); process.exitCode = 1; } } finally { await db.destroy(); }
 }

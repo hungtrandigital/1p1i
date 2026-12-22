@@ -54,6 +54,8 @@ Một người một tài khoản làm việc, có thể nhiều vai trò. `kind
 - Cán bộ từng biết mật khẩu, nên mỗi phiếu nộp qua tài khoản giữ ID phiên, giờ bắt đầu phiên và lần đặt mật khẩu gần nhất do ai làm. Trigger tự ghi, và chỉ nhận phiên của chính người nộp.
 - Sau 10 lần sai cho một tên, hoặc 60 lần từ một địa chỉ, trong 15 phút thì trả `too_many`. Cấp lại mật khẩu thì mở giới hạn của tên đó. Các lần thử gửi cùng lúc có thể vượt mức này vài lần.
 - Lời mời qua email vẫn còn, là cách phụ. Cán bộ và quản trị kỹ thuật bắt buộc có email và hai lớp. `STAFF_MFA=off` bỏ bước hai lớp cho người dùng thử, và chỉ khởi động được khi `APP_ENV=dev` cùng địa chỉ `dev-` hoặc localhost.
+- Email, số điện thoại, tên đăng nhập và tình trạng tài khoản của chuyên gia chỉ hiện cho người có `expert.manage` và chính chuyên gia đó. Người khác phân công bằng tên, chuyên môn, đơn vị, tình trạng tham gia.
+- Băm mật khẩu chạy ngoài giao dịch, tối đa ba lượt cùng lúc. Lượt đang xếp hàng đọc lại số lần sai trước khi băm, nên một loạt đăng nhập ẩn danh tự dừng.
 - Cán bộ đầu tiên tạo bằng `scripts/staff-account.ts` trên máy chủ, nhật ký ghi là hệ thống. Các người sau được mời từ trang quản trị.
 
 **Bài toán**
@@ -172,6 +174,7 @@ Gốc `/api/v1`, JSON, UTF-8. OpenAPI sinh từ `contracts/`, một bản cho m�
 **Đọc và ghi**
 - Lệnh nghiệp vụ là `POST /<bản ghi>/{id}/<lệnh>`, trả bản ghi mới. Sửa bản đang soạn là `PUT`.
 - Bản ghi sửa được trả `version`. Lệnh trên bản ghi đã có phải gửi `version`; lệch thì 409 `version_conflict` kèm `currentVersion`. Lệnh thẩm định dùng `version` của vòng, nên ghi chú hay đổi người phụ trách không làm hỏng việc lập biên bản.
+- `version` chỉ chứng minh người gọi có bản cha mới nhất. Lệnh dựa vào bản ghi con mà trang tải riêng thì phải gửi thêm chính cái họ đang xem; khác thì `version_conflict` với `fields: [{path, code: 'stale'}]`: quyết định và trả lại biên bản gửi `minutesId`, lập biên bản gửi `reviewIds`, nộp phiếu gửi `caseVersion` và `rulesId`, tác giả gửi hồ sơ gửi `fileIds`. Dùng `sameBasis` ở `core/allowed.ts`, so trong khóa dòng cha. Các lệnh khác có căn cứ nằm ngay trong bản ghi mang `version` nên không cần.
 - Mọi lệnh tạo và chuyển trạng thái phải có `Idempotency-Key` (8–100 ký tự). Gửi lại cùng khóa, cùng nội dung thì nhận lại bản ghi đó mà không chạy lệnh lần hai; khác nội dung thì 422 `idempotency_mismatch`. Khóa gắn với tài khoản, ghi cùng giao dịch với lệnh và chỉ lưu ID bản ghi kết quả. Máy chủ tra khóa trước khi so `version`, nên gửi lại sau khi đã thành công không bị 409; phạm vi được kiểm lại rồi mới trả bản ghi ở trạng thái hiện tại. Ba lệnh làm người gọi mất quyền xem (khai xung đột, chuyển đơn vị, xóa bản nháp) chỉ trả ID hoặc rỗng, gửi lại cũng nhận đúng như vậy thay vì 404 (`minimal` trong hợp đồng). Hai yêu cầu cùng khóa gửi cùng lúc thì yêu cầu sau chờ tối đa 2 giây rồi nhận `idempotency_in_progress`. Đăng ký, đăng nhập và lưu nháp không dùng khóa.
 - Danh sách: `?limit=` (mặc định 25, tối đa 100) và `?cursor=`, trả `{items, nextCursor}`. Con trỏ không đọc được, gắn với bộ lọc; đổi bộ lọc mà giữ con trỏ thì 400 `cursor_invalid`. Số đếm có đường riêng.
 - Trang gửi ID tài khoản đang hiện trong `X-Account`: bắt buộc với yêu cầu ghi khi đã đăng nhập, kiểm ở mọi yêu cầu có gửi. Lệch với phiên thì 409 `account_changed`.

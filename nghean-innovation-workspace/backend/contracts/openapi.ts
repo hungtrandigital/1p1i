@@ -1,4 +1,4 @@
-import {ERRORS, ErrorBody} from './errors.ts';
+import {ERRORS, ErrorBody, errorsOf} from './errors.ts';
 import {PERMISSIONS, ROLES, type Role} from './permissions.ts';
 import * as M from './models.ts';
 import * as P from './portal.ts';
@@ -8,7 +8,8 @@ import * as T from './staff.ts';
 type Json = Record<string, unknown> & {properties?: Record<string, Json>; required?: string[]};
 const params = (schema: unknown, where: 'path' | 'query') => Object.entries((schema as Json | undefined)?.properties ?? {}).map(([name, s]) => ({name, in: where, required: where === 'path' || !!(schema as Json).required?.includes(name), ...(s.description ? {description: s.description} : {}), schema: s}));
 const BINARY = {type: 'string', format: 'binary'};
-function operation(name: string, r: Route) {
+const FAIL = {content: {'application/json': {schema: {$ref: '#/components/schemas/Error'}}}};
+function operation(app: 'portal' | 'staff', name: string, r: Route) {
   const rule = r.access === 'public' || r.access === 'pre_mfa' ? null : PERMISSIONS[r.access], signed = r.access !== 'public' && !(rule && 'visitor' in rule.allow), write = r.method !== 'GET';
   const who = rule ? Object.keys(rule.allow).map(x => ROLES[x as Role]).join(', ') : r.access === 'public' ? 'Mọi người' : 'Tài khoản đã qua mật khẩu';
   const header = (n: string, d: string, s: unknown = {type: 'string'}) => ({name: n, in: 'header', required: true, description: d, schema: s});
@@ -18,7 +19,8 @@ function operation(name: string, r: Route) {
     ...(r.upload ? {requestBody: {required: true, content: {'application/octet-stream': {schema: BINARY}}}} : r.body ? {requestBody: {required: true, content: {'application/json': {schema: r.body}}}} : {}),
     responses: {
       [r.status]: {description: 'Thành công', ...(r.status === 204 || (r.response as Json).type === 'null' ? {} : {content: r.download ? {'application/octet-stream': {schema: BINARY}} : {'application/json': {schema: r.response}}})},
-      default: {description: 'Lỗi; rẽ nhánh theo `code`', content: {'application/json': {schema: {$ref: '#/components/schemas/Error'}}}},
+      ...Object.fromEntries([...Map.groupBy(errorsOf(app, r), c => ERRORS[c][0])].map(([status, codes]) => [status, {description: codes.map(c => '`' + c + '`').join(', '), ...FAIL}])),
+      default: {description: 'Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`', ...FAIL},
     },
     ...(signed ? {} : {security: []}),
   };
@@ -37,7 +39,7 @@ function named(models: Record<string, unknown>, doc: Record<string, unknown>) {
 }
 export function openapi(app: 'portal' | 'staff') {
   const routes: Routes = app === 'portal' ? P.PORTAL : T.STAFF, paths: Record<string, Record<string, unknown>> = {};
-  for (const [name, r] of Object.entries(routes)) (paths[r.path] ??= {})[r.method.toLowerCase()] = operation(name, r);
+  for (const [name, r] of Object.entries(routes)) (paths[r.path] ??= {})[r.method.toLowerCase()] = operation(app, name, r);
   return named({...M, ...(app === 'portal' ? P : T)}, {
     openapi: '3.1.0', info: {title: app === 'portal' ? 'API cổng' : 'API cán bộ và chuyên gia', version: '1.0.0', description: 'Mã lỗi: ' + Object.entries(ERRORS).map(([c, [s]]) => c + ' ' + s).join(', ') + '.'},
     servers: [{url: '/api/v1'}], security: [{session: []}], paths,

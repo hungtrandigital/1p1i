@@ -24,7 +24,7 @@ export const CASES = routes({
   getCase: {method: 'GET', path: '/cases/{id}', summary: 'Một hồ sơ', access: 'case.read_own', params: Id, response: OwnCase, status: 200},
   discardCase: {method: 'DELETE', path: '/cases/{id}', summary: 'Xóa hồ sơ chưa gửi', access: 'case.discard_draft', key: true, minimal: true, params: Id, query: obj(V), response: Empty, status: 204},
   saveDraft: {method: 'PUT', path: '/cases/{id}/draft', summary: 'Lưu bản đang soạn; version là của bản soạn', access: 'case.edit_draft', params: Id, body: obj({...V, content: M.CaseContent}), response: OwnCase, status: 200},
-  submitCase: {method: 'POST', path: '/cases/{id}/submit', summary: 'Gửi hồ sơ hoặc gửi bổ sung', access: 'case.submit', key: true, params: Id, body: obj({...V, draftVersion: Version}), response: OwnCase, status: 200},
+  submitCase: {method: 'POST', path: '/cases/{id}/submit', summary: 'Gửi hồ sơ hoặc gửi bổ sung', access: 'case.submit', key: true, params: Id, body: obj({...V, draftVersion: Version, fileIds: Type.Array(Uuid, {maxItems: 100, uniqueItems: true, description: 'Các tệp đang hiện trong bản soạn. Thành viên khác vừa thêm hay bỏ tệp thì version_conflict'})}), response: OwnCase, status: 200},
   withdrawCase: {method: 'POST', path: '/cases/{id}/withdraw', summary: 'Rút hồ sơ', access: 'case.withdraw', key: true, params: Id, body: obj({...V, reason: words}), response: OwnCase, status: 200},
   getCaseVersion: {method: 'GET', path: '/cases/{id}/versions/{n}', summary: 'Một bản đã gửi', access: 'case.read_own', params: obj({id: Uuid, n: Type.Integer({minimum: 1})}), response: obj({...M.VersionInfo.properties, content: M.CaseContent, files: Type.Array(M.FileInfo)}), status: 200},
 });

@@ -3,7 +3,8 @@ export type LoginName = {kind: 'email' | 'phone' | 'name'; value: string};
 /* Số trong nước thành 0xxxxxxxxx, số nước ngoài giữ dấu +. Không đúng dạng thì null. */
 export function phone(text: string): string | null {
   const digits = text.normalize('NFKC').replace(/[\s.()\u2010-\u2015-]/g, ''), x = digits.replace(/^(?:\+?84|0084)0?(?=[1-9]\d{8,9}$)/, '0');
-  return /^(0[1-9]\d{8,9}|\+[1-9]\d{7,14})$/.test(x) ? x : null;
+  /* +84 còn sót lại là số trong nước gõ sai độ dài, không phải số nước ngoài. */
+  return /^(0[1-9]\d{8,9}|\+(?!84)[1-9]\d{7,14})$/.test(x) ? x : null;
 }
 /* Có @ là email, đọc được thành số là điện thoại, còn lại là tên ngắn. Tên ngắn bắt đầu bằng chữ nên không lẫn với số. */
 export function loginName(text: string): LoginName | null {

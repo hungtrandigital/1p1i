@@ -61,8 +61,78 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`too_many`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -143,7 +213,7 @@
       }
      },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -294,8 +364,98 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`too_many`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -349,8 +509,48 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -411,8 +611,78 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -446,8 +716,48 @@
      "204": {
       "description": "Thành công"
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -510,8 +820,78 @@
      "204": {
       "description": "Thành công"
      },
+     "400": {
+      "description": "`invalid_request`, `token_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`too_many`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -556,8 +936,68 @@
      "202": {
       "description": "Thành công"
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`too_many`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -608,8 +1048,78 @@
      "204": {
       "description": "Thành công"
      },
+     "400": {
+      "description": "`invalid_request`, `token_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`too_many`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -640,8 +1150,28 @@
        }
       }
      },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -701,8 +1231,98 @@
      "204": {
       "description": "Thành công"
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`, `duplicate`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`too_many`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -732,8 +1352,38 @@
        }
       }
      },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -994,8 +1644,48 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `cursor_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -1126,8 +1816,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -1167,8 +1937,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -1306,8 +2126,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -1395,8 +2295,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -1477,8 +2457,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -1559,8 +2619,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -1648,8 +2788,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -1737,8 +2957,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -1824,8 +3124,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -1913,8 +3293,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -1995,8 +3455,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2247,8 +3787,48 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `cursor_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2376,8 +3956,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2618,8 +4278,48 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2659,8 +4359,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2742,8 +4492,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2828,8 +4628,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2910,8 +4790,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -2996,8 +4956,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -3094,8 +5134,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -3189,8 +5309,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -3293,8 +5493,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -3382,8 +5662,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -3464,8 +5824,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -3560,8 +6000,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -3649,8 +6169,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -3692,8 +6292,38 @@
        }
       }
      },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -3735,8 +6365,38 @@
        }
       }
      },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -3849,8 +6509,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `cursor_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -3959,8 +6669,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -4103,8 +6893,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `cursor_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -4220,8 +7060,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -4331,8 +7251,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -4455,8 +7455,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `cursor_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -4552,8 +7602,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -4641,8 +7771,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -4862,8 +8072,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `cursor_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -5083,8 +8343,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `cursor_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -5136,8 +8446,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -5242,8 +8602,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -5331,8 +8771,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -5438,8 +8958,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -5513,8 +9113,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -5602,8 +9252,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -5655,8 +9385,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -5711,6 +9491,7 @@
         "type": "object",
         "required": [
          "version",
+         "reviewIds",
          "summary",
          "recommend"
         ],
@@ -5719,6 +9500,16 @@
           "type": "integer",
           "minimum": 1,
           "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+         },
+         "reviewIds": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "maxItems": 100,
+          "uniqueItems": true,
+          "description": "Mọi phiếu chưa bị loại đang hiện trên trang (listReviews, excluded là null). Khác tập phiếu máy chủ tính thì version_conflict"
          },
          "summary": {
           "type": "string",
@@ -5750,8 +9541,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -5808,7 +9679,8 @@
         "type": "object",
         "required": [
          "version",
-         "reason"
+         "reason",
+         "minutesId"
         ],
         "properties": {
          "version": {
@@ -5821,6 +9693,11 @@
           "minLength": 10,
           "maxLength": 5000,
           "description": "Ít nhất 10 ký tự"
+         },
+         "minutesId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Biên bản đang hiện trên trang (dòng đầu của listMinutes). Không phải biên bản hiện hành của vòng thì version_conflict"
          }
         },
         "additionalProperties": false
@@ -5839,8 +9716,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -5897,6 +9854,7 @@
         "type": "object",
         "required": [
          "version",
+         "minutesId",
          "outcome",
          "ref",
          "reason",
@@ -5907,6 +9865,11 @@
           "type": "integer",
           "minimum": 1,
           "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+         },
+         "minutesId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Biên bản đang hiện trên trang (dòng đầu của listMinutes). Không phải biên bản hiện hành của vòng thì version_conflict"
          },
          "outcome": {
           "enum": [
@@ -5946,8 +9909,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -6045,8 +10088,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -6207,8 +10330,48 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `cursor_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -6248,8 +10411,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -6335,8 +10548,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -6434,8 +10727,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -6561,8 +10934,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -6619,6 +11072,8 @@
         "type": "object",
         "required": [
          "version",
+         "caseVersion",
+         "rulesId",
          "scores",
          "recommend",
          "comment"
@@ -6628,6 +11083,16 @@
           "type": "integer",
           "minimum": 1,
           "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+         },
+         "caseVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Phiên bản hồ sơ đã đọc"
+         },
+         "rulesId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Bộ tiêu chí đã chấm. Hai ô này khác vòng đang chấm thì version_conflict"
          },
          "scores": {
           "type": "array",
@@ -6687,8 +11152,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -6718,8 +11263,38 @@
        }
       }
      },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -6801,8 +11376,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -6817,7 +11472,7 @@
   "/experts": {
    "get": {
     "operationId": "listExperts",
-    "summary": "Chuyên gia",
+    "summary": "Chuyên gia. Không có quyền expert.manage thì email, phone, account, login, password là null",
     "description": "Ai gọi được: Điều phối viên, Người có thẩm quyền.",
     "x-permission": "expert.read",
     "parameters": [
@@ -6925,8 +11580,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `cursor_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -7063,8 +11768,98 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`too_many`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -7104,8 +11899,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -7252,8 +12097,98 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`too_many`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -7341,8 +12276,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -7423,8 +12438,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -7542,8 +12637,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -7668,8 +12843,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -7750,8 +13005,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -7832,8 +13167,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -7914,8 +13329,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -7996,8 +13491,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -8085,8 +13660,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -8116,8 +13771,38 @@
        }
       }
      },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -8240,8 +13925,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -8315,8 +14080,48 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `cursor_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -8451,8 +14256,48 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -8560,8 +14405,48 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `cursor_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -8671,8 +14556,98 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`too_many`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -8779,8 +14754,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -8861,8 +14916,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -8943,8 +15078,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -9025,8 +15240,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -9100,8 +15395,48 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `cursor_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -9181,8 +15516,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -9274,8 +15689,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `version_conflict`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -9531,8 +16026,48 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `cursor_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -9613,8 +16148,88 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `idempotency_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`, `duplicate`, `idempotency_in_progress`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`, `idempotency_mismatch`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -9655,8 +16270,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -9697,8 +16362,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -9739,8 +16454,58 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `own_case`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -9822,8 +16587,48 @@
        }
       }
      },
+     "400": {
+      "description": "`invalid_request`, `cursor_invalid`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -9882,8 +16687,88 @@
      "204": {
       "description": "Thành công"
      },
+     "400": {
+      "description": "`invalid_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`unauthenticated`, `account_suspended`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `mfa_required`, `origin_refused`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not_found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`account_changed`, `state_conflict`, `duplicate`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "`too_large`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "`unsupported_type`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "`rule_failed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
      "default": {
-      "description": "Lỗi; rẽ nhánh theo `code`",
+      "description": "Lỗi có ở mọi route: `wrong_host`, `internal`, `not_implemented`, `unavailable`",
       "content": {
        "application/json": {
         "schema": {
@@ -11151,12 +18036,19 @@
       "description": "Chỉ tính hồ sơ người gọi xem được"
      },
      "account": {
-      "enum": [
-       "none",
-       "invited",
-       "expired",
-       "linked",
-       "suspended"
+      "anyOf": [
+       {
+        "enum": [
+         "none",
+         "invited",
+         "expired",
+         "linked",
+         "suspended"
+        ]
+       },
+       {
+        "type": "null"
+       }
       ]
      },
      "login": {
@@ -11394,6 +18286,7 @@
      "version",
      "criteria",
      "caseVersion",
+     "rulesId",
      "author",
      "content",
      "files",
@@ -11476,6 +18369,11 @@
      "caseVersion": {
       "type": "integer",
       "minimum": 1
+     },
+     "rulesId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Bộ quy tắc có các tiêu chí này"
      },
      "author": {
       "anyOf": [

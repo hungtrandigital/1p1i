@@ -99,16 +99,18 @@ test('gửi lặp: chạy một lần, trả trạng thái hiện tại, không 
   assert.throws(() => serve('staff', R, {add: async () => { throw new Error(); }}), /chưa có cách trả lại/);
 });
 
-test('hai tiến trình thật khởi động, trả lời đúng địa chỉ của mình và dừng êm', {timeout: 60_000}, async () => {
-  const win = process.platform === 'win32', run = async (app: 'portal' | 'staff', port: number, host: string, other: string) => {
-    const env = {PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, APP: app, PORT: String(port), [app.toUpperCase() + '_URL']: `http://${host}:${port}`, [app.toUpperCase() + '_DATABASE_URL']: t.url[app], FILES_DIR: 'var/test-files'};
+test('hai tiến trình thật khởi động, trả lời đúng địa chỉ của mình và dừng êm', {timeout: 90_000}, async () => {
+  const win = process.platform === 'win32', run = async (app: 'portal' | 'staff', host: string, other: string) => {
+    /* Cổng 0: hệ điều hành tự chọn cổng trống, nên nhiều bộ test chạy cùng lúc được. Host chỉ cần khớp địa chỉ công khai. */
+    const site = host + ':8000';
+    const env = {PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, APP: app, PORT: '0', [app.toUpperCase() + '_URL']: `http://${site}`, [app.toUpperCase() + '_DATABASE_URL']: t.url[app], FILES_DIR: 'var/test-files'};
     const p = spawn(process.execPath, [fileURLToPath(new URL('../main.ts', import.meta.url))], {env, stdio: ['ignore', 'pipe', 'pipe']}); let out = ''; p.stdout.on('data', x => { out += x; }); p.stderr.on('data', x => { out += x; });
     try {
-      for (let i = 0; i < 100 && !out.includes('listening'); i++) await new Promise(r => setTimeout(r, 100)); assert.ok(out.includes('listening'), out);
+      for (let i = 0; i < 450 && p.exitCode === null && !out.includes('listening'); i++) await new Promise(r => setTimeout(r, 100)); assert.ok(out.includes('listening'), out); const port = Number(/listening at http:\/\/127\.0\.0\.1:(\d+)/.exec(out)![1]);
       const get = (path: string, h: string) => new Promise<{status: number; body: string}>((ok, no) => { import('node:http').then(({request}) => request({host: '127.0.0.1', port, path, headers: {host: h}}, r => { let b = ''; r.on('data', x => { b += x; }); r.on('end', () => ok({status: r.statusCode!, body: b})); }).on('error', no).end()); });
-      assert.deepEqual(JSON.parse((await get('/healthz', 'x')).body), {ok: true, app}); assert.equal((await get('/api/v1/me', `${host}:${port}`)).status, 401); assert.equal((await get('/api/v1/me', 'khac.test')).status, ERRORS.wrong_host[0]); assert.equal((await get(other, `${host}:${port}`)).status, 404);
+      assert.deepEqual(JSON.parse((await get('/healthz', 'x')).body), {ok: true, app}); assert.equal((await get('/api/v1/me', site)).status, 401); assert.equal((await get('/api/v1/me', 'khac.test')).status, ERRORS.wrong_host[0]); assert.equal((await get(other, site)).status, 404);
       await new Promise(r => setTimeout(r, 1500)); assert.ok(!/"level":(50|60)/.test(out), out);
     } finally { const gone = once(p, 'exit'); if (p.exitCode === null && p.signalCode === null) { p.kill('SIGTERM'); await gone; } if (!win) assert.equal(p.exitCode, 0, out); }
   };
-  await Promise.all([run('portal', 18301, 'portal.localhost', '/api/v1/org-units'), run('staff', 18302, 'staff.localhost', '/api/v1/proposals')]);
+  await Promise.all([run('portal', 'portal.localhost', '/api/v1/org-units'), run('staff', 'staff.localhost', '/api/v1/proposals')]);
 });

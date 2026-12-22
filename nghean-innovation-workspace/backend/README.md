@@ -14,9 +14,11 @@ npm run migrate              # bảng, hàng đợi, quyền; chạy lại đư�
 npm run check && npm test
 npm run sample -- load       # dữ liệu mẫu; mật khẩu ngẫu nhiên ở var/sample-accounts.txt
 npm run staff-account -- --email toi@example.test --name "Tên tôi" --roles coordinator,authority --unit "Trung tâm thử" --create-centre
-npm run portal               # http://portal.localhost:8201
-npm run staff                # http://staff.localhost:8202
+npm run portal               # địa chỉ ở PORTAL_URL trong .env
+npm run staff                # địa chỉ ở STAFF_URL trong .env
 ```
+
+Cổng của hai tiến trình lấy từ `PORTAL_URL` và `STAFF_URL`; `npm run setup` chọn sẵn một cặp cổng trống riêng cho mỗi worktree khi tạo `.env`. Muốn đổi thì sửa số cổng trong hai địa chỉ đó. `.env` cũ vẫn là 8201 và 8202. Test tự chọn cổng trống nên chạy song song được.
 
 Mỗi worktree có cơ sở dữ liệu riêng, nên `docker compose down -v` ở đây không đụng worktree khác. `.env` tạo trước ngày 2026-12-22 chưa có tên riêng, `MAIL_MODE` và `STAFF_MFA`: chạy lại `npm run setup` để thêm, lệnh không đổi dòng đã có.
 
@@ -24,7 +26,7 @@ Mỗi tệp test tự tạo một cơ sở dữ liệu trống, chạy migration
 
 ## Dữ liệu mẫu
 
-`npm run sample -- load` nạp đơn vị, chuyên gia, bài toán và hồ sơ hư cấu ở đủ các bước, trong một giao dịch. `npm run sample -- clear` xóa chúng cùng mọi thứ người dùng thử đã làm trên đó. Bản ghi thật còn trỏ tới dữ liệu mẫu (ví dụ cán bộ thật nằm trong đơn vị mẫu) thì lệnh xóa báo tên bảng và không xóa gì. Mã `SK-`, `BT-` đã cấp không lùi lại.
+`npm run sample -- load` nạp đơn vị, chuyên gia, bài toán và hồ sơ hư cấu ở đủ các bước, trong một giao dịch. `npm run sample -- clear` xóa chúng cùng mọi thứ người dùng thử đã làm trên đó. Bản ghi thật còn trỏ tới dữ liệu mẫu (ví dụ cán bộ thật nằm trong đơn vị mẫu) thì lệnh xóa báo tên bảng và không xóa gì. Người trong dữ liệu mẫu đã xử lý hồ sơ, bài toán, chuyên gia hay đơn vị thật thì lệnh cũng dừng và nêu các bản ghi đó, vì xóa sẽ làm mất nhật ký của chúng. Mã `SK-`, `BT-` đã cấp không lùi lại.
 
 Cả hai lệnh từ chối chạy trừ khi `APP_ENV=dev` **và** `STAFF_URL` là localhost hoặc có tên bắt đầu bằng `dev-`. Không đặt `APP_ENV` ở staging và bản chính thức.
 
@@ -40,6 +42,8 @@ Cả hai lệnh từ chối chạy trừ khi `APP_ENV=dev` **và** `STAFF_URL` l
 | Loại thư mới | thêm vào `MAILS` ở [core/mail.ts](core/mail.ts). Địa chỉ và mã dùng một lần đọc hoặc sinh trong việc nền, không nằm trong hàng đợi. Nơi gửi thư là một `Mailer` có một hàm `send(thư, id)` |
 | Tải tệp của hồ sơ | `openFile` trong [core/scope.ts](core/scope.ts): bản quét phiếu giấy theo quyền xem phiếu. Danh sách `files` của hồ sơ phải bỏ bản quét (`isScan`) |
 | Nhận tệp | hàm xử lý nhận `body` là `{key, size, sha256}`, tệp đã nằm trong kho; chỉ cần thêm dòng vào `files` |
+| Băm mật khẩu, việc chậm khác | bọc bằng `staged(ROUTE, chuẩn bị, xử lý)` ở [core/run.ts](core/run.ts): bước chuẩn bị chạy trước khi mở giao dịch, bước xử lý phải đọc lại những gì đã dựa vào. Đăng nhập của cổng cũng viết theo `login` ở [modules/accounts/staff.ts](modules/accounts/staff.ts): đọc giới hạn thử sai trong hàm đưa cho `checkPassword` |
+| Lệnh có căn cứ là bản ghi con | `sameBasis` ở [core/allowed.ts](core/allowed.ts), ngay sau `sameVersion` |
 | Tài khoản | [modules/accounts/](modules/accounts/). Mọi lần đặt mật khẩu đi qua `setPassword`. Nhận lời mời, quên mật khẩu, gỡ tài khoản, hai lớp chưa viết |
 | Nộp phiếu | ghi `session_id` của phiên đang dùng vào `reviews`; trigger lo phần còn lại |
 | Quyết định | cùng người lập biên bản thì `audit` phải có `fields: ['same_person']`; bộ quy tắc của vòng bật `separate_minutes_decision` thì trả `rule_failed` |
@@ -50,6 +54,8 @@ Cả hai lệnh từ chối chạy trừ khi `APP_ENV=dev` **và** `STAFF_URL` l
 | Đổi hợp đồng bên cán bộ | tệp của module trong [contracts/staff/](contracts/staff/), API giả ở tệp cùng tên trong [mock/staff/](mock/staff/); rồi `npm run openapi` và commit cả tệp sinh ra |
 | Đổi hợp đồng bên cổng | tệp của module trong [contracts/portal/](contracts/portal/), API giả ở tệp cùng tên trong [mock/portal/](mock/portal/), rồi như trên |
 | Xung đột ở `*.openapi.json` khi gộp nhánh | đừng sửa tay: gộp xong các tệp `.ts` thì chạy `npm run openapi`, tệp được ghi lại toàn bộ |
+
+OpenAPI ghi các mã lỗi có thể nhận theo từng route, suy ở `errorsOf` ([contracts/errors.ts](contracts/errors.ts)); test API giả báo khi một lỗi thật không có trong danh sách.
 
 Test báo lỗi khi tệp sinh ra cũ, bảng chưa khai quyền hoặc cột chưa xếp loại.
 
