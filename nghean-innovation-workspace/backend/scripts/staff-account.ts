@@ -5,6 +5,8 @@ import {mkdir, rm, writeFile} from 'node:fs/promises';
 import {dirname} from 'node:path';
 import {parseArgs} from 'node:util';
 import {sql} from 'kysely';
+import {Value} from 'typebox/value';
+import {line} from '../contracts/models.ts';
 import {audit} from '../core/audit.ts';
 import {loginName} from '../core/identity.ts';
 import {hashPassword, newPassword} from '../core/password.ts';
@@ -15,7 +17,7 @@ export type NewStaff = {email: string; name: string; roles: string[]; unit: stri
 export class Refused extends Error {}
 export async function createStaff(db: Db, x: NewStaff, save: (login: string, password: string) => Promise<void>): Promise<string> {
   const login = loginName(x.email), name = x.name.trim(), roles = [...new Set(x.roles)], unitName = x.unit?.trim() || null;
-  if (login?.kind !== 'email') throw new Refused('--email không phải địa chỉ email'); if (!name || name.length > 200) throw new Refused('Thiếu --name, hoặc dài quá 200 ký tự');
+  if (login?.kind !== 'email') throw new Refused('--email không phải địa chỉ email'); if (!Value.Check(line(), name)) throw new Refused('Thiếu --name, dài quá 200 ký tự, hoặc có ký tự xuống dòng');
   const tech = roles.includes('tech_admin'); if (!roles.length || roles.some(r => !['coordinator', 'authority', 'tech_admin'].includes(r))) throw new Refused('--roles nhận coordinator, authority hoặc tech_admin');
   if (tech && roles.length > 1) throw new Refused('Quản trị kỹ thuật không kiêm vai trò nghiệp vụ: tạo hai tài khoản với hai email');
   if (tech && (unitName || x.createCentre)) throw new Refused('Quản trị kỹ thuật không thuộc đơn vị nào: bỏ --unit và --create-centre'); if (!tech && !unitName) throw new Refused('Cán bộ phải có --unit');

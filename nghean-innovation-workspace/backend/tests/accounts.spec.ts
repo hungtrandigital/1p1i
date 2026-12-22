@@ -70,6 +70,19 @@ test('gõ sai bằng email rồi được cấp lại mật khẩu cho tên đă
   const boss = await officer(), e = await t.expert(null, 'hai.ten@example.test'); await call(boss, 'POST', `/experts/${e}/account`, {version: 1, login: 'hai.ten'}); for (let i = 0; i < 10; i++) await sign('hai.ten@example.test', 'sai', '198.51.101.' + i); assert.equal((await sign('hai.ten@example.test', 'sai', '198.51.101.90')).code, 'too_many');
   const {password} = (await call(boss, 'POST', `/experts/${e}/account/password`, {version: 2, login: null})).body; for (const name of ['hai.ten@example.test', 'hai.ten']) assert.equal((await sign(name, password, '198.51.101.91')).status, 200, name);
 });
+test('email, số điện thoại của một tài khoản chung một số đếm; tên không có thật đếm riêng, cùng mức', async () => {
+  const boss = await officer(), e = await t.expert(null, 'chung.dem@example.test'), {password} = (await call(boss, 'POST', `/experts/${e}/account`, {version: 1, login: '0912345670'})).body, at = (i: number) => '198.51.103.' + i;
+  for (let i = 0; i < 5; i++) { assert.equal((await sign('chung.dem@example.test', 'sai', at(i))).code, 'unauthenticated'); assert.equal((await sign('+84 912 345 670', 'sai', at(i))).code, 'unauthenticated'); }
+  for (const name of ['chung.dem@example.test', '0912345670']) assert.equal((await sign(name, password, at(50))).code, 'too_many', name);
+  for (let i = 0; i < 10; i++) assert.equal((await sign('khong.co.that', 'sai', at(60 + i))).code, 'unauthenticated'); assert.equal((await sign('khong.co.that', 'sai', at(80))).code, 'too_many');
+});
+test('IPv6 đếm theo /64; IPv4 viết kiểu IPv6 là chính IPv4 đó', async () => {
+  const reset = () => sql`DELETE FROM staff_login_limits`.execute(t.staff), near = async (ip: string) => { await reset(); await sign('mau.0', 'sai', ip); await sql`UPDATE staff_login_limits SET fails = 60`.execute(t.staff); }; let n = 0; const code = async (ip: string) => (await sign('v6.' + n++, 'sai', ip)).code;
+  await near('2001:db8:1:2::1'); assert.deepEqual([await code('2001:db8:1:2:ffff:eeee:dddd:cccc'), await code('2001:0DB8:0001:0002::99'), await code('2001:db8:1:3::1')], ['too_many', 'too_many', 'unauthenticated']);
+  await near('198.51.104.7'); assert.deepEqual([await code('::ffff:198.51.104.7'), await code('::ffff:c633:6807'), await code('::ffff:198.51.104.8')], ['too_many', 'too_many', 'unauthenticated']);
+  /* Đúng lượt thật: 75 lần sai từ 75 địa chỉ trong một /64. */
+  await reset(); const codes = await Promise.all(Array.from({length: 75}, (_, i) => sign('that.' + i, 'sai', '2001:db8:9:9::' + (i + 1).toString(16)))), bad = codes.filter(r => r.code === 'too_many').length; assert.ok(bad >= 10, String(bad)); assert.equal(await code('2001:db8:9:9:aaaa::1'), 'too_many'); await reset();
+});
 test('một loạt đăng nhập ẩn danh cùng lúc không chiếm cơ sở dữ liệu và tự dừng khi đủ số lần sai', async () => {
   const boss = await officer(), flood = Promise.all(Array.from({length: 200}, (_, i) => sign('lu.' + i, 'sai', '198.51.102.7'))), slow: number[] = []; let done = false; void flood.then(() => { done = true; });
   while (!done) { const at = performance.now(), r = await call(boss, 'GET', '/me'); assert.equal(r.status, 200); slow.push(performance.now() - at); await new Promise(go => setTimeout(go, 20)); }

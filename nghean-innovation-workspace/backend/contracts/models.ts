@@ -5,7 +5,10 @@ import * as S from './states.ts';
 export const keys = <T extends object>(x: T) => Object.keys(x) as (keyof T & string)[];
 export const oneOf = <T extends object>(x: T) => Type.Enum(keys(x));
 export const orNull = <T extends TSchema>(s: T) => Type.Union([s, Type.Null()]);
-export const line = (max = 200) => Type.String({minLength: 1, maxLength: max, pattern: '\\S'});
+/* Một dòng: không xuống dòng, không ký tự điều khiển, không ký tự đảo chiều chữ. Tên đi vào thư, nhật ký và tiêu đề nên không được tự tạo thêm dòng. */
+const PLAIN = '[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$';
+export const line = (max = 200) => Type.String({minLength: 1, maxLength: max, pattern: '^(?=.*\\S)' + PLAIN});
+export const lineOrEmpty = (max = 200) => Type.String({maxLength: max, pattern: '^' + PLAIN});
 export const words = Type.String({minLength: 10, maxLength: 5000, description: 'Ít nhất 10 ký tự'});
 export const Email = Type.String({format: 'email', maxLength: 254});
 /* Máy chủ chuẩn hóa: +84 và 84 thành 0, bỏ dấu cách và dấu chấm. Không đọc được thì rule_failed, code format. */
@@ -25,7 +28,7 @@ export const Outcome = oneOf(C.OUTCOMES);
 export const CaseState = oneOf(S.CASE_STATES), ProblemState = oneOf(S.PROBLEM_STATES);
 export const Count = Type.Integer({minimum: 0});
 export const FileInfo = obj({id: Uuid, name: Type.String(), mime: Type.String(), size: Count, scan: Type.Enum(['pending', 'clean', 'infected', 'failed']), createdAt: Time});
-export const FileName = obj({name: Type.String({minLength: 1, maxLength: 200})});
+export const FileName = obj({name: line()});
 export const Notification = obj({id: Uuid, event: Type.String(), caseId: orNull(Uuid), problemId: orNull(Uuid), code: orNull(Type.String()), at: Time, readAt: orNull(Time)});
 export const VersionInfo = obj({n: Type.Integer({minimum: 1}), submittedAt: Time});
 /* erased: tác giả đã xóa tài khoản; mọi chữ là null, mã và kết quả vẫn còn. */

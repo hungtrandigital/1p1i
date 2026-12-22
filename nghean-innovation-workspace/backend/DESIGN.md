@@ -56,7 +56,8 @@ Một người một tài khoản làm việc, có thể nhiều vai trò. `kind
 - Lời mời qua email vẫn còn, là cách phụ. Cán bộ và quản trị kỹ thuật bắt buộc có email và hai lớp. `STAFF_MFA=off` bỏ bước hai lớp cho người dùng thử, và chỉ khởi động được khi `APP_ENV=dev` cùng địa chỉ `dev-` hoặc localhost.
 - Email, số điện thoại, tên đăng nhập và tình trạng tài khoản của chuyên gia chỉ hiện cho người có `expert.manage` và chính chuyên gia đó. Người khác phân công bằng tên, chuyên môn, đơn vị, tình trạng tham gia.
 - Băm mật khẩu chạy ngoài giao dịch, tối đa ba lượt cùng lúc. Lượt đang xếp hàng đọc lại số lần sai trước khi băm, nên một loạt đăng nhập ẩn danh tự dừng.
-- Cán bộ đầu tiên tạo bằng `scripts/staff-account.ts` trên máy chủ, nhật ký ghi là hệ thống. Các người sau được mời từ trang quản trị.
+- Cán bộ đầu tiên tạo bằng `scripts/staff-account.ts` trên máy chủ, nhật ký ghi là hệ thống. Mỗi loại một người: đã có cán bộ đang hoạt động thì không tạo thêm cán bộ, đã có quản trị kỹ thuật thì không tạo thêm quản trị kỹ thuật. Tính riêng vì chỉ quản trị kỹ thuật mời được cán bộ; tính chung thì tạo cán bộ trước sẽ không còn cách nào có quản trị kỹ thuật. Tài khoản mẫu cũng tính, nên chạy trước khi nạp dữ liệu mẫu. Người sau được mời từ trang quản trị.
+- Thử sai trong 15 phút: 10 lần mỗi tài khoản, dù gõ email, số điện thoại hay tên; tên không có thật cũng 10 lần, để không lộ tên nào có thật. 60 lần mỗi địa chỉ, IPv6 tính theo /64 (`core/address.ts`).
 
 **Bài toán**
 

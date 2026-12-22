@@ -42,7 +42,7 @@ Cả hai lệnh từ chối chạy trừ khi `APP_ENV=dev` **và** `STAFF_URL` l
 | Loại thư mới | thêm vào `MAILS` ở [core/mail.ts](core/mail.ts). Địa chỉ và mã dùng một lần đọc hoặc sinh trong việc nền, không nằm trong hàng đợi. Nơi gửi thư là một `Mailer` có một hàm `send(thư, id)` |
 | Tải tệp của hồ sơ | `openFile` trong [core/scope.ts](core/scope.ts): bản quét phiếu giấy theo quyền xem phiếu. Danh sách `files` của hồ sơ phải bỏ bản quét (`isScan`) |
 | Nhận tệp | hàm xử lý nhận `body` là `{key, size, sha256}`, tệp đã nằm trong kho; chỉ cần thêm dòng vào `files` |
-| Băm mật khẩu, việc chậm khác | bọc bằng `staged(ROUTE, chuẩn bị, xử lý)` ở [core/run.ts](core/run.ts): bước chuẩn bị chạy trước khi mở giao dịch, bước xử lý phải đọc lại những gì đã dựa vào. Đăng nhập của cổng cũng viết theo `login` ở [modules/accounts/staff.ts](modules/accounts/staff.ts): đọc giới hạn thử sai trong hàm đưa cho `checkPassword` |
+| Băm mật khẩu, việc chậm khác | bọc bằng `staged(ROUTE, chuẩn bị, xử lý)` ở [core/run.ts](core/run.ts): bước chuẩn bị chạy trước khi mở giao dịch, bước xử lý phải đọc lại những gì đã dựa vào. Đăng nhập của cổng cũng viết theo `login` ở [modules/accounts/staff.ts](modules/accounts/staff.ts): đọc giới hạn thử sai trong hàm đưa cho `checkPassword`, đếm theo tài khoản khi đã tìm thấy và theo `addressKey(ip)` |
 | Lệnh có căn cứ là bản ghi con | `sameBasis` ở [core/allowed.ts](core/allowed.ts), ngay sau `sameVersion` |
 | Tài khoản | [modules/accounts/](modules/accounts/). Mọi lần đặt mật khẩu đi qua `setPassword`. Nhận lời mời, quên mật khẩu, gỡ tài khoản, hai lớp chưa viết |
 | Nộp phiếu | ghi `session_id` của phiên đang dùng vào `reviews`; trigger lo phần còn lại |
