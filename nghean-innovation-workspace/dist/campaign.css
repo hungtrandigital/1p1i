@@ -81,3 +81,5 @@ body[data-account=in] .sign-in,body[data-account=in] .sign-up,body:not([data-acc
 @media(max-width:730px){.campaign-inner{padding-top:30px;padding-bottom:38px}.campaign-copy h1{font-size:clamp(32px,9.4vw,52px)}.art-frame{aspect-ratio:1.32}}
 @media(min-width:1600px){.home-wrap .challenge-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:731px){.home-section .section-head .text-button{flex:none;white-space:nowrap}}
+.photo-credits{list-style:none;margin:16px 0 8px;padding:0}.photo-credits li{padding:12px 0;border-top:1px solid var(--line)}.photo-credits b,.photo-credits span{display:block}.photo-credits span{font-size:14px;color:#536e5c}.photo-credits a{text-decoration:underline;text-underline-offset:2px}
+.challenge-story p+p{margin-top:12px}

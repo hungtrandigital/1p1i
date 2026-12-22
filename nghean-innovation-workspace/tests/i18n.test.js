@@ -12,7 +12,7 @@ test('mọi câu trong mã và khung trang đều có bản dịch', () => {
   assert.ok(keys.size > 350); assert.deepEqual([...keys].filter(k => !Object.hasOwn(EN, k)), []);
 });
 test('bản dịch giữ đủ biến và không sót tiếng Việt', () => {
-  const vars = s => (s.match(/\{\w+\}/g) || []).sort().join(), names = /Nghệ An|NGHỆ AN|Mường Lống|Kỳ Sơn|Con Cuông|Giăng|Nestlé|Phan Bội Châu|Pù Mát|Thương hiệu & Công luận/g;
+  const vars = s => (s.match(/\{\w+\}/g) || []).sort().join(), names = /Nghệ An|Cửa Lò|NGHỆ AN|Mường Lống|Kỳ Sơn|Con Cuông|Giăng|Nestlé|Phan Bội Châu|Pù Mát|Thương hiệu & Công luận/g;
   for (const [vi, en] of Object.entries(EN)) { assert.equal(vars(en), vars(vi), vi); assert.ok(!VN.test(en.replace(names, '')), en); }
 });
 test('lĩnh vực, địa bàn và kho tri thức có bản dịch', () => {
@@ -22,5 +22,5 @@ test('lĩnh vực, địa bàn và kho tri thức có bản dịch', () => {
 });
 test('không còn câu tiếng Việt nào nằm ngoài T()', () => {
   const app = read('app.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''), body = app.slice(app.indexOf('const freshState')).replace(/\bT\('(?:[^'\\]|\\.)*'/g, '').replace(/const aiLabel=.*/, '');
-  assert.deepEqual([...body.matchAll(/'((?:[^'\\]|\\.)*)'/g)].map(m => m[1]).filter(x => VN.test(x)).filter(x => !['Hạn chế', 'Nạp điểm mô phỏng', 'Nguyễn Thanh Hải Hà Tĩnh', 'Phó Nháy', 'Chờ bổ sung yêu cầu', 'Chờ xác nhận nguồn dữ liệu'].includes(x)), []);
+  assert.deepEqual([...body.matchAll(/'((?:[^'\\]|\\.)*)'/g)].map(m => m[1]).filter(x => VN.test(x)).filter(x => !['Hạn chế', 'Nạp điểm mô phỏng', 'Nguyễn Thanh Hải Hà Tĩnh', 'Lê Nguyễn Nhật Long', 'Chờ bổ sung yêu cầu', 'Chờ xác nhận nguồn dữ liệu'].includes(x)), []);
 });

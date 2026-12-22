@@ -31,4 +31,4 @@ function translatePage() {
   for (const el of document.querySelectorAll('[data-t-attr]')) for (const a of el.dataset.tAttr.split(' ')) el.setAttribute(a, T(el.getAttribute(a)));
   for (const el of document.querySelectorAll('[data-lang]')) el.setAttribute('aria-pressed', String(el.dataset.lang === LANG));
 }
-if (LANG === 'en') document.write('<script src="i18n-en.js?v=20261222-17"><\/script>');
+if (LANG === 'en') document.write('<script src="i18n-en.js?v=20261222-18"><\/script>');
