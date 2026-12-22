@@ -36,7 +36,8 @@ function readBody(req) {
   });
 }
 
-const DEMO_API = new Set(['POST /lang', 'GET /state', 'PUT /state', 'POST /credits/visit', 'POST /credits/spend', 'POST /credits/topup']);
+/* Không có PUT /state: cổng tự gửi bản nháp trên máy lên tài khoản, mà tài khoản xem thử thì ai cũng mở được. */
+const DEMO_API = new Set(['POST /lang', 'GET /state', 'POST /credits/visit', 'POST /credits/spend', 'POST /credits/topup']);
 function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustProxy = false, adminOpen = false, demoEmail = '', demoPassword = '', now}) {
   const accounts = createAccounts(dbFile, {now}), limit = limiter(), cache = new Map();
   // Tài khoản xem thử: ai cũng đọc được mật khẩu, nên không cho đổi, đặt lại hay xóa qua web. Lệnh reset trong cli.js vẫn dùng được.

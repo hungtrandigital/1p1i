@@ -37,7 +37,7 @@ node server/server.js
 
 Mở http://localhost:8137/. Dữ liệu nằm ở `data/innovationworks.db`. Đặt `ADMIN_OPEN=1` nếu muốn mở trang quản trị trên máy mà không cần cấp quyền.
 
-Đặt cả `DEMO_EMAIL` và `DEMO_PASSWORD` để hiện khung "Tài khoản xem thử" ở form đăng nhập trang quản trị. Ai mở trang cũng đọc được mật khẩu này, nên chỉ dùng một tài khoản riêng, không dùng tài khoản của người thật. Khi bật, tài khoản đó không đọc được hồ sơ người khác, không sửa thông tin, đổi hay đặt lại mật khẩu hoặc xóa được qua web; API mới mặc định bị chặn (`DEMO_API` trong `server/server.js`); `cli.js reset` vẫn dùng được.
+Đặt cả `DEMO_EMAIL` và `DEMO_PASSWORD` để hiện khung "Tài khoản xem thử" ở form đăng nhập trang quản trị. Ai mở trang cũng đọc được mật khẩu này, nên chỉ dùng một tài khoản riêng, không dùng tài khoản của người thật. Khi bật, tài khoản đó không đọc được hồ sơ người khác, không lưu dữ liệu, không sửa thông tin, đổi hay đặt lại mật khẩu hoặc xóa được qua web; API mới mặc định bị chặn (`DEMO_API` trong `server/server.js`); `cli.js reset` vẫn dùng được.
 
 ## Đưa vào repo / deploy
 

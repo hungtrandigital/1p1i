@@ -148,11 +148,11 @@ test('tài khoản xem thử có quyền cán bộ vẫn không đọc được 
   const user = (await c('POST', '/api/register', person)).data.user.id; server.accounts.setStaff(person.email, true);
   await d('POST', '/api/register', {...person, email: 'canbo@example.com'}); server.accounts.setStaff('canbo@example.com', true);
   assert.equal((await c('GET', '/api/me')).data.user.staff, true);
-  for (const [method, url, body] of [['GET', '/api/submissions'], ['PATCH', '/api/me', {user, name: 'Tên Khác', role: person.role, org: '', lang: 'vi'}], ['GET', '/api/api-them-sau']]) {
+  for (const [method, url, body] of [['GET', '/api/submissions'], ['PATCH', '/api/me', {user, name: 'Tên Khác', role: person.role, org: '', lang: 'vi'}], ['PUT', '/api/state', {user, rev: 0, state: {ideas: [{id: 'nhap', title: 'Bản nháp trên máy người xem'}]}}], ['GET', '/api/api-them-sau']]) {
     const r = await c(method, url, body); assert.deepEqual([r.status, r.data.error], [403, 'demo_locked'], method + url);
   }
   assert.equal((await c('GET', '/api/me')).data.user.name, person.name);
-  assert.equal((await c('GET', '/admin.html')).status, 200); assert.equal((await c('GET', '/api/state')).status, 200); assert.equal((await c('POST', '/api/credits/visit', {user})).status, 200);
+  assert.equal((await c('GET', '/admin.html')).status, 200); assert.equal((await c('GET', '/api/state')).data.state, null); assert.equal((await c('POST', '/api/credits/visit', {user})).status, 200);
   assert.equal((await d('GET', '/api/submissions')).status, 200);
 });
 
