@@ -108,7 +108,9 @@ function createAdminState(db, now = Date.now) {
     forget() {
       const {rev, state: was} = read(); if (!was) return;
       const state = structuredClone(was), {dropped, blanked} = settle(state, exists, shown); let changed = dropped.size + blanked.size > 0;
-      if (changed) { state.log = state.log.filter(x => !dropped.has(x.ref)).map(x => blanked.has(x.ref) ? {...x, detail: ''} : x); for (const id of [...dropped, ...blanked]) db.prepare('DELETE FROM admin_published WHERE id=?').run(id); }
+      /* Hồ sơ và bài toán của cùng tác giả có thể trùng mã: mục còn lại giữ nhật ký của nó, nhận ra bằng số hiệu (code). */
+      const stays = x => [...state.cases, ...state.problems].some(i => i.id === x.ref && i.code === x.code);
+      if (changed) { state.log = state.log.filter(x => !dropped.has(x.ref) || stays(x)).map(x => dropped.has(x.ref) || blanked.has(x.ref) ? {...x, detail: ''} : x); for (const id of [...dropped, ...blanked]) db.prepare('DELETE FROM admin_published WHERE id=?').run(id); }
       /* Cán bộ xóa tài khoản: nhật ký giữ việc đã làm, bỏ tên. */
       for (const x of state.log) if (x.by && x.account !== LEFT && !exists(x.by)) { x.account = LEFT; changed = true; }
       if (changed) write(rev + 1, state);
