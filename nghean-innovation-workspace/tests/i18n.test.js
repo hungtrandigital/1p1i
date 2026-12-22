@@ -31,3 +31,9 @@ test('không còn câu tiếng Việt nào nằm ngoài T()', () => {
   const app = read('app.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''), body = app.slice(app.indexOf('const freshState')).replace(/\bT\('(?:[^'\\]|\\.)*'/g, '').replace(/const aiLabel=.*/, '');
   assert.deepEqual([...body.matchAll(/'((?:[^'\\]|\\.)*)'/g)].map(m => m[1]).filter(x => VN.test(x)).filter(x => !['Hạn chế', 'Nạp điểm mô phỏng', 'Nguyễn Thanh Hải Hà Tĩnh', 'Lê Nguyễn Nhật Long', 'Chờ bổ sung yêu cầu', 'Chờ xác nhận nguồn dữ liệu'].includes(x)), []);
 });
+test('vai trò: đổi tên hiển thị nhưng giá trị gửi và lưu vẫn khớp máy chủ', () => {
+  const fs = require('node:fs'), path = require('node:path'), code = fs.readFileSync(path.join(__dirname, '../dist/account.js'), 'utf8');
+  const {ROLES} = require('../server/accounts.js'), sent = /const ROLES = (\[.*?\]);/.exec(code)[1].replaceAll("'", '"');
+  assert.deepEqual(JSON.parse(sent), ROLES);
+  const names = /const roleName = .*/.exec(code)[0]; for (const r of ROLES) assert.ok(names.includes(`'${r}': T(`), r);
+});
