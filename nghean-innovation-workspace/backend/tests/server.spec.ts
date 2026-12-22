@@ -35,6 +35,7 @@ const close = (h: Record<string, string>, body: unknown = {version: 1, reason: '
 
 test('cấu hình sai thì không khởi động', () => {
   for (const bad of [{APP: 'x'}, {STAFF_URL: 'https://a.test/'}, {STAFF_URL: 'http://a.test'}, {STAFF_URL: ''}, {STAFF_DATABASE_URL: ''}, {PORT: 'x'}, {TRUST_PROXY: 'true'}]) assert.throws(() => readConfig({...env, ...bad}));
+  for (const bad of [{SUPPORT_PHONE: 'gọi tôi'}, {SUPPORT_EMAIL: 'x'}]) assert.throws(() => readConfig({...env, ...bad})); assert.deepEqual([readConfig(env).support, readConfig({...env, SUPPORT_PHONE: '+84 238 3000 000', SUPPORT_EMAIL: 'hotro@example.test'}).support], [{phone: null, email: null}, {phone: '02383000000', email: 'hotro@example.test'}]);
   assert.equal(readConfig({...env, STAFF_URL: 'http://staff.localhost:8202'}).host, 'staff.localhost:8202');
 });
 test('host lạ bị từ chối, trừ /healthz', async () => {
@@ -66,7 +67,8 @@ test('đổi tài khoản giữa các tab thì dừng', async () => {
 });
 test('nhiều vai trò trên một tài khoản lấy phạm vi rộng nhất', async () => {
   assert.equal((await close({...write, cookie: 'both'})).statusCode, 200);
-  assert.equal(widest(['authority', 'coordinator'], 'review.read'), 'unit'); assert.equal(widest(['authority'], 'review.read'), 'unit_after_minutes'); assert.equal(widest(['tech_admin'], 'review.read'), null);
+  assert.equal(widest({roles: ['authority', 'coordinator']}, 'review.read'), 'unit'); assert.equal(widest({roles: ['authority']}, 'review.read'), 'unit_after_minutes'); assert.equal(widest({roles: ['tech_admin']}, 'review.read'), null);
+  const centre = (seesAll: boolean) => widest({roles: ['coordinator', 'authority'], unit: {seesAll}}, 'expert.manage'); assert.deepEqual([centre(true), centre(false), widest({roles: ['authority']}, 'rules.publish')], ['centre', null, null]);
 });
 test('Idempotency-Key bắt buộc với lệnh có đánh dấu', async () => {
   const {'idempotency-key': _, ...none} = write; assert.deepEqual(await code(close({...none, cookie: 'coord'})), [400, 'idempotency_required']);

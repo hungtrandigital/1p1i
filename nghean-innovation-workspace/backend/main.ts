@@ -14,8 +14,8 @@ import {accountsReplays, accountsStaff} from './modules/accounts/staff.ts';
 import {mePortal} from './modules/me/portal.ts';
 import {meStaff} from './modules/me/staff.ts';
 
-const staffHandlers: Handlers<typeof STAFF, Tx> = {...meStaff, ...accountsStaff};
 const config = readConfig(process.env);
+const staffHandlers: Handlers<typeof STAFF, Tx> = {...meStaff(config.support), ...accountsStaff};
 /* Hàm ghi lỗi có trước máy chủ, nên giữ qua một biến. Chỉ ghi mã lỗi: câu lỗi của PostgreSQL có thể chứa dữ liệu. */
 let log: {error(o: object, m: string): void} = {error: (o, m) => console.error(JSON.stringify({app: config.app, ...o, msg: m}))};
 const lost = (where: string) => (e: Error) => log.error({err: {name: e.name, code: (e as {code?: string}).code}}, where);

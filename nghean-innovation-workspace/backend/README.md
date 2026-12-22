@@ -61,6 +61,7 @@ Không có bước build. Môi trường dev: cổng `https://dev-1p1i.prismate.
 | `PORTAL_DATABASE_URL` / `STAFF_DATABASE_URL` | có | có | mỗi tiến trình chỉ nhận chuỗi kết nối của mình |
 | `HOST`, `PORT` | có | có | mặc định `127.0.0.1`, 8201 và 8202; trong container đặt `HOST=0.0.0.0` |
 | `TRUST_PROXY` | có | có | số proxy đứng trước, sau một tunnel là 1; mặc định 0 |
+| `SUPPORT_PHONE`, `SUPPORT_EMAIL` | không | tùy | nơi chuyên gia liên hệ khi quên mật khẩu; hiện công khai trên trang đăng nhập |
 | `FILES_DIR` | có | có | **cùng một** thư mục bền cho cả hai, ghi được: cổng ghi tệp, cán bộ xóa tệp |
 | `LOG_LEVEL` | tùy | tùy | mặc định `info`; log là JSON, một dòng mỗi yêu cầu |
 
@@ -73,7 +74,8 @@ npm run mock   # http://127.0.0.1:8290, không cần Docker hay .env
 ```
 
 - Chạy trên đúng khung và hợp đồng của máy chủ thật: quyền, phạm vi đơn vị, bước, `version`, `Idempotency-Key`, phân trang. Dữ liệu hư cấu, nằm trong bộ nhớ, tắt là mất.
-- Đăng nhập bằng mật khẩu bất kỳ, mã hai lớp là sáu số bất kỳ. Tài khoản `@example.test`: `dieuphoi`, `thamquyen`, `haivaitro` (điều phối và thẩm quyền), `donvikhac` (chỉ thấy đơn vị mình), `kythuat`, `chuacai2lop`, `chuyengia1`, `chuyengia4`. Hai chuyên gia không dùng email: `0912000002` và tên ngắn `chuyengia3`.
+- Đăng nhập bằng mật khẩu bất kỳ (gõ `sai` để thử báo lỗi), mã hai lớp là sáu số bất kỳ. Tài khoản `@example.test`: `dieuphoi`, `thamquyen`, `haivaitro` (điều phối và thẩm quyền), `donvikhac` (chỉ thấy đơn vị mình), `kythuat`, `chuacai2lop`, `chuyengia1`, `chuyengia4`. Hai chuyên gia không dùng email: `0912000002` và tên ngắn `chuyengia3`.
+- `chuyengia1` có đủ phiếu mới giao, đang soạn, đã nộp, vòng đã xong. `chuyengia7` bị khóa tài khoản; chuyên gia thứ 5 đang được mời, thứ 6 chưa có tài khoản.
 - Tình huống dựng sẵn: `chuyengia4` được giao một hồ sơ của chính nhóm mình; hồ sơ `SK-2026-0004` là của nhóm `haivaitro` nên người đó nhận `own_case`; lần ghi đầu tiên lên `SK-2026-0003` luôn nhận `version_conflict`, như có người vừa sửa trước.
 - Giao diện gọi `/api` cùng địa chỉ với mình: để máy chủ dev của giao diện chuyển tiếp `/api` sang cổng 8290 và **giữ nguyên Host**. Mặc định giao diện ở `http://localhost:5173`; khác thì đặt `STAFF_URL`. Cổng của API giả đặt bằng `PORT`.
 - Lệnh ghi cần `Origin` đúng (trình duyệt tự gửi), `X-Account` là `id` từ `GET /me`, và `Idempotency-Key` với các lệnh hợp đồng có đánh dấu.

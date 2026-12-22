@@ -1,6 +1,7 @@
+import {phone} from './identity.ts';
 /* Cấu hình chỉ đọc từ biến môi trường, một lần, lúc khởi động. Khai sai thì tiến trình không chạy. */
 export type App = 'portal' | 'staff';
-export type Config = {app: App; origin: string; host: string; databaseUrl: string; listenHost: string; port: number; proxies: number; filesDir: string; logLevel: string};
+export type Config = {app: App; origin: string; host: string; databaseUrl: string; listenHost: string; port: number; support: {phone: string | null; email: string | null}; proxies: number; filesDir: string; logLevel: string};
 
 export function readConfig(env: NodeJS.ProcessEnv): Config {
   const need = (name: string) => { const v = env[name]; if (!v) throw new Error('Thiếu biến ' + name); return v; };
@@ -13,5 +14,7 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
   const port = Number(env.PORT || (app === 'portal' ? 8201 : 8202)); if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('PORT không hợp lệ');
   /* Số proxy đứng trước, ví dụ 1 khi sau một tunnel. Chỉ tin đúng số đó: phần đầu X-Forwarded-For do người gọi tự ghi được. */
   const proxies = Number(env.TRUST_PROXY || 0); if (!Number.isInteger(proxies) || proxies < 0 || proxies > 5) throw new Error('TRUST_PROXY phải là số proxy đứng trước');
-  return {app, origin: url.origin, host: url.host, databaseUrl: need(prefix + '_DATABASE_URL'), listenHost: env.HOST || '127.0.0.1', port, proxies, filesDir: env.FILES_DIR || 'var/files', logLevel: env.LOG_LEVEL || 'info'};
+  /* Nơi chuyên gia gọi khi quên mật khẩu. Để trống được; điền sai thì dừng, vì số này hiện trên trang đăng nhập. */
+  const tel = env.SUPPORT_PHONE ? phone(env.SUPPORT_PHONE) : null, mail = env.SUPPORT_EMAIL || null; if (env.SUPPORT_PHONE && !tel) throw new Error('SUPPORT_PHONE không phải số điện thoại'); if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) throw new Error('SUPPORT_EMAIL không phải email');
+  return {app, support: {phone: tel, email: mail}, origin: url.origin, host: url.host, databaseUrl: need(prefix + '_DATABASE_URL'), listenHost: env.HOST || '127.0.0.1', port, proxies, filesDir: env.FILES_DIR || 'var/files', logLevel: env.LOG_LEVEL || 'info'};
 }

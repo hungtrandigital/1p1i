@@ -126,6 +126,9 @@ export const PERMISSIONS = rows({
 });
 export type Action = keyof typeof PERMISSIONS;
 export const scopeOf = (role: Role, action: Action): Scope | null => (PERMISSIONS[action].allow as Row['allow'])[role] ?? null;
-/* Một tài khoản nhiều vai trò: lấy phạm vi rộng nhất. Các phạm vi khác không bao giờ gặp nhau trong cùng một lệnh. */
+/* Một tài khoản nhiều vai trò: lấy phạm vi rộng nhất. Các phạm vi khác không bao giờ gặp nhau trong cùng một lệnh.
+   Quyền `centre` bị bỏ ngay ở đây khi người đó không thuộc trung tâm: máy chủ, GET /me, danh sách lệnh và API giả đều hỏi hàm này. */
+export type Who = {roles: readonly Role[]; unit?: {seesAll: boolean} | null};
 const WIDTH: Scope[] = ['unit_after_minutes', 'unit', 'centre', 'any'];
-export const widest = (roles: readonly Role[], action: Action): Scope | null => roles.map(r => scopeOf(r, action)).filter(x => x !== null).sort((a, b) => WIDTH.indexOf(b) - WIDTH.indexOf(a))[0] ?? null;
+export const widest = (who: Who, action: Action): Scope | null => who.roles.map(r => scopeOf(r, action)).filter(x => x !== null && (x !== 'centre' || !!who.unit?.seesAll)).sort((a, b) => WIDTH.indexOf(b!) - WIDTH.indexOf(a!))[0] ?? null;
+export const permissionsOf = (who: Who): Action[] => (Object.keys(PERMISSIONS) as Action[]).filter(a => widest(who, a));

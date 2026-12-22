@@ -33,8 +33,6 @@ export function problemsIn({actor, scope}: Who): Cond {
 /* Danh sách bên cán bộ bỏ qua hồ sơ, bài toán của chính người xem. */
 export const notOwnCase = (a: Actor): Cond => sql<boolean>`NOT ${isOwnCase(self(a), sql`c.id`)}`;
 export const notOwnProblem = (a: Actor): Cond => sql<boolean>`NOT ${isOwnProblem(self(a), sql`p.proposer_id`)}`;
-/* Phạm vi không gắn với bản ghi: `centre` chỉ dành cho cán bộ trung tâm. */
-export function requireCentre({actor, scope}: Who) { if (scope === 'centre' && !actor?.unit?.seesAll) throw new Problem('forbidden'); }
 
 export type CaseRow = Selectable<CasesTable>; export type ProblemRow = Selectable<ProblemsTable>; export type RoundRow = Selectable<ReviewRoundsTable>; export type AssignmentRow = Selectable<AssignmentsTable>;
 /* write: khóa dòng để ghi, và từ chối khi nội dung đang hoặc đã bị xóa. */

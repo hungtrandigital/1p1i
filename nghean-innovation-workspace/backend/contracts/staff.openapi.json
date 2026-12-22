@@ -3,7 +3,7 @@
  "info": {
   "title": "API cán bộ và chuyên gia",
   "version": "1.0.0",
-  "description": "Mã lỗi: invalid_request 400, cursor_invalid 400, idempotency_required 400, token_invalid 400, unauthenticated 401, forbidden 403, mfa_required 403, origin_refused 403, own_case 403, not_found 404, account_changed 409, version_conflict 409, state_conflict 409, duplicate 409, idempotency_in_progress 409, too_large 413, unsupported_type 415, wrong_host 421, rule_failed 422, idempotency_mismatch 422, too_many 429, internal 500, not_implemented 501, unavailable 503."
+  "description": "Mã lỗi: invalid_request 400, cursor_invalid 400, idempotency_required 400, token_invalid 400, unauthenticated 401, account_suspended 401, forbidden 403, mfa_required 403, origin_refused 403, own_case 403, not_found 404, account_changed 409, version_conflict 409, state_conflict 409, duplicate 409, idempotency_in_progress 409, too_large 413, unsupported_type 415, wrong_host 421, rule_failed 422, idempotency_mismatch 422, too_many 429, internal 500, not_implemented 501, unavailable 503."
  },
  "servers": [
   {
@@ -19,7 +19,7 @@
   "/auth/login": {
    "post": {
     "operationId": "login",
-    "summary": "Đăng nhập",
+    "summary": "Đăng nhập. Đúng mật khẩu nhưng tài khoản bị khóa thì account_suspended",
     "description": "Ai gọi được: Mọi người.",
     "x-permission": "public",
     "parameters": [],
@@ -57,6 +57,67 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/StaffMe"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/support": {
+   "get": {
+    "operationId": "getSupport",
+    "summary": "Nơi liên hệ khi quên mật khẩu hoặc bị khóa; gọi được trước khi đăng nhập. Chưa cấu hình thì null",
+    "description": "Ai gọi được: Mọi người.",
+    "x-permission": "public",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "phone",
+          "email"
+         ],
+         "properties": {
+          "phone": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "email": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "email",
+             "maxLength": 254
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "additionalProperties": false
         }
        }
       }
@@ -2041,6 +2102,31 @@
       }
      },
      {
+      "name": "unassigned",
+      "in": "query",
+      "required": false,
+      "description": "true: chưa giao cán bộ phụ trách",
+      "schema": {
+       "type": "boolean",
+       "description": "true: chưa giao cán bộ phụ trách"
+      }
+     },
+     {
+      "name": "roundState",
+      "in": "query",
+      "required": false,
+      "description": "Theo `round` của hồ sơ; none là không có vòng",
+      "schema": {
+       "enum": [
+        "none",
+        "open",
+        "minuted",
+        "decided"
+       ],
+       "description": "Theo `round` của hồ sơ; none là không có vòng"
+      }
+     },
+     {
       "name": "receivedFrom",
       "in": "query",
       "required": false,
@@ -2363,6 +2449,31 @@
       "required": false,
       "schema": {
        "type": "boolean"
+      }
+     },
+     {
+      "name": "unassigned",
+      "in": "query",
+      "required": false,
+      "description": "true: chưa giao cán bộ phụ trách",
+      "schema": {
+       "type": "boolean",
+       "description": "true: chưa giao cán bộ phụ trách"
+      }
+     },
+     {
+      "name": "roundState",
+      "in": "query",
+      "required": false,
+      "description": "Theo `round` của hồ sơ; none là không có vòng",
+      "schema": {
+       "enum": [
+        "none",
+        "open",
+        "minuted",
+        "decided"
+       ],
+       "description": "Theo `round` của hồ sơ; none là không có vòng"
       }
      },
      {
@@ -4496,7 +4607,7 @@
   "/cases/{id}/files": {
    "post": {
     "operationId": "uploadCaseFile",
-    "summary": "Tải lên bản quét phiếu giấy; tối đa 20 MB",
+    "summary": "Tải lên bản quét phiếu giấy; tối đa 20 MB. Tệp này không nằm trong files của hồ sơ; đính kèm vào phân công rồi thì xem ở /reviews/{id}/paper",
     "description": "Ai gọi được: Điều phối viên.",
     "x-permission": "assignment.attach_paper",
     "parameters": [
@@ -4578,7 +4689,7 @@
   "/files/{id}/content": {
    "get": {
     "operationId": "downloadFile",
-    "summary": "Tải tệp của hồ sơ",
+    "summary": "Tải tệp của hồ sơ. Bản quét phiếu giấy cần quyền xem phiếu, nên người có thẩm quyền chỉ tải được khi vòng đã có biên bản",
     "description": "Ai gọi được: Điều phối viên, Người có thẩm quyền.",
     "x-permission": "case.read",
     "parameters": [
@@ -5674,7 +5785,7 @@
    },
    "post": {
     "operationId": "createMinutes",
-    "summary": "Lập biên bản",
+    "summary": "Lập biên bản. Chỉ khi vòng bật separateMinutesDecision: không còn ai khác quyết định được thì rule_failed, actor, no_decider_left",
     "description": "Ai gọi được: Điều phối viên.",
     "x-permission": "minutes.create",
     "parameters": [
@@ -7572,13 +7683,13 @@
           "password": {
            "anyOf": [
             {
-             "type": "string",
-             "description": "Chỉ có trong phản hồi đầu tiên. Gửi lại cùng Idempotency-Key thì là null: đã tạo, muốn có mật khẩu thì cấp lại"
+             "type": "string"
             },
             {
              "type": "null"
             }
-           ]
+           ],
+           "description": "Chỉ có trong phản hồi đầu tiên. null: lệnh này đã chạy ở lần gửi trước, mật khẩu không hiện lại; cần thì cấp lại"
           },
           "expert": {
            "$ref": "#/components/schemas/Expert"
@@ -7698,13 +7809,13 @@
           "password": {
            "anyOf": [
             {
-             "type": "string",
-             "description": "Chỉ có trong phản hồi đầu tiên. Gửi lại cùng Idempotency-Key thì là null: đã tạo, muốn có mật khẩu thì cấp lại"
+             "type": "string"
             },
             {
              "type": "null"
             }
-           ]
+           ],
+           "description": "Chỉ có trong phản hồi đầu tiên. null: lệnh này đã chạy ở lần gửi trước, mật khẩu không hiện lại; cần thì cấp lại"
           },
           "expert": {
            "$ref": "#/components/schemas/Expert"
@@ -9681,6 +9792,7 @@
      "author",
      "problem",
      "sector",
+     "round",
      "erased",
      "version"
     ],
@@ -9844,6 +9956,47 @@
        }
       ]
      },
+     "round": {
+      "anyOf": [
+       {
+        "type": "object",
+        "required": [
+         "id",
+         "n",
+         "state",
+         "version"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "n": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "state": {
+          "enum": [
+           "open",
+           "minuted",
+           "decided",
+           "void"
+          ]
+         },
+         "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+         }
+        },
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Vòng đang tính: đang chấm, đã có biên bản hoặc đã quyết định. null khi chưa có vòng, vòng bị dừng, hoặc hồ sơ đã mở lại"
+     },
      "erased": {
       "type": "boolean"
      },
@@ -9946,6 +10099,7 @@
      "author",
      "problem",
      "sector",
+     "round",
      "erased",
      "version",
      "contactEmail",
@@ -9959,7 +10113,6 @@
      "missing",
      "supplement",
      "supplementCount",
-     "round",
      "decision",
      "closing",
      "actions"
@@ -10124,6 +10277,47 @@
        }
       ]
      },
+     "round": {
+      "anyOf": [
+       {
+        "type": "object",
+        "required": [
+         "id",
+         "n",
+         "state",
+         "version"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "n": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "state": {
+          "enum": [
+           "open",
+           "minuted",
+           "decided",
+           "void"
+          ]
+         },
+         "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+         }
+        },
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Vòng đang tính: đang chấm, đã có biên bản hoặc đã quyết định. null khi chưa có vòng, vòng bị dừng, hoặc hồ sơ đã mở lại"
+     },
      "erased": {
       "type": "boolean"
      },
@@ -10200,7 +10394,8 @@
       "type": "array",
       "items": {
        "$ref": "#/components/schemas/FileInfo"
-      }
+      },
+      "description": "Tệp của phiên bản hiện tại. Bản quét phiếu giấy không nằm ở đây"
      },
      "classes": {
       "anyOf": [
@@ -10252,46 +10447,6 @@
      "supplementCount": {
       "type": "integer",
       "minimum": 0
-     },
-     "round": {
-      "anyOf": [
-       {
-        "type": "object",
-        "required": [
-         "id",
-         "n",
-         "state",
-         "version"
-        ],
-        "properties": {
-         "id": {
-          "type": "string",
-          "format": "uuid"
-         },
-         "n": {
-          "type": "integer",
-          "minimum": 1
-         },
-         "state": {
-          "enum": [
-           "open",
-           "minuted",
-           "decided",
-           "void"
-          ]
-         },
-         "version": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
-         }
-        },
-        "additionalProperties": false
-       },
-       {
-        "type": "null"
-       }
-      ]
      },
      "decision": {
       "anyOf": [
@@ -10629,6 +10784,7 @@
        "idempotency_required",
        "token_invalid",
        "unauthenticated",
+       "account_suspended",
        "forbidden",
        "mfa_required",
        "origin_refused",
@@ -10699,6 +10855,7 @@
      "account",
      "login",
      "password",
+     "actions",
      "version"
     ],
     "properties": {
@@ -10843,6 +11000,24 @@
         "type": "null"
        }
       ]
+     },
+     "actions": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "updateExpert",
+        "pauseExpert",
+        "resumeExpert",
+        "createExpertAccount",
+        "reissueExpertPassword",
+        "suspendExpertAccount",
+        "restoreExpertAccount",
+        "inviteExpert",
+        "revokeExpertInvite",
+        "unlinkExpert"
+       ]
+      },
+      "description": "Tên lệnh (operationId) người gọi làm được lúc này"
      },
      "version": {
       "type": "integer",

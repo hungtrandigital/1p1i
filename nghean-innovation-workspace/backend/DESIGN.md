@@ -48,7 +48,8 @@ Một người một tài khoản làm việc, có thể nhiều vai trò. `kind
 - Tên đăng nhập là email, số điện thoại hoặc tên ngắn, chuẩn hóa ở `core/identity.ts` trước khi lưu và khi đăng nhập (`+84 912…` và `0912…` là một). Tên ngắn bắt đầu bằng chữ nên không lẫn với số.
 - Mật khẩu là ba nhóm bốn ký tự, không có `0 1 i l o`, cũng không có nguyên âm, `d`, `w`, `z` để bộ gõ Telex, VNI không biến thành chữ có dấu. Khoảng 55 bit. Gõ thiếu dấu gạch, thừa dấu cách hay viết hoa vẫn nhận.
 - Chỉ lưu mã băm scrypt. Mật khẩu không vào log, nhật ký, việc nền hay bản ghi chống gửi lặp; gửi lại cùng `Idempotency-Key` nhận `password: null`.
-- Quên mật khẩu thì cán bộ cấp lại; mật khẩu cũ và mọi phiên hết hiệu lực trong cùng giao dịch. Khóa, mở, tạo, cấp lại đều có nhật ký.
+- Quên mật khẩu thì cán bộ cấp lại; mật khẩu cũ và mọi phiên hết hiệu lực trong cùng giao dịch. Khóa, mở, tạo, cấp lại đều có nhật ký. Khóa thì mọi phiên hết dùng được ngay và nhận `account_suspended`; mở lại thì các phiên cũ bị xóa, phải đăng nhập lại.
+- Số điện thoại và email hỗ trợ (`SUPPORT_PHONE`, `SUPPORT_EMAIL`) đọc ở `GET /support`, không cần đăng nhập.
 - Cán bộ từng biết mật khẩu, nên mỗi phiếu nộp qua tài khoản giữ ID phiên, giờ bắt đầu phiên và lần đặt mật khẩu gần nhất do ai làm. Trigger tự ghi, và chỉ nhận phiên của chính người nộp.
 - Sau 10 lần sai cho một tên, hoặc 60 lần từ một địa chỉ, trong 15 phút thì trả `too_many`. Cấp lại mật khẩu thì mở giới hạn của tên đó. Các lần thử gửi cùng lúc có thể vượt mức này vài lần.
 - Lời mời qua email vẫn còn, là cách phụ. Cán bộ và quản trị kỹ thuật bắt buộc có email và hai lớp.
@@ -157,7 +158,7 @@ Dấu cùng một người không mất khi email hay số điện thoại mất
 
 Chuyên gia được giao đúng hồ sơ của mình thấy một dòng rút gọn (`own: true`, không mã, không tên), đủ để khai xung đột.
 
-**Lập biên bản và quyết định** là hai bước, hai bản ghi, mỗi bản ghi rõ người làm. Một người làm được cả hai; khi đó dòng nhật ký của quyết định có `same_person`, và cơ sở dữ liệu từ chối quyết định thiếu dấu này. Quy chế đòi hai người thì ban hành bộ quy tắc mới có `separate_minutes_decision`. Mỗi vòng theo bộ quy tắc của chính nó, nên vòng đang chạy không đổi luật giữa chừng.
+**Lập biên bản và quyết định** là hai bước, hai bản ghi, mỗi bản ghi rõ người làm. Một người làm được cả hai; khi đó dòng nhật ký của quyết định có `same_person`, và cơ sở dữ liệu từ chối quyết định thiếu dấu này. Quy chế đòi hai người thì ban hành bộ quy tắc mới có `separate_minutes_decision`; chỉ khi đó, lệnh lập biên bản mới bị từ chối vì không còn ai khác quyết định được (`rule_failed`, `actor`, `no_decider_left`, hàm `deciders` ở `core/own.ts`). Mỗi vòng theo bộ quy tắc của chính nó, nên vòng đang chạy không đổi luật giữa chừng.
 
 ## 5. Hợp đồng API
 
@@ -176,7 +177,7 @@ Gốc `/api/v1`, JSON, UTF-8. OpenAPI sinh từ `contracts/`, một bản cho m�
 | HTTP | `code` |
 |---|---|
 | 400 | `invalid_request` (kèm `fields`), `cursor_invalid`, `idempotency_required`, `token_invalid` |
-| 401 | `unauthenticated` |
+| 401 | `unauthenticated`; `account_suspended`: tài khoản bị khóa, chỉ trả cho người còn giữ phiên hoặc vừa nhập đúng mật khẩu |
 | 403 | `forbidden` (vai trò không có quyền), `mfa_required`, `origin_refused`, `own_case` |
 | 404 | `not_found` (không có thật và ngoài phạm vi trả như nhau) |
 | 409 | `account_changed`, `version_conflict`, `state_conflict` (sai bước), `duplicate`, `idempotency_in_progress` |
@@ -185,6 +186,10 @@ Gốc `/api/v1`, JSON, UTF-8. OpenAPI sinh từ `contracts/`, một bản cho m�
 | 421, 429, 500, 501, 503 | `wrong_host`, `too_many`, `internal`, `not_implemented`, `unavailable` |
 
 Thứ tự kiểm: host, Origin, phiên, đúng tài khoản, hai lớp, vai trò, dữ liệu vào, khóa chống gửi lặp, phạm vi, hồ sơ của mình, version, trạng thái, điều kiện.
+
+Quyền chỉ dành cho trung tâm (`centre`: quản lý chuyên gia, ban hành quy tắc) bị từ chối ngay ở bước vai trò với cán bộ đơn vị khác, và không có trong `permissions` của `GET /me`. Danh sách `actions` do máy chủ tính cho đúng người gọi; giao diện chỉ hiện nút theo danh sách này.
+
+Bản quét phiếu giấy theo quyền xem phiếu, không theo quyền xem hồ sơ: không có trong `files` của hồ sơ, và người có thẩm quyền chỉ tải được khi vòng đã có biên bản.
 
 Không lộ phần ngoài phạm vi: số đếm và tải công việc của chuyên gia chỉ tính hồ sơ người gọi xem được; `duplicate` không nhắc tới bản ghi ngoài phạm vi. Đăng ký và quên mật khẩu luôn trả 202 như nhau, email đã có tài khoản thì nhận thư nhắc đăng nhập.
 
@@ -206,7 +211,7 @@ Tác giả thấy: trạng thái, hạn, yêu cầu bổ sung, kết quả, lờ
 
 | Nhóm | Đường dẫn |
 |---|---|
-| Tài khoản | `POST /auth/login`, `/auth/mfa`, `/auth/mfa/enroll`, `/auth/logout`, `/auth/invites/accept`, `/auth/password/forgot`, `/auth/password/reset`; `GET /me`; `POST /me/password` |
+| Tài khoản | `POST /auth/login`, `/auth/mfa`, `/auth/mfa/enroll`, `/auth/logout`, `/auth/invites/accept`, `/auth/password/forgot`, `/auth/password/reset`; `GET /me`, `/support`; `POST /me/password` |
 | Bài toán | `GET, POST /problems`; `GET, PUT /problems/{id}`; `POST /problems/{id}/ask-proposer`, `/submit-publication`, `/publish`, `/return-publication`, `/responses`, `/start-test`, `/close`, `/reopen` |
 | Hồ sơ | `GET, POST /cases`; `GET /cases/counts`, `/cases/{id}`, `/cases/{id}/versions/{n}`; `POST /cases/{id}/versions`, `/start-review`, `/classify`, `/set-handler`, `/extend-due`, `/transfer-unit`, `/request-supplement`, `/mark-eligible`, `/close`, `/reopen` |
 | Quanh hồ sơ | `GET, POST /cases/{id}/notes`, `/records`, `/followups`; `POST /cases/{id}/recognition`, `/start-followup`, `/files`; `GET /cases/{id}/audit` |

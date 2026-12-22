@@ -95,7 +95,7 @@ export function createServer<R extends Routes, Tx>(deps: Deps<Tx>, routes: R, ha
     if (actor && shown === undefined && req.method !== 'GET') throw new Problem('invalid_request', {fields: [{path: 'headers/x-account', code: 'required'}]});
     if (route.access === 'pre_mfa') { if (!actor) throw new Problem('unauthenticated'); return; }
     if (actor && !actor.verified) throw new Problem('mfa_required');
-    req.scope = widest(actor?.roles ?? ['visitor'], route.access);
+    req.scope = widest(actor ?? {roles: ['visitor']}, route.access);
     if (!req.scope) throw new Problem(actor ? 'forbidden' : 'unauthenticated');
   }
   return app;

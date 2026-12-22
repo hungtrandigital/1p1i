@@ -22,7 +22,7 @@ import * as t from './pg.ts';
 
 const SITE = {portal: 'https://portal.example.test', staff: 'https://staff.example.test'}, conf = (app: 'portal' | 'staff') => readConfig({APP: app, PORTAL_URL: SITE.portal, STAFF_URL: SITE.staff, PORTAL_DATABASE_URL: 'x', STAFF_DATABASE_URL: 'x', LOG_LEVEL: 'silent'});
 const serve = <R extends Routes>(app: 'portal' | 'staff', r: R, h: Handlers<R, Tx>, again: Replays<R, Tx> = {}) => createServer({config: conf(app), healthy: async () => true, log: false, authenticate: authenticator(t[app], app), run: createRun(t[app], app, r, h, again)}, r, h);
-const portal = serve('portal', PORTAL, mePortal), staff = serve('staff', STAFF, meStaff), ZERO = '019b0000-0000-7000-8000-000000000001';
+const portal = serve('portal', PORTAL, mePortal), staff = serve('staff', STAFF, meStaff({phone: '02380000000', email: null})), ZERO = '019b0000-0000-7000-8000-000000000001';
 const session = async (app: 'portal' | 'staff', id: string, mfa = true) => { const {token} = await t.inTx(t[app], tx => openSession(tx, app, id)); if (app === 'staff' && mfa) await sql`UPDATE staff_sessions SET mfa_at = now() WHERE account_id = ${id}`.execute(t.staff); return {id, cookie: `__Host-iw_${app}=${token}`}; };
 type Who = {id: string; cookie: string} | null;
 const send = (app: ReturnType<typeof serve>, site: string, who: Who, method: string, url: string, body?: unknown, key = 'khoa-mac-dinh') => app.inject({method: method as 'GET', url: '/api/v1' + url, headers: {host: new URL(site).host, origin: site, 'idempotency-key': key, ...(who && {cookie: who.cookie, 'x-account': who.id}), ...(body !== undefined && {'content-type': 'application/json'})}, ...(body !== undefined && {payload: JSON.stringify(body)})});
@@ -51,13 +51,20 @@ test('từng ô của bảng quyền, qua HTTP với phiên thật: đúng vai t
   }
   assert.ok(cells > 450, String(cells));
 });
+test('quyền chỉ dành cho trung tâm: cán bộ đơn vị khác bị từ chối ở mọi route, và GET /me không liệt kê', async () => {
+  const roles = ['coordinator', 'authority'], at = async (centre: boolean) => session('staff', await t.person('officer', roles, await t.unit(centre))), [out, inn] = [await at(false), await at(true)], centre = (Object.keys(PERMISSIONS) as Action[]).filter(a => roles.some(r => scopeOf(r as Role, a) === 'centre')); assert.deepEqual(centre.sort(), ['expert.invite', 'expert.manage', 'rules.publish']);
+  const hit = async (who: Who, r: Routes[string]) => (await send(staff, SITE.staff, who, r.method, r.path.replace(/\{\w+\}/g, ZERO))).json().code; let n = 0;
+  for (const r of Object.values(STAFF) as Routes[string][]) if (centre.includes(r.access as Action)) { n++; assert.equal(await hit(out, r), 'forbidden', r.path); assert.notEqual(await hit(inn, r), 'forbidden', r.path); } assert.equal(n, 12);
+  const list = async (who: Who) => (await send(staff, SITE.staff, who, 'GET', '/me')).json().permissions.filter((a: Action) => centre.includes(a)).sort(); assert.deepEqual([await list(out), await list(inn)], [[], centre]);
+  assert.deepEqual((await send(staff, SITE.staff, null, 'GET', '/support')).json(), {phone: '02380000000', email: null}, 'xem được trước khi đăng nhập');
+});
 test('phiên hai bên không dùng lẫn; route bên kia không tồn tại; khóa tài khoản có hiệu lực ngay', async () => {
   const id = await t.person('tech', ['tech_admin']), a = await t.author(), s = await session('staff', id), p = await session('portal', a), token = (x: Who) => x!.cookie.split('=')[1]!;
   assert.equal((await send(portal, SITE.portal, p, 'GET', '/me')).statusCode, 200); assert.equal((await send(staff, SITE.staff, s, 'GET', '/me')).json().mfa, 'ok');
   for (const cookie of [p.cookie, '__Host-iw_staff=' + token(p)]) assert.equal((await send(staff, SITE.staff, {id: a, cookie}, 'GET', '/me')).statusCode, 401);
   for (const cookie of [s.cookie, '__Host-iw_portal=' + token(s)]) assert.equal((await send(portal, SITE.portal, {id, cookie}, 'GET', '/me')).statusCode, 401);
   for (const url of ['/staff-accounts', '/org-units', '/my/assignments', '/rounds/' + ZERO + '/reviews']) assert.deepEqual([(await send(portal, SITE.portal, p, 'GET', url)).json().code, (await send(portal, SITE.portal, null, 'GET', '/khong-co')).json().code], ['not_found', 'not_found'], url);
-  await t.staff.updateTable('staff_accounts').set({status: 'suspended'}).where('id', '=', id).execute(); assert.equal((await send(staff, SITE.staff, s, 'GET', '/me')).statusCode, 401);
+  await t.staff.updateTable('staff_accounts').set({status: 'suspended'}).where('id', '=', id).execute(); const locked = await send(staff, SITE.staff, s, 'GET', '/me'); assert.deepEqual([locked.statusCode, locked.json().code], [401, 'account_suspended']); assert.equal((await send(staff, SITE.staff, {id, cookie: s.cookie + 'x'}, 'GET', '/me')).json().code, 'unauthenticated', 'không giữ phiên thật thì không biết tài khoản bị khóa');
   const half = await session('staff', await t.person('officer', ['coordinator'], await t.unit()), false); assert.equal((await send(staff, SITE.staff, half, 'GET', '/me')).json().mfa, 'enroll'); assert.equal((await send(staff, SITE.staff, half, 'GET', '/cases')).json().code, 'mfa_required');
   const idle = await session('staff', await t.person('tech', ['tech_admin'])); await sql`UPDATE staff_sessions SET last_seen_at = now() - interval '3 hours' WHERE account_id = ${idle.id}`.execute(t.staff); assert.equal((await send(staff, SITE.staff, idle, 'GET', '/me')).statusCode, 401, 'nghỉ quá hai giờ');
   const out = await send(portal, SITE.portal, p, 'POST', '/auth/logout'); assert.equal(out.statusCode, 204); assert.match(String(out.headers['set-cookie']), /Max-Age=0/); assert.equal((await send(portal, SITE.portal, p, 'GET', '/me')).statusCode, 401);
