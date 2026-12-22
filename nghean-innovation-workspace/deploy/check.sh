@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# So trang thật với bản vừa đưa lên. staging.sh gọi file này; chạy riêng thì dùng deploy/staging.sh --check.
+# So trang thật với bản vừa đưa lên. deploy.sh gọi file này; chạy riêng thì dùng deploy.sh <môi trường> --check.
 #   deploy/check.sh <thư mục dist đã đóng ?v=> <số phiên bản> <địa chỉ cổng> [địa chỉ quản trị]
 # Không có địa chỉ quản trị: trang admin nằm chung với cổng.
 set -euo pipefail
