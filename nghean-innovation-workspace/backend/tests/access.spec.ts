@@ -22,7 +22,7 @@ import * as t from './pg.ts';
 
 const SITE = {portal: 'https://portal.example.test', staff: 'https://staff.example.test'}, conf = (app: 'portal' | 'staff') => readConfig({APP: app, PORTAL_URL: SITE.portal, STAFF_URL: SITE.staff, PORTAL_DATABASE_URL: 'x', STAFF_DATABASE_URL: 'x', LOG_LEVEL: 'silent'});
 const serve = <R extends Routes>(app: 'portal' | 'staff', r: R, h: Handlers<R, Tx>, again: Replays<R, Tx> = {}) => createServer({config: conf(app), healthy: async () => true, log: false, authenticate: authenticator(t[app], app), run: createRun(t[app], app, r, h, again)}, r, h);
-const portal = serve('portal', PORTAL, mePortal), staff = serve('staff', STAFF, meStaff({phone: '02380000000', email: null})), ZERO = '019b0000-0000-7000-8000-000000000001';
+const portal = serve('portal', PORTAL, mePortal), staff = serve('staff', STAFF, meStaff), ZERO = '019b0000-0000-7000-8000-000000000001';
 const session = async (app: 'portal' | 'staff', id: string, mfa = true) => { const {token} = await t.inTx(t[app], tx => openSession(tx, app, id)); if (app === 'staff' && mfa) await sql`UPDATE staff_sessions SET mfa_at = now() WHERE account_id = ${id}`.execute(t.staff); return {id, cookie: `__Host-iw_${app}=${token}`}; };
 type Who = {id: string; cookie: string} | null;
 const send = (app: ReturnType<typeof serve>, site: string, who: Who, method: string, url: string, body?: unknown, key = 'khoa-mac-dinh') => app.inject({method: method as 'GET', url: '/api/v1' + url, headers: {host: new URL(site).host, origin: site, 'idempotency-key': key, ...(who && {cookie: who.cookie, 'x-account': who.id}), ...(body !== undefined && {'content-type': 'application/json'})}, ...(body !== undefined && {payload: JSON.stringify(body)})});
@@ -32,7 +32,7 @@ const EXPECT = `problem.browse:vu account.read:u account.update:u account.erase:
 problem.read:ca problem.create:c problem.edit:c problem.ask_proposer:c problem.submit_publication:c problem.publish:a problem.return_publication:a problem.record_response:c problem.start_test:c problem.close:c problem.reopen:c
 case.read:ca case.create_direct:c case.add_direct_version:c case.start_review:c case.classify:c case.set_handler:c case.extend_due:c case.transfer_unit:c case.request_supplement:c case.mark_eligible:c case.close:c case.reopen:c note.read:ca note.add:ca record.add:ca record.add_recognition:a follow.start:c follow.add:c
 assignment.read:ca assignment.create:c assignment.withdraw:c assignment.attach_paper:c review.read:ca review.exclude:c minutes.read:ca minutes.create:c minutes.return:a decision.create:a decision.correct:a
-assignment.read_own:e assignment.accept:e assignment.recuse:e review.draft:e review.submit:e expert.availability:e expert.read:ca expert.manage:c expert.invite:c rules.read:caet rules.publish:a report.read:ca
+assignment.read_own:e assignment.accept:e assignment.recuse:e review.draft:e review.submit:e expert.availability:e expert.read:ca expert.manage:c expert.invite:c rules.read:caet rules.publish:a support.manage:a report.read:ca
 me.notifications:caet me.update:caet staff.read:t staff.manage:t unit.manage:t audit.read_case:ca audit.read_system:t`;
 const LETTER: Record<Role, string> = {visitor: 'v', author: 'u', coordinator: 'c', authority: 'a', expert: 'e', tech_admin: 't'};
 test('bảng quyền khớp từng ô với ma trận chép tay', () => {
@@ -52,11 +52,13 @@ test('từng ô của bảng quyền, qua HTTP với phiên thật: đúng vai t
   assert.ok(cells > 450, String(cells));
 });
 test('quyền chỉ dành cho trung tâm: cán bộ đơn vị khác bị từ chối ở mọi route, và GET /me không liệt kê', async () => {
-  const roles = ['coordinator', 'authority'], at = async (centre: boolean) => session('staff', await t.person('officer', roles, await t.unit(centre))), [out, inn] = [await at(false), await at(true)], centre = (Object.keys(PERMISSIONS) as Action[]).filter(a => roles.some(r => scopeOf(r as Role, a) === 'centre')); assert.deepEqual(centre.sort(), ['expert.invite', 'expert.manage', 'rules.publish']);
+  const roles = ['coordinator', 'authority'], at = async (centre: boolean) => session('staff', await t.person('officer', roles, await t.unit(centre))), [out, inn] = [await at(false), await at(true)], centre = (Object.keys(PERMISSIONS) as Action[]).filter(a => roles.some(r => scopeOf(r as Role, a) === 'centre')); assert.deepEqual(centre.sort(), ['expert.invite', 'expert.manage', 'rules.publish', 'support.manage']);
   const hit = async (who: Who, r: Routes[string]) => (await send(staff, SITE.staff, who, r.method, r.path.replace(/\{\w+\}/g, ZERO))).json().code; let n = 0;
-  for (const r of Object.values(STAFF) as Routes[string][]) if (centre.includes(r.access as Action)) { n++; assert.equal(await hit(out, r), 'forbidden', r.path); assert.notEqual(await hit(inn, r), 'forbidden', r.path); } assert.equal(n, 12);
+  for (const r of Object.values(STAFF) as Routes[string][]) if (centre.includes(r.access as Action)) { n++; assert.equal(await hit(out, r), 'forbidden', r.path); assert.notEqual(await hit(inn, r), 'forbidden', r.path); } assert.equal(n, 13);
   const list = async (who: Who) => (await send(staff, SITE.staff, who, 'GET', '/me')).json().permissions.filter((a: Action) => centre.includes(a)).sort(); assert.deepEqual([await list(out), await list(inn)], [[], centre]);
-  assert.deepEqual((await send(staff, SITE.staff, null, 'GET', '/support')).json(), {phone: '02380000000', email: null}, 'xem được trước khi đăng nhập');
+  assert.deepEqual((await send(staff, SITE.staff, null, 'GET', '/support')).json(), {name: 'Tổ hỗ trợ chuyên gia (mẫu)', phone: '02380000000', email: 'hotro@example.test', version: 1}, 'xem được trước khi đăng nhập');
+  const put = async (body: object) => (await send(staff, SITE.staff, inn, 'PUT', '/support', body)).json(), next = {name: 'Tổ chuyên gia', phone: '+84 238 1111 222', email: null}; assert.deepEqual(await put({...next, version: 1}), {name: 'Tổ chuyên gia', phone: '02381111222', email: null, version: 2}); assert.equal((await put({...next, version: 1})).code, 'version_conflict'); assert.equal((await put({...next, phone: '12', version: 2})).fields[0].path, 'body/phone');
+  assert.deepEqual((await t.staff.selectFrom('audit_log').select(['staff_account_id', 'fields']).where('action', '=', 'support.update').execute()), [{staff_account_id: inn!.id, fields: ['name', 'phone', 'email']}]);
 });
 test('phiên hai bên không dùng lẫn; route bên kia không tồn tại; khóa tài khoản có hiệu lực ngay', async () => {
   const id = await t.person('tech', ['tech_admin']), a = await t.author(), s = await session('staff', id), p = await session('portal', a), token = (x: Who) => x!.cookie.split('=')[1]!;

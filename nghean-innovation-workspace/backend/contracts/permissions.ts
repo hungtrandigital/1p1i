@@ -113,6 +113,7 @@ export const PERMISSIONS = rows({
   'expert.invite': staff('Mời, thu hồi lời mời, gỡ tài khoản chuyên gia', {coordinator: 'centre'}),
   'rules.read': staff('Xem trọng số, thời hạn, danh mục', {coordinator: 'any', authority: 'any', expert: 'any', tech_admin: 'any'}),
   'rules.publish': staff('Ban hành trọng số và thời hạn mới', {authority: 'centre'}),
+  'support.manage': staff('Sửa nơi liên hệ hỗ trợ chuyên gia', {authority: 'centre'}),
   'report.read': staff('Xem số liệu, xuất báo cáo', BOTH),
 
   /* Hệ thống */

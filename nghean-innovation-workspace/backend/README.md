@@ -8,14 +8,16 @@ Cần Node 24.12 trở lên và Docker. Node chạy thẳng TypeScript, không c
 
 ```bash
 npm ci --ignore-scripts
-npm run setup                # tạo .env với mật khẩu ngẫu nhiên
-docker compose up -d --wait  # PostgreSQL 18 ở 127.0.0.1:15437
+npm run setup                # tạo .env: mật khẩu ngẫu nhiên, tên Docker, cổng và dải mạng riêng của thư mục này
+docker compose up -d --wait  # PostgreSQL 18, chỉ nghe trên máy này, cổng DB_PORT trong .env
 npm run migrate              # bảng, hàng đợi, quyền; chạy lại được
 npm run check && npm test
 npm run sample -- load       # dữ liệu mẫu; mật khẩu ngẫu nhiên ở var/sample-accounts.txt
 npm run portal               # http://portal.localhost:8201
 npm run staff                # http://staff.localhost:8202
 ```
+
+Mỗi worktree có cơ sở dữ liệu riêng, nên `docker compose down -v` ở đây không đụng worktree khác. `.env` tạo trước ngày 2026-12-22 chưa có tên riêng: chạy lại `npm run setup` để thêm, lệnh không đổi dòng đã có.
 
 Mỗi tệp test tự tạo một cơ sở dữ liệu trống, chạy migration thật rồi xóa. File test đặt tên `*.spec.ts`, không phải `*.test.ts`: `deploy/deploy.sh` chạy `node --test` ở thư mục cha, nơi không cài thư viện của backend, nên `*.test.ts` sẽ làm hỏng lần deploy.
 
@@ -29,9 +31,11 @@ Cả hai lệnh từ chối chạy trừ khi `APP_ENV=dev` **và** `STAFF_URL` l
 
 | Cần | Chỗ |
 |---|---|
-| Thêm nghiệp vụ | `modules/<mảng>/`, rồi ghép vào `main.ts`. Hàm xử lý nhận `tx` đã mở giao dịch; `GET` là giao dịch chỉ đọc |
-| Route có `Idempotency-Key` | thêm hàm đọc lại bản ghi vào `replays` của `createRun`; thiếu thì tiến trình không khởi động |
+| Thêm nghiệp vụ | `modules/<mảng>/`, rồi thêm một dòng vào [modules/staff.ts](modules/staff.ts) hoặc [modules/portal.ts](modules/portal.ts). Hàm xử lý nhận `tx` đã mở giao dịch; `GET` là giao dịch chỉ đọc |
+| Route có `Idempotency-Key` | thêm hàm đọc lại bản ghi vào `replays` của module; thiếu thì tiến trình không khởi động |
 | Mở hồ sơ, bài toán, vòng, phân công | `openCase`, `openProblem`, `openRound`, `openAssignment` trong [core/scope.ts](core/scope.ts). Không tự truy vấn theo ID: các hàm này kiểm phạm vi, hồ sơ của mình, cờ xóa và khóa dòng đúng thứ tự |
+| Tải tệp của hồ sơ | `openFile` trong [core/scope.ts](core/scope.ts): bản quét phiếu giấy theo quyền xem phiếu. Danh sách `files` của hồ sơ phải bỏ bản quét (`isScan`) |
+| Nhận tệp | hàm xử lý nhận `body` là `{key, size, sha256}`, tệp đã nằm trong kho; chỉ cần thêm dòng vào `files` |
 | Tài khoản | [modules/accounts/](modules/accounts/). Mọi lần đặt mật khẩu đi qua `setPassword`. Nhận lời mời, quên mật khẩu, gỡ tài khoản, hai lớp chưa viết |
 | Nộp phiếu | ghi `session_id` của phiên đang dùng vào `reviews`; trigger lo phần còn lại |
 | Quyết định | cùng người lập biên bản thì `audit` phải có `fields: ['same_person']`; bộ quy tắc của vòng bật `separate_minutes_decision` thì trả `rule_failed` |
@@ -39,7 +43,9 @@ Cả hai lệnh từ chối chạy trừ khi `APP_ENV=dev` **và** `STAFF_URL` l
 | Danh sách | `casesIn`, `problemsIn` kèm `notOwnCase`, `notOwnProblem` |
 | Đổi trạng thái | `step` trong [core/allowed.ts](core/allowed.ts), rồi `audit` trong [core/audit.ts](core/audit.ts). Chữ tự do luôn đi qua tham số `texts` của `audit` |
 | Đổi bảng | thêm `db/migrations/000N_ten.sql`, không sửa tệp đã chạy; khai quyền ở [db/grants.ts](db/grants.ts), cột chữ ở [db/columns.ts](db/columns.ts); `npm run migrate && npm run db-types` |
-| Đổi hợp đồng | [contracts/](contracts/), rồi `npm run openapi` và commit cả tệp sinh ra |
+| Đổi hợp đồng bên cán bộ | tệp của module trong [contracts/staff/](contracts/staff/), API giả ở tệp cùng tên trong [mock/staff/](mock/staff/); rồi `npm run openapi` và commit cả tệp sinh ra |
+| Đổi hợp đồng bên cổng | [contracts/portal.ts](contracts/portal.ts), [mock/portal.ts](mock/portal.ts), rồi như trên |
+| Xung đột ở `*.openapi.json` khi gộp nhánh | đừng sửa tay: gộp xong các tệp `.ts` thì chạy `npm run openapi`, tệp được ghi lại toàn bộ |
 
 Test báo lỗi khi tệp sinh ra cũ, bảng chưa khai quyền hoặc cột chưa xếp loại.
 
@@ -61,11 +67,19 @@ Không có bước build. Môi trường dev: cổng `https://dev-1p1i.prismate.
 | `PORTAL_DATABASE_URL` / `STAFF_DATABASE_URL` | có | có | mỗi tiến trình chỉ nhận chuỗi kết nối của mình |
 | `HOST`, `PORT` | có | có | mặc định `127.0.0.1`, 8201 và 8202; trong container đặt `HOST=0.0.0.0` |
 | `TRUST_PROXY` | có | có | số proxy đứng trước, sau một tunnel là 1; mặc định 0 |
-| `SUPPORT_PHONE`, `SUPPORT_EMAIL` | không | tùy | nơi chuyên gia liên hệ khi quên mật khẩu; hiện công khai trên trang đăng nhập |
 | `FILES_DIR` | có | có | **cùng một** thư mục bền cho cả hai, ghi được: cổng ghi tệp, cán bộ xóa tệp |
 | `LOG_LEVEL` | tùy | tùy | mặc định `info`; log là JSON, một dòng mỗi yêu cầu |
 
-`OWNER_DATABASE_URL` chỉ đưa cho lệnh migration và dữ liệu mẫu, không đưa cho hai tiến trình. Sao lưu cả cơ sở dữ liệu và `FILES_DIR`.
+`OWNER_DATABASE_URL` chỉ đưa cho lệnh migration và dữ liệu mẫu, không đưa cho hai tiến trình.
+
+**Sao lưu và khôi phục.** Sao lưu cả cơ sở dữ liệu (`pg_dump -Fc`) và `FILES_DIR`, tệp sau cơ sở dữ liệu. Khôi phục bằng `pg_restore --create` để giữ quyền ở mức cơ sở dữ liệu. Tự tạo cơ sở dữ liệu rồi mới khôi phục vào thì `PUBLIC` có lại quyền `TEMP` và `CONNECT`; khi đó phải chạy lại:
+
+```sql
+REVOKE ALL ON DATABASE innovationworks FROM PUBLIC;
+GRANT CONNECT ON DATABASE innovationworks TO iw_portal, iw_staff;
+```
+
+Khôi phục về bản cũ thì khoan bật tiến trình cán bộ khi chưa kiểm xong: việc dọn hằng ngày xóa các tệp trong kho mà cơ sở dữ liệu không biết.
 
 ## API giả cho giao diện cán bộ và chuyên gia
 

@@ -78,7 +78,7 @@
   "/support": {
    "get": {
     "operationId": "getSupport",
-    "summary": "Nơi liên hệ khi quên mật khẩu hoặc bị khóa; gọi được trước khi đăng nhập. Chưa cấu hình thì null",
+    "summary": "Nơi chuyên gia liên hệ khi quên mật khẩu hoặc bị khóa; gọi được trước khi đăng nhập",
     "description": "Ai gọi được: Mọi người.",
     "x-permission": "public",
     "parameters": [],
@@ -90,14 +90,29 @@
         "schema": {
          "type": "object",
          "required": [
+          "name",
           "phone",
-          "email"
+          "email",
+          "version"
          ],
          "properties": {
-          "phone": {
+          "name": {
            "anyOf": [
             {
              "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "phone": {
+           "anyOf": [
+            {
+             "type": "string",
+             "minLength": 8,
+             "maxLength": 30,
+             "description": "Số điện thoại, viết kiểu nào cũng được; trả về dạng 0xxxxxxxxx hoặc +xx"
             },
             {
              "type": "null"
@@ -115,6 +130,11 @@
              "type": "null"
             }
            ]
+          },
+          "version": {
+           "type": "integer",
+           "minimum": 1,
+           "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
           }
          },
          "additionalProperties": false
@@ -134,6 +154,157 @@
      }
     },
     "security": []
+   },
+   "put": {
+    "operationId": "updateSupport",
+    "summary": "Sửa nơi liên hệ; có hiệu lực ngay, có ghi nhật ký. Để null là ẩn",
+    "description": "Ai gọi được: Người có thẩm quyền.",
+    "x-permission": "support.manage",
+    "parameters": [
+     {
+      "name": "X-Account",
+      "in": "header",
+      "required": true,
+      "description": "ID tài khoản đang hiện trên trang",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "version",
+         "name",
+         "phone",
+         "email"
+        ],
+        "properties": {
+         "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+         },
+         "name": {
+          "anyOf": [
+           {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "pattern": "\\S"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "phone": {
+          "anyOf": [
+           {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 30,
+            "description": "Số điện thoại, viết kiểu nào cũng được; trả về dạng 0xxxxxxxxx hoặc +xx"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "email": {
+          "anyOf": [
+           {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Thành công",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "name",
+          "phone",
+          "email",
+          "version"
+         ],
+         "properties": {
+          "name": {
+           "anyOf": [
+            {
+             "type": "string"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "phone": {
+           "anyOf": [
+            {
+             "type": "string",
+             "minLength": 8,
+             "maxLength": 30,
+             "description": "Số điện thoại, viết kiểu nào cũng được; trả về dạng 0xxxxxxxxx hoặc +xx"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "email": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "email",
+             "maxLength": 254
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "version": {
+           "type": "integer",
+           "minimum": 1,
+           "description": "Số phiên bản đang xem; lệch thì 409 version_conflict"
+          }
+         },
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "Lỗi; rẽ nhánh theo `code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
    }
   },
   "/auth/mfa/enroll": {
@@ -2115,15 +2286,26 @@
       "name": "roundState",
       "in": "query",
       "required": false,
-      "description": "Theo `round` của hồ sơ; none là không có vòng",
+      "description": "Theo `round` của hồ sơ. none: không có vòng; open: đang chấm, gồm cả ready; ready: đủ phiếu, chờ lập biên bản; minuted: chờ quyết định",
       "schema": {
        "enum": [
         "none",
         "open",
+        "ready",
         "minuted",
         "decided"
        ],
-       "description": "Theo `round` của hồ sơ; none là không có vòng"
+       "description": "Theo `round` của hồ sơ. none: không có vòng; open: đang chấm, gồm cả ready; ready: đủ phiếu, chờ lập biên bản; minuted: chờ quyết định"
+      }
+     },
+     {
+      "name": "mine",
+      "in": "query",
+      "required": false,
+      "description": "true: chỉ hồ sơ đang chờ chính người gọi làm bước tiếp theo, tính theo quyền của họ. Điều phối viên: hồ sơ mình phụ trách hoặc chưa ai phụ trách, đang tiếp nhận, rà soát, đủ điều kiện, đủ phiếu, thiếu chuyên gia, hoặc vừa có kết quả. Người có thẩm quyền: vòng đã có biên bản mà mình được quyết định",
+      "schema": {
+       "type": "boolean",
+       "description": "true: chỉ hồ sơ đang chờ chính người gọi làm bước tiếp theo, tính theo quyền của họ. Điều phối viên: hồ sơ mình phụ trách hoặc chưa ai phụ trách, đang tiếp nhận, rà soát, đủ điều kiện, đủ phiếu, thiếu chuyên gia, hoặc vừa có kết quả. Người có thẩm quyền: vòng đã có biên bản mà mình được quyết định"
       }
      },
      {
@@ -2465,15 +2647,26 @@
       "name": "roundState",
       "in": "query",
       "required": false,
-      "description": "Theo `round` của hồ sơ; none là không có vòng",
+      "description": "Theo `round` của hồ sơ. none: không có vòng; open: đang chấm, gồm cả ready; ready: đủ phiếu, chờ lập biên bản; minuted: chờ quyết định",
       "schema": {
        "enum": [
         "none",
         "open",
+        "ready",
         "minuted",
         "decided"
        ],
-       "description": "Theo `round` của hồ sơ; none là không có vòng"
+       "description": "Theo `round` của hồ sơ. none: không có vòng; open: đang chấm, gồm cả ready; ready: đủ phiếu, chờ lập biên bản; minuted: chờ quyết định"
+      }
+     },
+     {
+      "name": "mine",
+      "in": "query",
+      "required": false,
+      "description": "true: chỉ hồ sơ đang chờ chính người gọi làm bước tiếp theo, tính theo quyền của họ. Điều phối viên: hồ sơ mình phụ trách hoặc chưa ai phụ trách, đang tiếp nhận, rà soát, đủ điều kiện, đủ phiếu, thiếu chuyên gia, hoặc vừa có kết quả. Người có thẩm quyền: vòng đã có biên bản mà mình được quyết định",
+      "schema": {
+       "type": "boolean",
+       "description": "true: chỉ hồ sơ đang chờ chính người gọi làm bước tiếp theo, tính theo quyền của họ. Điều phối viên: hồ sơ mình phụ trách hoặc chưa ai phụ trách, đang tiếp nhận, rà soát, đủ điều kiện, đủ phiếu, thiếu chuyên gia, hoặc vừa có kết quả. Người có thẩm quyền: vòng đã có biên bản mà mình được quyết định"
       }
      },
      {
@@ -9964,6 +10157,7 @@
          "id",
          "n",
          "state",
+         "ready",
          "version"
         ],
         "properties": {
@@ -9982,6 +10176,10 @@
            "decided",
            "void"
           ]
+         },
+         "ready": {
+          "type": "boolean",
+          "description": "Vòng đang chấm và mọi phiếu đã đủ để lập biên bản. Không kèm số phiếu hay điểm"
          },
          "version": {
           "type": "integer",
@@ -10285,6 +10483,7 @@
          "id",
          "n",
          "state",
+         "ready",
          "version"
         ],
         "properties": {
@@ -10303,6 +10502,10 @@
            "decided",
            "void"
           ]
+         },
+         "ready": {
+          "type": "boolean",
+          "description": "Vòng đang chấm và mọi phiếu đã đủ để lập biên bản. Không kèm số phiếu hay điểm"
          },
          "version": {
           "type": "integer",

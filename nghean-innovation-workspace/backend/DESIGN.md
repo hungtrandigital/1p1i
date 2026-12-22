@@ -19,7 +19,8 @@ Một mã nguồn, hai tiến trình, một PostgreSQL.
 - Migration chạy bằng `iw_owner`, chủ của mọi bảng. Mật khẩu của tài khoản này không có trong môi trường của hai tiến trình. Hai tài khoản ứng dụng không có quyền DDL và không sở hữu gì.
 - Route khai trong `contracts/` kèm `app`; mỗi tiến trình chỉ đăng ký route của mình. Route của bên kia trả 404 như đường dẫn không có thật.
 - Bản chạy thử đặt ở môi trường riêng: cổng `https://dev-1p1i.prismate.online`, quản trị `https://dev-admin-1p1i.prismate.online`, sau tunnel, mỗi tiến trình một cổng trên 127.0.0.1. Địa chỉ lấy từ `PORTAL_URL`, `STAFF_URL`; `TRUST_PROXY` là số proxy đứng trước. Cơ sở dữ liệu bắt đầu trống, không chuyển dữ liệu hay phiên từ staging.
-- Thư mục: `core` (khung), `db` (kết nối, migration), `contracts` (schema, route, quyền, trạng thái), `modules/<mảng>` (nghiệp vụ). Một mảng chỉ được gọi `core`, `db`, `contracts`, không gọi mảng khác qua đường tắt.
+- Thư mục: `core` (khung), `db` (kết nối, migration), `contracts` (schema, route, quyền, trạng thái), `modules/<mảng>` (nghiệp vụ). Một mảng chỉ được gọi `core`, `db`, `contracts`, không gọi mảng khác qua đường tắt. `modules/staff.ts` và `modules/portal.ts` là danh sách mảng của từng tiến trình; hai mảng cùng nhận một route thì tiến trình không khởi động.
+- Tệp gửi lên được ghi vào kho xong rồi mới mở giao dịch, nên đường truyền chậm không giữ kết nối cơ sở dữ liệu. Lệnh bị từ chối thì tệp bị bỏ ngay; tệp mồ côi vì tiến trình dừng giữa chừng được dọn sau hai ngày.
 
 ## 2. Dữ liệu
 
@@ -49,7 +50,7 @@ Một người một tài khoản làm việc, có thể nhiều vai trò. `kind
 - Mật khẩu là ba nhóm bốn ký tự, không có `0 1 i l o`, cũng không có nguyên âm, `d`, `w`, `z` để bộ gõ Telex, VNI không biến thành chữ có dấu. Khoảng 55 bit. Gõ thiếu dấu gạch, thừa dấu cách hay viết hoa vẫn nhận.
 - Chỉ lưu mã băm scrypt. Mật khẩu không vào log, nhật ký, việc nền hay bản ghi chống gửi lặp; gửi lại cùng `Idempotency-Key` nhận `password: null`.
 - Quên mật khẩu thì cán bộ cấp lại; mật khẩu cũ và mọi phiên hết hiệu lực trong cùng giao dịch. Khóa, mở, tạo, cấp lại đều có nhật ký. Khóa thì mọi phiên hết dùng được ngay và nhận `account_suspended`; mở lại thì các phiên cũ bị xóa, phải đăng nhập lại.
-- Số điện thoại và email hỗ trợ (`SUPPORT_PHONE`, `SUPPORT_EMAIL`) đọc ở `GET /support`, không cần đăng nhập.
+- Nơi liên hệ hỗ trợ (tên, số điện thoại, email) đọc ở `GET /support`, không cần đăng nhập vì lúc quên mật khẩu mới cần. Người có thẩm quyền ở trung tâm sửa ở `PUT /support`, có hiệu lực ngay, có nhật ký. Giá trị đầu là mẫu hư cấu.
 - Cán bộ từng biết mật khẩu, nên mỗi phiếu nộp qua tài khoản giữ ID phiên, giờ bắt đầu phiên và lần đặt mật khẩu gần nhất do ai làm. Trigger tự ghi, và chỉ nhận phiên của chính người nộp.
 - Sau 10 lần sai cho một tên, hoặc 60 lần từ một địa chỉ, trong 15 phút thì trả `too_many`. Cấp lại mật khẩu thì mở giới hạn của tên đó. Các lần thử gửi cùng lúc có thể vượt mức này vài lần.
 - Lời mời qua email vẫn còn, là cách phụ. Cán bộ và quản trị kỹ thuật bắt buộc có email và hai lớp.
@@ -103,9 +104,11 @@ Cổng chỉ đọc `published_revision_id`, nên bản đang sửa không lộ 
 
 Quyền ghi bị chặn ở cơ sở dữ liệu, theo ma trận [db/grants.ts](db/grants.ts); test đối chiếu từng ô với catalog. Ngoài việc không có UPDATE và DELETE:
 
-- **Không thêm được vào bản đã nộp.** Bảng cha (`case_versions`, `reviews`, `minutes`, `decisions`, `audit_log`) ghi mã giao dịch đã tạo ra nó. Trigger chỉ nhận dòng con (nội dung, thành viên, tệp, điểm, chữ) khi cùng giao dịch đó. Mỗi dòng con có khóa duy nhất theo cha.
+- **Không thêm được vào bản đã nộp.** Bảng cha (`case_versions`, `problem_revisions`, `reviews`, `audit_log`) ghi mã và giờ bắt đầu của giao dịch đã tạo ra nó, do trigger đặt. Dòng con (nội dung, thành viên, tệp, điểm, chữ, biên bản, quyết định) chỉ được nhận khi cả hai khớp. Chỉ so mã thì không đủ: khôi phục sang cụm PostgreSQL mới, mã giao dịch đếm lại từ thấp và sẽ trùng số cũ.
+- **Mỗi bên chỉ ghi nhật ký của mình.** Trigger xét tài khoản cơ sở dữ liệu đang nối: cổng không ghi được dòng mang tên cán bộ, cũng không ghi được loại chữ của cán bộ, và ngược lại. Giờ của dòng nhật ký do máy chủ đặt.
 - **Chữ gắn với bản ghi qua nhật ký.** Phiếu, biên bản, quyết định giữ `audit_id`; chữ của chúng là các dòng `case_texts` cùng `audit_id`. Không ai thêm được chữ vào một dòng nhật ký cũ.
 - **Không tráo và không mất tệp đã nộp.** Cổng không sửa được `files`; cán bộ chỉ sửa được cột quét và cột xóa. Trigger từ chối đánh dấu xóa khi tệp đang được bản soạn, bản nộp hoặc phiếu giấy trỏ tới, trừ hàm xóa nội dung; và chỉ cho trỏ tới tệp còn sống, cùng hồ sơ, đã quét sạch (bản soạn được trỏ tới tệp chưa quét); `sha256`, `size`, `storage_key` cố định từ lúc thêm. Phiên bản chép lại `sha256` và khóa ngoại buộc hai nơi bằng nhau. Lúc tải về, nội dung lệch mã băm thì báo lỗi.
+- **Giao dịch phải là `READ COMMITTED`.** Các chốt đọc bảng khác để quyết định (dọn tệp, quyết định, nộp phiếu, xóa tài khoản) từ chối `REPEATABLE READ`, vì mức đó nhìn dữ liệu cũ.
 - **Khóa ngoại** đều là `NO ACTION`, không có `CASCADE` hay `SET NULL`. Xóa hồ sơ chưa gửi đi qua hàm `discard_draft_case`, nên không bên nào có DELETE trên `cases`.
 - **Hàm của chủ bảng** có `search_path` cố định, bị thu quyền gọi của `PUBLIC` rồi cấp riêng từng bên.
 - **Ràng buộc sống**: một vòng `open` hoặc `minuted` cho mỗi hồ sơ; một phân công chưa thu hồi, chưa khai xung đột cho mỗi chuyên gia trong mỗi vòng.
@@ -120,9 +123,9 @@ Thứ tự khóa luôn là hồ sơ, rồi vòng, rồi phân công. Mọi lện
 
 **Xóa nội dung khi tác giả xóa tài khoản**:
 
-1. Cổng gọi `request_erasure`: ghi yêu cầu, khóa tài khoản, kết thúc phiên, đặt `erasing` cho hồ sơ mình đứng tên và bài toán mình đề xuất. Từ lúc này lệnh trên các bản ghi đó bị từ chối, và trigger không nhận thêm chữ. Hồ sơ mà người đó chỉ là thành viên không bị khóa. Bên cán bộ không gọi được hàm này.
+1. Cổng gọi `request_erasure`: ghi yêu cầu, khóa tài khoản, kết thúc phiên, đặt `erasing` cho hồ sơ mình đứng tên (kể cả hồ sơ cán bộ nhập hộ có đúng email đã xác minh của mình) và bài toán mình đề xuất. Từ lúc này lệnh trên các bản ghi đó bị từ chối, và trigger không nhận thêm chữ. Hồ sơ mà người đó chỉ là thành viên không bị khóa. Bên cán bộ không gọi được hàm này.
 2. Việc nền ở tiến trình cán bộ gọi `erase_account(request_id)`. Hàm chỉ nhận yêu cầu có thật và chưa chạy. Như vậy không bên nào tự mình xóa được.
-3. Hàm ghi trước mọi cặp trùng email, số điện thoại giữa người này và cán bộ, chuyên gia vào `staff_portal_links`, rồi xóa trong một giao dịch theo bảng dưới, bỏ cờ `erasing` và ghi `erasure_log`. Tệp trong kho được xóa ở việc nền kế tiếp, có thử lại.
+3. Hàm ghi trước mọi cặp trùng email, số điện thoại với cán bộ, chuyên gia vào `staff_portal_links`: của người này, và của mọi thành viên khác trong các hồ sơ sắp xóa trắng, kể cả người không có tài khoản. Rồi xóa trong một giao dịch theo bảng dưới, bỏ cờ `erasing` và ghi `erasure_log`. Tệp trong kho được xóa ở việc nền kế tiếp, có thử lại.
 
 | Phần | Xử lý |
 |---|---|
@@ -131,14 +134,15 @@ Thứ tự khóa luôn là hồ sơ, rồi vòng, rồi phân công. Mọi lện
 | Chưa có kết quả | thành `closed` với `author_left`, vòng thành `void`, phân công thành `withdrawn` |
 | Mở lại, vòng trước đã có quyết định | vòng đã quyết định giữ điểm và kết quả; vòng đang mở thành `void`; hồ sơ thành `closed`; nội dung của mọi vòng đều xóa |
 | Chưa từng gửi | xóa hẳn |
-| Hồ sơ mình chỉ là thành viên | xóa tên, email của mình ở mọi phiên bản; nội dung hồ sơ giữ nguyên |
+| Hồ sơ mình chỉ là thành viên, hoặc được mời mà chưa nhận | xóa tên, đơn vị, email, số của mình ở mọi phiên bản; nội dung hồ sơ giữ nguyên |
+| Hồ sơ cán bộ nhập hộ, email trùng email đã xác minh của mình | như hồ sơ tự gửi. Email chưa xác minh thì không đụng tới, vì ai cũng tự khai được |
 | Bài toán đã công bố | giữ bản công khai; xóa đơn vị, liên hệ, các bản sửa khác và mọi chữ trao đổi; sau đó vẫn nhận phản hồi và đóng với lý do như thường |
 | Bài toán chưa công bố | xóa nội dung, thành `closed` |
 | Tài khoản | xóa tên, email, số điện thoại, đơn vị, mật khẩu, phiên, mã, thông báo, khóa chống gửi lặp; giữ ID để khóa ngoại và liên kết xung đột còn đúng |
 
 Mọi cột chữ, JSON và nhị phân ở mọi schema, kể cả `pgboss`, phải được xếp vào một loại trong `db/columns.ts`: mã hệ thống, dữ liệu cán bộ, công khai, hoặc xóa kèm tên đường xóa. Test đọc catalog và báo lỗi khi có cột chưa xếp; một test khác tạo tác giả với chuỗi đánh dấu ở mọi ô, xóa, rồi tìm chuỗi đó trong toàn bộ cơ sở dữ liệu.
 
-Tài khoản cổng chưa xác minh email vẫn đăng nhập và soạn được, nhưng gửi hồ sơ, đề xuất bài toán, mời người và nhận lời mời thì nhận `rule_failed` với `account/email`, `unverified`. So xung đột dựa vào email, nên email phải là của người đó thật.
+Đổi email thì trạng thái đã xác minh mất, phải xác minh lại. Tài khoản cổng chưa xác minh email vẫn đăng nhập và soạn được, nhưng gửi hồ sơ, đề xuất bài toán, mời người và nhận lời mời thì nhận `rule_failed` với `account/email`, `unverified`. So xung đột dựa vào email, nên email phải là của người đó thật.
 
 Người đứng tên có thể mời một thành viên nhận đứng tên trước khi xóa tài khoản; người đó đồng ý thì hồ sơ chuyển sang họ. Không chuyển thì màn hình cảnh báo nội dung sẽ mất với cả nhóm rồi mới cho xóa.
 
@@ -154,7 +158,7 @@ Bản sao lưu vẫn còn nội dung cho tới khi hết hạn giữ; thời h�
 
 Máy chủ không tự biết hai tài khoản khác email và số điện thoại là một người. Người nhận lời mời khai tài khoản cổng của mình (nếu có); chuyên gia được cán bộ cấp tài khoản không qua bước đó, nên cam kết không xung đột ở mỗi phân công là bắt buộc với mọi chuyên gia. Phát hiện sau khi đã nộp thì điều phối viên loại phiếu đó.
 
-Dấu cùng một người không mất khi email hay số điện thoại mất: xóa tài khoản cổng, hoặc một trong hai bên đổi email, số, tên đăng nhập đều ghi cặp trùng vào `staff_portal_links` trước. Còn một chỗ hở: chuyên gia được thêm **sau khi** tác giả đã xóa tài khoản thì không còn gì để so, chỉ còn lời khai của họ.
+Dấu cùng một người không mất khi email hay số điện thoại mất. Bên làm việc: mọi email, số, tên đăng nhập từng dùng nằm trong `staff_identities`, trigger tự ghi, không ai sửa hay xóa được. Bên tác giả: trước khi một email hay số bị đổi hoặc xóa, cặp trùng được ghi vào `staff_portal_links`, trỏ tới tài khoản cổng hoặc thẳng tới dòng thành viên khi người đó không có tài khoản. Còn một chỗ hở: chuyên gia được thêm **sau khi** tác giả đã xóa tài khoản hoặc đã đổi email thì không còn email cũ để so, chỉ còn lời khai của họ.
 
 Chuyên gia được giao đúng hồ sơ của mình thấy một dòng rút gọn (`own: true`, không mã, không tên), đủ để khai xung đột.
 
@@ -187,7 +191,7 @@ Gốc `/api/v1`, JSON, UTF-8. OpenAPI sinh từ `contracts/`, một bản cho m�
 
 Thứ tự kiểm: host, Origin, phiên, đúng tài khoản, hai lớp, vai trò, dữ liệu vào, khóa chống gửi lặp, phạm vi, hồ sơ của mình, version, trạng thái, điều kiện.
 
-Quyền chỉ dành cho trung tâm (`centre`: quản lý chuyên gia, ban hành quy tắc) bị từ chối ngay ở bước vai trò với cán bộ đơn vị khác, và không có trong `permissions` của `GET /me`. Danh sách `actions` do máy chủ tính cho đúng người gọi; giao diện chỉ hiện nút theo danh sách này.
+Quyền chỉ dành cho trung tâm (`centre`: quản lý chuyên gia, ban hành quy tắc) bị từ chối ngay ở bước vai trò với cán bộ đơn vị khác, và không có trong `permissions` của `GET /me`. Bộ lọc `mine` (việc của tôi) cũng vậy: điều phối viên thấy hồ sơ mình phụ trách hoặc chưa ai phụ trách đang chờ bước của họ; người có thẩm quyền chỉ thấy vòng đã có biên bản mà mình được quyết định (`waitsForMe` ở `core/allowed.ts`). `round.ready` cho biết đủ phiếu, không kèm số phiếu hay điểm. Danh sách `actions` do máy chủ tính cho đúng người gọi; giao diện chỉ hiện nút theo danh sách này.
 
 Bản quét phiếu giấy theo quyền xem phiếu, không theo quyền xem hồ sơ: không có trong `files` của hồ sơ, và người có thẩm quyền chỉ tải được khi vòng đã có biên bản.
 

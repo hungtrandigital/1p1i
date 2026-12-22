@@ -100,6 +100,7 @@ export function seed(now = Date.now()) {
   /* Hồ sơ 4 là của nhóm haivaitro: người đó không thấy trong danh sách, mở thẳng thì own_case. Hồ sơ 3: lần ghi đầu tiên luôn gặp version_conflict, như có người vừa sửa trước. */
   cases[3]!.ownOf = [uid('person', 3)]; cases[2]!.busy = true;
   const log: Log[] = cases.map(c => ({id: other(), at: c.receivedAt, by: null, action: 'case.submit', kind: 'case', subjectId: c.id, code: c.code, from: 'draft', to: 'received', fields: [], requestId: null}));
-  return {units, rules: [rules], experts, people, problems, cases, log};
+  const support: {name: string | null; phone: string | null; email: string | null; version: number} = {name: 'Tổ hỗ trợ chuyên gia (mẫu)', phone: '02380000000', email: 'hotro@example.test', version: 1};
+  return {support, units, rules: [rules], experts, people, problems, cases, log};
 }
 export type Store = ReturnType<typeof seed>;
