@@ -108,6 +108,8 @@ function toProblem(e: unknown): Problem {
   if (x.statusCode === 415) return new Problem('unsupported_type');
   if (x.statusCode === 400) return new Problem('invalid_request');
   /* Mất kết nối hoặc PostgreSQL đang khởi động lại: người gọi thử lại được. */
+  /* Khóa chờ quá lâu, kẹt khóa, truy vấn quá giờ: gửi lại cùng khóa là an toàn. */
+  if (['40001', '40P01', '55P03', '57014'].includes(x.code ?? '')) return new Problem('unavailable');
   if (/^(08|57P)/.test(x.code ?? '') || ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT'].includes(x.code ?? '')) return new Problem('unavailable');
   return new Problem('internal');
 }

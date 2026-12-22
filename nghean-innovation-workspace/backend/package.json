@@ -9,6 +9,10 @@
     "check": "tsc -p .",
     "test": "node --test \"tests/**/*.spec.ts\"",
     "setup": "node scripts/setup.ts",
+    "portal": "node --env-file-if-exists=.env scripts/start.ts portal",
+    "staff": "node --env-file-if-exists=.env scripts/start.ts staff",
+    "migrate": "node --env-file-if-exists=.env db/migrate.ts",
+    "db-types": "node --env-file-if-exists=.env scripts/db-types.ts",
     "openapi": "node scripts/openapi.ts",
     "mock": "node mock/main.ts",
     "print-design": "node scripts/print-design.ts"

@@ -1,6 +1,8 @@
 # Backend mới
 
-Thiết kế: [DESIGN.md](DESIGN.md), đang chờ kiểm lại phần sửa. Hiện có khung HTTP, hợp đồng từng route, OpenAPI, bảng quyền, máy trạng thái và API giả bên cán bộ; chưa có migration và máy chủ thật chưa chạy được thành tiến trình. Staging vẫn dùng `../server/`.
+Thiết kế: [DESIGN.md](DESIGN.md). Đã có: khung HTTP, hợp đồng từng route và OpenAPI, bảng quyền, máy trạng thái, migration, quyền cơ sở dữ liệu, phiên, giao dịch chống gửi lặp, nhật ký, hàng đợi, hai tiến trình, API giả bên cán bộ. Chưa có nghiệp vụ: mọi route trừ `GET /me`, `GET /catalog`, `POST /auth/logout` trả 501. Chưa có đăng nhập, email, quét tệp. Staging vẫn dùng `../server/`.
+
+## Chạy trên máy phát triển
 
 Cần Node 24.12 trở lên và Docker. Node chạy thẳng TypeScript, không có bước build.
 
@@ -8,15 +10,49 @@ Cần Node 24.12 trở lên và Docker. Node chạy thẳng TypeScript, không c
 npm ci --ignore-scripts
 npm run setup                # tạo .env với mật khẩu ngẫu nhiên
 docker compose up -d --wait  # PostgreSQL 18 ở 127.0.0.1:15437
+npm run migrate              # bảng, hàng đợi, quyền; chạy lại được
 npm run check && npm test
+npm run portal               # http://portal.localhost:8201
+npm run staff                # http://staff.localhost:8202
 ```
 
-File test đặt tên `*.spec.ts`, không phải `*.test.ts`: `deploy/deploy.sh` chạy `node --test` ở thư mục cha, nơi không cài thư viện của backend, nên `*.test.ts` sẽ làm hỏng lần deploy.
+Mỗi tệp test tự tạo một cơ sở dữ liệu trống, chạy migration thật rồi xóa. File test đặt tên `*.spec.ts`, không phải `*.test.ts`: `deploy/deploy.sh` chạy `node --test` ở thư mục cha, nơi không cài thư viện của backend, nên `*.test.ts` sẽ làm hỏng lần deploy.
 
-## Hợp đồng
+## Viết tiếp ở đâu
 
-- Route, schema vào ra và quyền: [contracts/portal.ts](contracts/portal.ts), [contracts/staff.ts](contracts/staff.ts). Bản OpenAPI đã khóa nằm cạnh đó (`*.openapi.json`).
-- Đổi hợp đồng thì chạy `npm run openapi` và commit cả tệp sinh ra; test báo lỗi nếu hai bên lệch nhau.
+| Cần | Chỗ |
+|---|---|
+| Thêm nghiệp vụ | `modules/<mảng>/`, rồi ghép vào `main.ts`. Hàm xử lý nhận `tx` đã mở giao dịch; `GET` là giao dịch chỉ đọc |
+| Route có `Idempotency-Key` | thêm hàm đọc lại bản ghi vào `replays` của `createRun`; thiếu thì tiến trình không khởi động |
+| Mở hồ sơ, bài toán, vòng, phân công | `openCase`, `openProblem`, `openRound`, `openAssignment` trong [core/scope.ts](core/scope.ts). Không tự truy vấn theo ID: các hàm này kiểm phạm vi, hồ sơ của mình, cờ xóa và khóa dòng đúng thứ tự |
+| Danh sách | `casesIn`, `problemsIn` kèm `notOwnCase`, `notOwnProblem` |
+| Đổi trạng thái | `step` trong [core/allowed.ts](core/allowed.ts), rồi `audit` trong [core/audit.ts](core/audit.ts). Chữ tự do luôn đi qua tham số `texts` của `audit` |
+| Đổi bảng | thêm `db/migrations/000N_ten.sql`, không sửa tệp đã chạy; khai quyền ở [db/grants.ts](db/grants.ts), cột chữ ở [db/columns.ts](db/columns.ts); `npm run migrate && npm run db-types` |
+| Đổi hợp đồng | [contracts/](contracts/), rồi `npm run openapi` và commit cả tệp sinh ra |
+
+Test báo lỗi khi tệp sinh ra cũ, bảng chưa khai quyền hoặc cột chưa xếp loại.
+
+## Deploy (cho DevOps)
+
+Không có bước build. Môi trường dev: cổng `https://dev-1p1i.prismate.online` ở `127.0.0.1:18172`, quản trị `https://dev-admin-1p1i.prismate.online` ở `127.0.0.1:18173`. Đã thử ảnh `node:24-alpine`, người dùng `node`, hệ tệp chỉ đọc, bỏ mọi capability.
+
+1. **Một lần, khi cơ sở dữ liệu còn trống**: chạy [db/bootstrap.sh](db/bootstrap.sh) bằng tài khoản quản trị PostgreSQL 18, với `POSTGRES_USER`, `POSTGRES_DB`, `OWNER_PASSWORD`, `PORTAL_PASSWORD`, `STAFF_PASSWORD`. Tạo ba tài khoản `iw_owner`, `iw_portal`, `iw_staff`. Ảnh `postgres` tự chạy khi đặt tệp trong `/docker-entrypoint-initdb.d/`. Tên ba tài khoản cố định trong `db/grants.ts`.
+2. **Cài**: `npm ci --omit=dev --ignore-scripts`.
+3. **Migration**, mỗi lần deploy, trước khi đổi tiến trình: `node db/migrate.ts` với `OWNER_DATABASE_URL`. Có khóa nên hai lần chạy cùng lúc không hỏng. Mã thoát khác 0 thì dừng deploy. Không có lệnh lùi: sao lưu trước, hỏng thì khôi phục.
+4. **Chạy hai tiến trình**: `node main.ts` với biến ở bảng dưới. `SIGTERM` dừng êm trong tối đa 25 giây.
+5. **Kiểm**: `GET /healthz` trả 200 khi nối được cơ sở dữ liệu, không cần đúng `Host`.
+
+| Biến | Cổng | Cán bộ | Ghi chú |
+|---|---|---|---|
+| `APP` | `portal` | `staff` | |
+| `PORTAL_URL` / `STAFF_URL` | có | có | địa chỉ công khai, `https`, không có `/` cuối; `Host` và `Origin` phải đúng địa chỉ này |
+| `PORTAL_DATABASE_URL` / `STAFF_DATABASE_URL` | có | có | mỗi tiến trình chỉ nhận chuỗi kết nối của mình |
+| `HOST`, `PORT` | có | có | mặc định `127.0.0.1`, 8201 và 8202; trong container đặt `HOST=0.0.0.0` |
+| `TRUST_PROXY` | có | có | số proxy đứng trước, sau một tunnel là 1; mặc định 0 |
+| `FILES_DIR` | có | có | **cùng một** thư mục bền cho cả hai, ghi được: cổng ghi tệp, cán bộ xóa tệp |
+| `LOG_LEVEL` | tùy | tùy | mặc định `info`; log là JSON, một dòng mỗi yêu cầu |
+
+`OWNER_DATABASE_URL` chỉ đưa cho lệnh migration, không đưa cho hai tiến trình. Sao lưu cả cơ sở dữ liệu và `FILES_DIR`.
 
 ## API giả cho giao diện cán bộ và chuyên gia
 
@@ -25,8 +61,9 @@ npm run mock   # http://127.0.0.1:8290, không cần Docker hay .env
 ```
 
 - Chạy trên đúng khung và hợp đồng của máy chủ thật: quyền, phạm vi đơn vị, bước, `version`, `Idempotency-Key`, phân trang. Dữ liệu hư cấu, nằm trong bộ nhớ, tắt là mất.
-- Đăng nhập bằng mật khẩu bất kỳ, mã hai lớp là sáu số bất kỳ. Tài khoản `@example.test`: `dieuphoi`, `thamquyen`, `haivaitro` (điều phối và thẩm quyền), `donvikhac` (chỉ thấy đơn vị mình), `kythuat`, `chuacai2lop`, `chuyengia1` đến `chuyengia4`.
+- Đăng nhập bằng mật khẩu bất kỳ, mã hai lớp là sáu số bất kỳ. Tài khoản `@example.test`: `dieuphoi`, `thamquyen`, `haivaitro` (điều phối và thẩm quyền), `donvikhac` (chỉ thấy đơn vị mình), `kythuat`, `chuacai2lop`, `chuyengia1`, `chuyengia4`. Hai chuyên gia không dùng email: `0912000002` và tên ngắn `chuyengia3`.
+- Tình huống dựng sẵn: `chuyengia4` được giao một hồ sơ của chính nhóm mình; hồ sơ `SK-2026-0004` là của nhóm `haivaitro` nên người đó nhận `own_case`; lần ghi đầu tiên lên `SK-2026-0003` luôn nhận `version_conflict`, như có người vừa sửa trước.
 - Giao diện gọi `/api` cùng địa chỉ với mình: để máy chủ dev của giao diện chuyển tiếp `/api` sang cổng 8290 và **giữ nguyên Host**. Mặc định giao diện ở `http://localhost:5173`; khác thì đặt `STAFF_URL`. Cổng của API giả đặt bằng `PORT`.
 - Lệnh ghi cần `Origin` đúng (trình duyệt tự gửi), `X-Account` là `id` từ `GET /me`, và `Idempotency-Key` với các lệnh hợp đồng có đánh dấu.
 - Cookie có `Secure`: dùng Chrome, Edge hoặc Firefox với `localhost`; Safari không nhận.
-- Chưa giả lập: email, quét tệp, nội dung tệp thật, chặn hồ sơ của chính mình, thời hạn phiên. Chưa có API giả cho cổng tác giả.
+- Chưa giả lập: email, quét tệp, nội dung tệp thật, thời hạn phiên. Chưa có API giả cho cổng tác giả.

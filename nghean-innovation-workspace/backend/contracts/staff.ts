@@ -2,7 +2,7 @@ import {Type} from 'typebox';
 import * as C from './catalog.ts';
 import * as M from './models.ts';
 import {ROLES, STAFF_KINDS} from './permissions.ts';
-import {Empty, Id, obj, pageOf, paging, routes, Time, Uuid, Version} from './route.ts';
+import {Done, Empty, Id, obj, pageOf, paging, routes, Time, Uuid, Version} from './route.ts';
 import * as S from './states.ts';
 const {orNull, line, words, Ref, Count} = M, V = {version: Version}, opt = Type.Optional, Reason = obj({...V, reason: words});
 const Binary = Type.Unsafe<string>({type: 'string', format: 'binary'}), Token = Type.String({minLength: 20, maxLength: 200});
@@ -10,9 +10,10 @@ const Actions = Type.Array(Type.String(), {description: 'Mã lệnh người g�
 const StaffRole = Type.Enum(M.keys(ROLES).filter(r => r !== 'visitor' && r !== 'author') as ('coordinator' | 'authority' | 'expert' | 'tech_admin')[]);
 
 /* Tài khoản */
-export const StaffMe = obj({id: Uuid, email: M.Email, name: Type.String(), kind: M.oneOf(STAFF_KINDS), roles: Type.Array(StaffRole), unit: orNull(obj({...Ref.properties, seesAll: Type.Boolean()})), expertId: orNull(Uuid),
+const PasswordIssue = obj({how: Type.Enum(['issued', 'reissued', 'invite', 'reset', 'self'], {description: 'issued, reissued: cán bộ cấp nên từng biết mật khẩu; còn lại: người dùng tự đặt'}), by: Ref, at: Time});
+export const StaffMe = obj({id: Uuid, login: Type.String(), email: orNull(M.Email), name: Type.String(), kind: M.oneOf(STAFF_KINDS), roles: Type.Array(StaffRole), unit: orNull(obj({...Ref.properties, seesAll: Type.Boolean()})), expertId: orNull(Uuid),
   mfa: Type.Enum(['ok', 'confirm', 'enroll'], {description: 'confirm: cần nhập mã; enroll: chưa cài hai lớp. Khác ok thì các API khác trả mfa_required'}), permissions: Type.Array(Type.String())});
-export const StaffAccount = obj({id: Uuid, email: M.Email, name: Type.String(), kind: M.oneOf(STAFF_KINDS), roles: Type.Array(StaffRole), unit: orNull(Ref), status: Type.Enum(['invited', 'active', 'suspended']), mfaEnrolled: Type.Boolean(), lastSeenAt: orNull(Time), version: Version});
+export const StaffAccount = obj({id: Uuid, login: orNull(Type.String({description: 'null khi tài khoản chuyên gia đã bị gỡ'})), email: orNull(M.Email), name: Type.String(), kind: M.oneOf(STAFF_KINDS), roles: Type.Array(StaffRole), unit: orNull(Ref), status: Type.Enum(['invited', 'active', 'suspended']), mfaEnrolled: Type.Boolean(), lastSeenAt: orNull(Time), version: Version});
 export const OrgUnit = obj({id: Uuid, name: Type.String(), kind: Type.Enum(['centre', 'agency', 'enterprise', 'school']), seesAll: Type.Boolean(), active: Type.Boolean(), version: Version});
 
 /* Bài toán */
@@ -22,36 +23,37 @@ export const ProblemDetail = obj({...ProblemCard.properties, content: orNull(M.P
 const ProblemInput = {org: line(), contact: Type.String({maxLength: 300}), sector: M.Sector, area: M.Area, audience: M.oneOf(C.AUDIENCES), closesAt: orNull(Time), content: M.ProblemContent};
 
 /* Hồ sơ */
-const RoundState = M.oneOf(S.ROUND_STATES), Decision = obj({outcome: M.Outcome, ref: orNull(Type.String()), reason: orNull(Type.String()), authorNote: orNull(Type.String()), by: Ref, at: Time, corrected: Type.Boolean()});
+const RoundState = M.oneOf(S.ROUND_STATES), Decision = obj({outcome: M.Outcome, ref: orNull(Type.String()), reason: orNull(Type.String()), authorNote: orNull(Type.String()), by: Ref, at: Time, corrected: Type.Boolean(), samePerson: Type.Boolean({description: 'Người quyết định cũng là người lập biên bản này'})});
 export const CaseCard = obj({id: Uuid, code: Type.String(), title: orNull(Type.String()), status: M.CaseState, statusAt: Time, dueAt: orNull(Time), overdue: Type.Boolean(), receivedAt: Time, source: Type.Enum(['portal', 'direct']), urgent: Type.Boolean(),
   unit: Ref, handler: orNull(Ref), author: obj({name: orNull(Type.String()), org: orNull(Type.String())}), problem: orNull(obj({id: Uuid, code: Type.String(), title: orNull(Type.String())})), sector: orNull(M.Sector), erased: Type.Boolean(), version: Version});
-export const CaseDetail = obj({...CaseCard.properties, contactEmail: orNull(M.Email), members: Type.Array(obj({name: Type.String(), role: Type.Enum(['lead', 'member'])})), current: Type.Integer({minimum: 1}), versions: Type.Array(M.VersionInfo), content: orNull(M.CaseContent), files: Type.Array(M.FileInfo), classes: orNull(M.Classes), missing: Type.Array(Type.String()),
+export const CaseDetail = obj({...CaseCard.properties, contactEmail: orNull(M.Email), contactPhone: orNull(Type.String()), members: Type.Array(obj({name: Type.String(), role: Type.Enum(['lead', 'member'])})), current: Type.Integer({minimum: 1}), versions: Type.Array(M.VersionInfo), content: orNull(M.CaseContent), files: Type.Array(M.FileInfo), classes: orNull(M.Classes), missing: Type.Array(Type.String()),
   supplement: orNull(obj({message: orNull(Type.String()), at: Time})), supplementCount: Count, round: orNull(obj({id: Uuid, n: Type.Integer({minimum: 1}), state: RoundState, version: Version})), decision: orNull(Decision),
   closing: orNull(obj({kind: Type.Enum(['done', 'withdrawn', 'author_left']), reason: orNull(Type.String()), at: Time})), actions: Actions});
 const Note = obj({id: Uuid, text: orNull(Type.String()), by: Ref, at: Time});
 const RecordView = obj({id: Uuid, type: Type.Enum(['recognition', ...M.keys(C.RECORD_TYPES)]), ref: Type.String(), date: Type.String({format: 'date'}), note: orNull(Type.String()), replacesId: orNull(Uuid), by: Ref, at: Time});
 const FollowView = obj({id: Uuid, type: M.oneOf(C.FOLLOW_TYPES), note: orNull(Type.String()), by: Ref, at: Time});
 const RecordInput = {ref: line(100), date: Type.String({format: 'date'}), note: Type.String({maxLength: 5000}), replacesId: orNull(Uuid)};
-const AuditLine = obj({id: Uuid, at: Time, actor: obj({kind: Type.Enum(['portal', 'staff', 'system']), id: orNull(Uuid), name: orNull(Type.String())}), action: Type.String(), subject: obj({kind: Type.String(), id: orNull(Uuid), code: orNull(Type.String())}), from: orNull(Type.String()), to: orNull(Type.String()), requestId: orNull(Uuid)});
+const AuditLine = obj({id: Uuid, at: Time, actor: obj({kind: Type.Enum(['portal', 'staff', 'system']), id: orNull(Uuid), name: orNull(Type.String())}), action: Type.String(), subject: obj({kind: Type.String(), id: orNull(Uuid), code: orNull(Type.String())}), from: orNull(Type.String()), to: orNull(Type.String()), fields: Type.Array(Type.String(), {description: 'Ô đã đổi; same_person: một người vừa lập biên bản vừa quyết định'}), requestId: orNull(Uuid)});
 
 /* Thẩm định */
 export const Criterion = obj({id: Type.String({pattern: '^[a-z_]{2,30}$'}), name: line(100), description: Type.String({maxLength: 500}), weight: Type.Integer({minimum: 0, maximum: 100})});
 export const Assignment = obj({id: Uuid, expert: Ref, state: M.oneOf(S.ASSIGNMENT_STATES), channel: orNull(Type.Enum(['account', 'paper'])), excluded: Type.Boolean(), assignedAt: Time, endedAt: orNull(Time)});
 export const Minutes = obj({id: Uuid, summary: orNull(Type.String()), recommend: M.Outcome, average: orNull(Type.Number()), spread: orNull(Type.Number()), reviewCount: Count, paperCount: Count, by: Ref, at: Time, returned: orNull(obj({reason: orNull(Type.String()), by: Ref, at: Time}))});
-export const Round = obj({id: Uuid, caseId: Uuid, n: Type.Integer({minimum: 1}), state: RoundState, caseVersion: Type.Integer({minimum: 1}), criteria: Type.Array(Criterion), minReviews: Count, dueAt: orNull(Time), openedAt: Time, closedAt: orNull(Time), assignments: Type.Array(Assignment), decision: orNull(Decision), version: Version, actions: Actions});
+export const Round = obj({id: Uuid, caseId: Uuid, n: Type.Integer({minimum: 1}), state: RoundState, caseVersion: Type.Integer({minimum: 1}), criteria: Type.Array(Criterion), minReviews: Count, separateMinutesDecision: Type.Boolean({description: 'Theo bộ quy tắc của vòng này: người lập biên bản không được quyết định'}), dueAt: orNull(Time), openedAt: Time, closedAt: orNull(Time), assignments: Type.Array(Assignment), decision: orNull(Decision), version: Version, actions: Actions});
 const Score = obj({criterion: Type.String(), score: Type.Integer({minimum: 0, maximum: 5}), reason: orNull(Type.String())});
-export const Review = obj({id: Uuid, assignmentId: Uuid, expert: Ref, channel: Type.Enum(['account', 'paper']), recommend: orNull(M.Outcome), total: orNull(Type.Number({description: '0 đến 100; phiếu giấy là null'})), scores: Type.Array(Score), comment: orNull(Type.String()), hasPaper: Type.Boolean(), submittedAt: Time, excluded: orNull(obj({reason: orNull(Type.String()), by: Ref, at: Time}))});
+export const Review = obj({id: Uuid, assignmentId: Uuid, expert: Ref, channel: Type.Enum(['account', 'paper']), recommend: orNull(M.Outcome), total: orNull(Type.Number({description: '0 đến 100; phiếu giấy là null'})), scores: Type.Array(Score), comment: orNull(Type.String()), hasPaper: Type.Boolean(), submittedAt: Time, /* Phiên đã nộp phiếu bắt đầu lúc nào, và lần đặt mật khẩu gần nhất trước đó. Phiếu giấy là null. */ signedIn: orNull(obj({at: Time, password: orNull(PasswordIssue)})), excluded: orNull(obj({reason: orNull(Type.String()), by: Ref, at: Time}))});
 
 /* Chuyên gia */
-export const Expert = obj({id: Uuid, name: Type.String(), title: Type.String(), org: Type.String(), field: Type.String(), sectors: Type.Array(M.Sector), email: orNull(M.Email), status: Type.Enum(['active', 'paused']), pausedBy: orNull(Type.Enum(['self', 'staff'])), pauseReason: orNull(Type.String()), openAssignments: Type.Integer({minimum: 0, description: 'Chỉ tính hồ sơ người gọi xem được'}),
-  account: Type.Enum(['none', 'invited', 'expired', 'linked']), accountEmail: orNull(M.Email), version: Version});
-const ExpertInput = {name: line(160), title: Type.String({maxLength: 160}), org: Type.String({maxLength: 160}), field: Type.String({maxLength: 160}), sectors: Type.Array(M.Sector, {minItems: 1, uniqueItems: true}), email: orNull(M.Email)};
+export const Expert = obj({id: Uuid, name: Type.String(), title: Type.String(), org: Type.String(), field: Type.String(), sectors: Type.Array(M.Sector), email: orNull(M.Email), phone: orNull(Type.String()), status: Type.Enum(['active', 'paused']), pausedBy: orNull(Type.Enum(['self', 'staff'])), pauseReason: orNull(Type.String()), openAssignments: Type.Integer({minimum: 0, description: 'Chỉ tính hồ sơ người gọi xem được'}),
+  account: Type.Enum(['none', 'invited', 'expired', 'linked', 'suspended']), login: orNull(Type.String()), password: orNull(PasswordIssue), version: Version});
+const ExpertInput = {name: line(160), title: Type.String({maxLength: 160}), org: Type.String({maxLength: 160}), field: Type.String({maxLength: 160}), sectors: Type.Array(M.Sector, {minItems: 1, uniqueItems: true}), email: orNull(M.Email), phone: orNull(M.Phone)};
+const Credentials = obj({id: Uuid, login: Type.String(), password: orNull(Type.String({description: 'Chỉ có trong phản hồi đầu tiên. Gửi lại cùng Idempotency-Key thì là null: đã tạo, muốn có mật khẩu thì cấp lại'})), expert: Expert});
 const DraftScore = obj({criterion: Type.String(), score: orNull(Type.Integer({minimum: 0, maximum: 5})), reason: Type.String({maxLength: 5000})});
 const Sheet = {scores: Type.Array(DraftScore, {maxItems: 20}), recommend: orNull(M.Outcome), comment: Type.String({maxLength: 5000})};
-const MyCard = obj({id: Uuid, code: Type.String(), title: orNull(Type.String()), state: M.oneOf(S.ASSIGNMENT_STATES), live: Type.Boolean({description: 'Vòng còn mở; hết thì chỉ xem phiếu của mình'}), assignedAt: Time, dueAt: orNull(Time), overdue: Type.Boolean(), version: Version});
+const MyCard = obj({id: Uuid, own: Type.Boolean({description: 'Hồ sơ của chính người gọi hoặc của nhóm họ: các ô khác để trống, chỉ khai xung đột được'}), code: orNull(Type.String()), title: orNull(Type.String()), state: M.oneOf(S.ASSIGNMENT_STATES), live: Type.Boolean({description: 'Vòng còn mở; hết thì chỉ xem phiếu của mình'}), assignedAt: Time, dueAt: orNull(Time), overdue: Type.Boolean(), version: Version});
 export const MyAssignment = obj({...MyCard.properties, criteria: Type.Array(Criterion), caseVersion: Type.Integer({minimum: 1}), author: orNull(obj({name: orNull(Type.String()), org: orNull(Type.String())})), content: orNull(M.CaseContent), files: Type.Array(M.FileInfo), problem: orNull(obj({code: Type.String(), content: M.ProblemContent})),
   draft: orNull(obj({...Sheet, savedAt: Time})), review: orNull(Review), actions: Actions});
-export const Rules = obj({id: Uuid, n: Type.Integer({minimum: 1}), criteria: Type.Array(Criterion), minReviews: Type.Integer({minimum: 1, maximum: 10}), sla: obj({received: Count, review: Count, supplement: Count, eligible: Count, evaluating: Count}), publishedAt: Time, by: orNull(Ref)});
+export const Rules = obj({id: Uuid, n: Type.Integer({minimum: 1}), criteria: Type.Array(Criterion), minReviews: Type.Integer({minimum: 1, maximum: 10}), sla: obj({received: Count, review: Count, supplement: Count, eligible: Count, evaluating: Count}), separateMinutesDecision: Type.Boolean({description: 'Bật thì người lập biên bản không quyết định được trong cùng vòng. Mặc định tắt'}), publishedAt: Time, by: orNull(Ref)});
 
 const Sort = Type.Enum(['due', '-due', 'received', '-received', 'changed', '-changed'], {default: '-changed', description: 'Dấu trừ là giảm dần; hồ sơ không có hạn luôn ở cuối'});
 const CaseFilter = {status: opt(Type.Array(M.CaseState, {maxItems: 9})), sector: opt(M.Sector), unitId: opt(Uuid), handlerId: opt(Uuid), problemId: opt(Uuid), source: opt(Type.Enum(['portal', 'direct'])), urgent: opt(Type.Boolean()), overdue: opt(Type.Boolean()), receivedFrom: opt(Type.String({format: 'date'})), receivedTo: opt(Type.String({format: 'date'})), q: opt(Type.String({maxLength: 100, description: 'Tìm trong mã, tên, tác giả'}))};
@@ -59,12 +61,12 @@ const cmd = {method: 'POST', key: true, params: Id, status: 200} as const, onCas
 const get = {method: 'GET', status: 200} as const, make = {method: 'POST', key: true, status: 201} as const;
 
 export const STAFF = routes({
-  login: {method: 'POST', path: '/auth/login', summary: 'Đăng nhập', access: 'public', body: obj({email: M.Email, password: Type.String({maxLength: 200})}), response: StaffMe, status: 200},
+  login: {method: 'POST', path: '/auth/login', summary: 'Đăng nhập', access: 'public', body: obj({login: M.LoginName, password: Type.String({maxLength: 200})}), response: StaffMe, status: 200},
   startMfa: {method: 'POST', path: '/auth/mfa/enroll', summary: 'Lấy khóa để cài ứng dụng xác thực', access: 'pre_mfa', response: obj({secret: Type.String(), uri: Type.String()}), status: 200},
   confirmMfa: {method: 'POST', path: '/auth/mfa', summary: 'Xác nhận mã sáu số; lần đầu thì bật hai lớp', access: 'pre_mfa', body: obj({code: Type.String({pattern: '^\\d{6}$'})}), response: StaffMe, status: 200},
   logout: {method: 'POST', path: '/auth/logout', summary: 'Đăng xuất', access: 'pre_mfa', response: Empty, status: 204},
   acceptInvite: {method: 'POST', path: '/auth/invites/accept', summary: 'Nhận lời mời, đặt mật khẩu, khai tài khoản cổng', access: 'public', body: obj({token: Token, password: M.Password, portalEmail: orNull(M.Email)}), response: Empty, status: 204},
-  forgotPassword: {method: 'POST', path: '/auth/password/forgot', summary: 'Xin đặt lại mật khẩu; luôn trả 202', access: 'public', body: obj({email: M.Email}), response: Empty, status: 202},
+  forgotPassword: {method: 'POST', path: '/auth/password/forgot', summary: 'Xin đặt lại mật khẩu; luôn trả 202. Chuyên gia không có email thì nhờ cán bộ cấp lại', access: 'public', body: obj({email: M.Email}), response: Empty, status: 202},
   resetPassword: {method: 'POST', path: '/auth/password/reset', summary: 'Đặt lại mật khẩu', access: 'public', body: obj({token: Token, password: M.Password}), response: Empty, status: 204},
   getMe: {...get, path: '/me', summary: 'Tài khoản của tôi', access: 'pre_mfa', response: StaffMe},
   changePassword: {method: 'POST', path: '/me/password', summary: 'Đổi mật khẩu, đăng xuất nơi khác', access: 'me.update', body: obj({current: Type.String({maxLength: 200}), next: M.Password}), response: Empty, status: 204},
@@ -87,7 +89,7 @@ export const STAFF = routes({
 
   listCases: {...get, path: '/cases', summary: 'Hồ sơ', access: 'case.read', query: obj({...paging, ...CaseFilter, sort: opt(Sort)}), response: pageOf(CaseCard)},
   countCases: {...get, path: '/cases/counts', summary: 'Số hồ sơ theo trạng thái, cùng bộ lọc', access: 'case.read', query: obj(CaseFilter), response: obj({total: Count, overdue: Count, byStatus: Type.Array(obj({status: M.CaseState, count: Count, overdue: Count}))})},
-  createCase: {...make, path: '/cases', summary: 'Nhập hồ sơ nộp trực tiếp', access: 'case.create_direct', body: obj({problemId: orNull(Uuid), author: obj({name: line(), org: Type.String({maxLength: 200}), email: orNull(M.Email)}), content: M.CaseContent}), response: CaseDetail},
+  createCase: {...make, path: '/cases', summary: 'Nhập hồ sơ nộp trực tiếp', access: 'case.create_direct', body: obj({problemId: orNull(Uuid), author: obj({name: line(), org: Type.String({maxLength: 200}), email: orNull(M.Email), phone: orNull(M.Phone)}), content: M.CaseContent}), response: CaseDetail},
   getCase: {...get, path: '/cases/{id}', summary: 'Một hồ sơ', access: 'case.read', params: Id, response: CaseDetail},
   getCaseVersion: {...get, path: '/cases/{id}/versions/{n}', summary: 'Một phiên bản', access: 'case.read', params: obj({id: Uuid, n: Type.Integer({minimum: 1})}), response: obj({...M.VersionInfo.properties, content: orNull(M.CaseContent), files: Type.Array(M.FileInfo)})},
   addCaseVersion: {...onCase, path: '/cases/{id}/versions', summary: 'Nhập bản bổ sung của hồ sơ trực tiếp', access: 'case.add_direct_version', body: obj({...V, content: M.CaseContent})},
@@ -95,10 +97,10 @@ export const STAFF = routes({
   classifyCase: {...onCase, path: '/cases/{id}/classify', summary: 'Phân loại', access: 'case.classify', body: obj({...V, classes: M.Classes})},
   setHandler: {...onCase, path: '/cases/{id}/set-handler', summary: 'Giao cán bộ phụ trách', access: 'case.set_handler', body: obj({...V, handlerId: orNull(Uuid), urgent: Type.Boolean()})},
   extendDue: {...onCase, path: '/cases/{id}/extend-due', summary: 'Gia hạn', access: 'case.extend_due', body: obj({...V, days: Type.Integer({minimum: 1, maximum: 30}), reason: words})},
-  transferUnit: {...onCase, path: '/cases/{id}/transfer-unit', summary: 'Chuyển đơn vị quản lý', access: 'case.transfer_unit', body: obj({...V, unitId: Uuid, reason: words})},
+  transferUnit: {...onCase, path: '/cases/{id}/transfer-unit', summary: 'Chuyển đơn vị quản lý; người chuyển có thể không còn xem được nên chỉ trả ID', access: 'case.transfer_unit', minimal: true, response: Done, body: obj({...V, unitId: Uuid, reason: words})},
   requestSupplement: {...onCase, path: '/cases/{id}/request-supplement', summary: 'Yêu cầu bổ sung', access: 'case.request_supplement', body: obj({...V, message: words})},
   markEligible: {...onCase, path: '/cases/{id}/mark-eligible', summary: 'Xác nhận đủ điều kiện', access: 'case.mark_eligible', body: obj(V)},
-  closeCase: {...onCase, path: '/cases/{id}/close', summary: 'Kết thúc hồ sơ', access: 'case.close', body: Reason},
+  closeCase: {...onCase, path: '/cases/{id}/close', summary: 'Kết thúc hồ sơ; reason chỉ là null khi nội dung đã bị xóa', access: 'case.close', body: obj({...V, reason: orNull(words)})},
   reopenCase: {...onCase, path: '/cases/{id}/reopen', summary: 'Mở lại hồ sơ', access: 'case.reopen', body: Reason},
   listHandlers: {...get, path: '/handlers', summary: 'Cán bộ có thể giao phụ trách', access: 'case.set_handler', response: obj({items: Type.Array(Ref)})},
   listUnits: {...get, path: '/units', summary: 'Đơn vị, để lọc và chuyển hồ sơ', access: 'case.read', response: obj({items: Type.Array(Ref)})},
@@ -132,7 +134,7 @@ export const STAFF = routes({
   listMyAssignments: {...get, path: '/my/assignments', summary: 'Việc của tôi', access: 'assignment.read_own', query: obj({...paging, live: opt(Type.Boolean())}), response: pageOf(MyCard)},
   getMyAssignment: {...get, path: '/my/assignments/{id}', summary: 'Hồ sơ được giao và phiếu của tôi', access: 'assignment.read_own', params: Id, response: MyAssignment},
   acceptAssignment: {...cmd, path: '/my/assignments/{id}/accept', summary: 'Cam kết không xung đột và nhận chấm', access: 'assignment.accept', body: obj({...V, noConflict: Type.Literal(true)}), response: MyAssignment},
-  recuseAssignment: {...cmd, path: '/my/assignments/{id}/recuse', summary: 'Khai báo xung đột', access: 'assignment.recuse', body: Reason, response: obj({id: Uuid, state: Type.Literal('recused')})},
+  recuseAssignment: {...cmd, path: '/my/assignments/{id}/recuse', summary: 'Khai báo xung đột', access: 'assignment.recuse', minimal: true, body: Reason, response: Done},
   saveMyDraft: {method: 'PUT', path: '/my/assignments/{id}/draft', summary: 'Lưu nháp phiếu', access: 'review.draft', params: Id, body: obj({...V, ...Sheet}), response: MyAssignment, status: 200},
   submitMyReview: {...cmd, path: '/my/assignments/{id}/submit', summary: 'Nộp phiếu; không sửa được nữa', access: 'review.submit', body: obj({...V, scores: Type.Array(obj({criterion: Type.String(), score: Type.Integer({minimum: 0, maximum: 5}), reason: words}), {minItems: 1, maxItems: 20}), recommend: M.Outcome, comment: Type.String({maxLength: 5000})}), response: MyAssignment},
   downloadMyFile: {...get, path: '/my/files/{id}/content', summary: 'Tải tệp của hồ sơ được giao', access: 'assignment.read_own', download: true, params: Id, response: Binary},
@@ -145,13 +147,17 @@ export const STAFF = routes({
   updateExpert: {...onExpert, method: 'PUT', path: '/experts/{id}', summary: 'Sửa chuyên gia', access: 'expert.manage', body: obj({...V, ...ExpertInput})},
   pauseExpert: {...onExpert, path: '/experts/{id}/pause', summary: 'Tạm ngừng', access: 'expert.manage', body: Reason},
   resumeExpert: {...onExpert, path: '/experts/{id}/resume', summary: 'Mở lại', access: 'expert.manage', body: obj(V)},
-  inviteExpert: {...onExpert, path: '/experts/{id}/invite', summary: 'Gửi lời mời qua email; lời mời cũ hết hiệu lực', access: 'expert.invite', body: obj(V)},
+  createExpertAccount: {...cmd, path: '/experts/{id}/account', summary: 'Tạo tài khoản, trả mật khẩu một lần; tên đã có người dùng thì duplicate', access: 'expert.manage', body: obj({...V, login: M.LoginName}), response: Credentials},
+  reissueExpertPassword: {...cmd, path: '/experts/{id}/account/password', summary: 'Cấp lại mật khẩu; mật khẩu cũ và mọi phiên hết hiệu lực. login null là giữ tên cũ', access: 'expert.manage', body: obj({...V, login: orNull(M.LoginName)}), response: Credentials},
+  suspendExpertAccount: {...onExpert, path: '/experts/{id}/account/suspend', summary: 'Khóa tài khoản, kết thúc phiên', access: 'expert.manage', body: obj(V)},
+  restoreExpertAccount: {...onExpert, path: '/experts/{id}/account/restore', summary: 'Mở khóa tài khoản', access: 'expert.manage', body: obj(V)},
+  inviteExpert: {...onExpert, path: '/experts/{id}/invite', summary: 'Cách phụ, cho người tự làm được: gửi lời mời qua email; lời mời cũ hết hiệu lực', access: 'expert.invite', body: obj(V)},
   revokeExpertInvite: {...onExpert, path: '/experts/{id}/revoke-invite', summary: 'Thu hồi lời mời', access: 'expert.invite', body: obj(V)},
   unlinkExpert: {...onExpert, path: '/experts/{id}/unlink', summary: 'Gỡ tài khoản, kết thúc phiên', access: 'expert.invite', body: Reason},
 
   getRules: {...get, path: '/rules', summary: 'Bộ quy tắc đang dùng', access: 'rules.read', response: Rules},
   listRules: {...get, path: '/rules/history', summary: 'Các bộ quy tắc đã ban hành', access: 'rules.read', query: obj(paging), response: pageOf(Rules)},
-  publishRules: {...make, path: '/rules', summary: 'Ban hành bộ mới; tổng trọng số phải bằng 100', access: 'rules.publish', body: obj({basedOn: Type.Integer({minimum: 1, description: 'Số của bộ đang xem; đã có bộ mới hơn thì 409'}), criteria: Type.Array(Criterion, {minItems: 1, maxItems: 20}), minReviews: Type.Integer({minimum: 1, maximum: 10}), sla: Rules.properties.sla}), response: Rules},
+  publishRules: {...make, path: '/rules', summary: 'Ban hành bộ mới; tổng trọng số phải bằng 100', access: 'rules.publish', body: obj({basedOn: Type.Integer({minimum: 1, description: 'Số của bộ đang xem; đã có bộ mới hơn thì 409'}), criteria: Type.Array(Criterion, {minItems: 1, maxItems: 20}), minReviews: Type.Integer({minimum: 1, maximum: 10}), separateMinutesDecision: Type.Boolean(), sla: Rules.properties.sla}), response: Rules},
   getSummary: {...get, path: '/reports/summary', summary: 'Chỉ số điều hành theo kỳ', access: 'report.read', query: obj({from: opt(Type.String({format: 'date'})), to: opt(Type.String({format: 'date'})), unitId: opt(Uuid)}), response: obj({from: orNull(Type.String()), to: orNull(Type.String()), indicators: Type.Array(obj({id: Type.String(), group: Type.String(), label: Type.String(), value: orNull(Type.Number()), base: orNull(Type.Number()), unit: Type.String()}))})},
 
   listStaff: {...get, path: '/staff-accounts', summary: 'Tài khoản cán bộ', access: 'staff.read', query: obj({...paging, q: opt(Type.String({maxLength: 100})), role: opt(StaffRole), status: opt(StaffAccount.properties.status)}), response: pageOf(StaffAccount)},

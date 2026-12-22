@@ -1,6 +1,6 @@
 # Thiết kế backend mới (gói 1)
 
-Trạng thái: khung đã duyệt, đang kiểm lại phần sửa sau review. Bản chính của các bảng là dữ liệu: quyền theo vai trò ở [contracts/permissions.ts](contracts/permissions.ts), máy trạng thái ở [contracts/states.ts](contracts/states.ts), quyền bảng ở [db/grants.ts](db/grants.ts). In ra bằng `npm run print-design`.
+Trạng thái: đã duyệt; migration và khung đã viết theo bản này, đang chờ review mã và SQL. Bản chính của các bảng là dữ liệu: quyền theo vai trò ở [contracts/permissions.ts](contracts/permissions.ts), máy trạng thái ở [contracts/states.ts](contracts/states.ts), quyền bảng ở [db/grants.ts](db/grants.ts). In ra bằng `npm run print-design`.
 
 ## 1. Khung
 
@@ -15,7 +15,7 @@ Một mã nguồn, hai tiến trình, một PostgreSQL.
 | Việc nền (email, quét tệp, xóa nội dung) | chỉ xếp việc | xếp và chạy việc |
 
 - Hai tiến trình dùng hai tài khoản cơ sở dữ liệu khác nhau. `iw_portal` không có quyền đọc phiếu, biên bản, ghi chú nội bộ, tài khoản cán bộ, nên lỗi ở cổng không lộ được các phần này.
-- Hai chỗ cổng cần chạm phần thẩm định đi qua đối tượng hẹp do `iw_owner` sở hữu: hai view chỉ có lời nhắn, yêu cầu bổ sung và kết quả; hàm dừng vòng khi tác giả rút hồ sơ.
+- Hai chỗ cổng cần chạm phần thẩm định đi qua đối tượng hẹp do `iw_owner` sở hữu: ba view chỉ có lời nhắn, yêu cầu bổ sung (của hồ sơ, của bài toán) và kết quả; hàm dừng vòng khi tác giả rút hồ sơ.
 - Migration chạy bằng `iw_owner`, chủ của mọi bảng. Mật khẩu của tài khoản này không có trong môi trường của hai tiến trình. Hai tài khoản ứng dụng không có quyền DDL và không sở hữu gì.
 - Route khai trong `contracts/` kèm `app`; mỗi tiến trình chỉ đăng ký route của mình. Route của bên kia trả 404 như đường dẫn không có thật.
 - Bản chạy thử đặt ở môi trường riêng: cổng `https://dev-1p1i.prismate.online`, quản trị `https://dev-admin-1p1i.prismate.online`, sau tunnel, mỗi tiến trình một cổng trên 127.0.0.1. Địa chỉ lấy từ `PORTAL_URL`, `STAFF_URL`; `TRUST_PROXY` là số proxy đứng trước. Cơ sở dữ liệu bắt đầu trống, không chuyển dữ liệu hay phiên từ staging.
@@ -59,7 +59,8 @@ Cổng chỉ đọc `published_revision_id`, nên bản đang sửa không lộ 
 |---|---|---|
 | `cases` | S | `code` (cấp khi gửi lần đầu), `source`, `problem_id`, `org_unit_id`, `status`, `status_at`, `due_at`, `handler_id`, `urgent`, `current_version_id`, `current_round_id`, `closing_kind`, `erasing`, `content_erased_at` |
 | `case_drafts` | S | bản đang soạn: `content`; có `version` riêng |
-| `case_members` | S | `portal_account_id`, `email`, `name`, `role` (`lead`, `member`), `state` |
+| `case_draft_files` | S | tệp của bản đang soạn. Bỏ tệp khi soạn là bỏ dòng ở đây, không đụng tệp đã nộp |
+| `case_members` | S | `portal_account_id`, `email`, `name`, `role` (`lead`, `member`), `state` (`invited`, `active`, `removed`). Người bị gỡ vẫn còn dòng để kiểm xung đột |
 | `case_versions` | T | `case_id`, `n`, `submitted_at`, `submitted_by`, `rule_set_id` |
 | `case_version_content`, `case_version_members` | C | nội dung và danh sách tác giả của đúng phiên bản đó |
 | `case_version_files` | T | tệp của phiên bản, kèm `sha256` và `size` chép lại lúc gửi |
@@ -91,7 +92,7 @@ Quyền ghi bị chặn ở cơ sở dữ liệu, theo ma trận [db/grants.ts](
 
 - **Không thêm được vào bản đã nộp.** Bảng cha (`case_versions`, `reviews`, `minutes`, `decisions`, `audit_log`) ghi mã giao dịch đã tạo ra nó. Trigger chỉ nhận dòng con (nội dung, thành viên, tệp, điểm, chữ) khi cùng giao dịch đó. Mỗi dòng con có khóa duy nhất theo cha.
 - **Chữ gắn với bản ghi qua nhật ký.** Phiếu, biên bản, quyết định giữ `audit_id`; chữ của chúng là các dòng `case_texts` cùng `audit_id`. Không ai thêm được chữ vào một dòng nhật ký cũ.
-- **Không tráo được tệp.** Ứng dụng chỉ sửa được cột quét và cột xóa của `files`; `sha256`, `size`, `storage_key` cố định từ lúc thêm. Phiên bản chép lại `sha256` và khóa ngoại buộc hai nơi bằng nhau. Lúc tải về, nội dung lệch mã băm thì báo lỗi.
+- **Không tráo và không mất tệp đã nộp.** Cổng không sửa được `files`; cán bộ chỉ sửa được cột quét và cột xóa. Trigger từ chối đánh dấu xóa khi tệp đang được bản soạn, bản nộp hoặc phiếu giấy trỏ tới, trừ hàm xóa nội dung; và chỉ cho trỏ tới tệp còn sống, cùng hồ sơ, đã quét sạch (bản soạn được trỏ tới tệp chưa quét); `sha256`, `size`, `storage_key` cố định từ lúc thêm. Phiên bản chép lại `sha256` và khóa ngoại buộc hai nơi bằng nhau. Lúc tải về, nội dung lệch mã băm thì báo lỗi.
 - **Khóa ngoại** đều là `NO ACTION`, không có `CASCADE` hay `SET NULL`. Xóa hồ sơ chưa gửi đi qua hàm `discard_draft_case`, nên không bên nào có DELETE trên `cases`.
 - **Hàm của chủ bảng** có `search_path` cố định, bị thu quyền gọi của `PUBLIC` rồi cấp riêng từng bên.
 - **Ràng buộc sống**: một vòng `open` hoặc `minuted` cho mỗi hồ sơ; một phân công chưa thu hồi, chưa khai xung đột cho mỗi chuyên gia trong mỗi vòng.
@@ -106,19 +107,19 @@ Thứ tự khóa luôn là hồ sơ, rồi vòng, rồi phân công. Mọi lện
 
 **Xóa nội dung khi tác giả xóa tài khoản**:
 
-1. Cổng gọi `request_erasure`: ghi yêu cầu, khóa tài khoản, kết thúc phiên, đặt `erasing` cho mọi hồ sơ, bài toán của người đó. Từ lúc này lệnh trên hồ sơ bị từ chối, và trigger không nhận thêm chữ. Bên cán bộ không gọi được hàm này.
+1. Cổng gọi `request_erasure`: ghi yêu cầu, khóa tài khoản, kết thúc phiên, đặt `erasing` cho hồ sơ mình đứng tên và bài toán mình đề xuất. Từ lúc này lệnh trên các bản ghi đó bị từ chối, và trigger không nhận thêm chữ. Hồ sơ mà người đó chỉ là thành viên không bị khóa. Bên cán bộ không gọi được hàm này.
 2. Việc nền ở tiến trình cán bộ gọi `erase_account(request_id)`. Hàm chỉ nhận yêu cầu có thật và chưa chạy. Như vậy không bên nào tự mình xóa được.
-3. Hàm xóa trong một giao dịch, theo bảng dưới, rồi ghi `erasure_log`. Tệp trong kho được xóa ở việc nền kế tiếp, có thử lại.
+3. Hàm ghi trước mọi cặp trùng email giữa người này và cán bộ, chuyên gia vào `staff_portal_links`, rồi xóa trong một giao dịch theo bảng dưới, bỏ cờ `erasing` và ghi `erasure_log`. Tệp trong kho được xóa ở việc nền kế tiếp, có thử lại.
 
 | Phần | Xử lý |
 |---|---|
 | Hồ sơ mình đứng tên | xóa mọi dòng bảng C của mọi phiên bản và vòng, bản soạn, nháp phiếu, phân loại, thành viên, tên tệp; giữ mã, mốc giờ, điểm, khuyến nghị, kết quả, số văn bản |
-| Đã có kết quả | giữ trạng thái |
+| Đã có kết quả | giữ trạng thái; lệnh duy nhất còn dùng được là `case.close`, gửi `reason: null` vì hồ sơ không nhận thêm chữ (`ERASED_CASE_ACTIONS`) |
 | Chưa có kết quả | thành `closed` với `author_left`, vòng thành `void`, phân công thành `withdrawn` |
 | Mở lại, vòng trước đã có quyết định | vòng đã quyết định giữ điểm và kết quả; vòng đang mở thành `void`; hồ sơ thành `closed`; nội dung của mọi vòng đều xóa |
 | Chưa từng gửi | xóa hẳn |
 | Hồ sơ mình chỉ là thành viên | xóa tên, email của mình ở mọi phiên bản; nội dung hồ sơ giữ nguyên |
-| Bài toán đã công bố | giữ bản công khai; xóa đơn vị, liên hệ, các bản sửa khác và mọi chữ trao đổi |
+| Bài toán đã công bố | giữ bản công khai; xóa đơn vị, liên hệ, các bản sửa khác và mọi chữ trao đổi; sau đó vẫn nhận phản hồi và đóng với lý do như thường |
 | Bài toán chưa công bố | xóa nội dung, thành `closed` |
 | Tài khoản | xóa tên, email, đơn vị, mật khẩu, phiên, mã, thông báo, khóa chống gửi lặp; giữ ID để khóa ngoại và liên kết xung đột còn đúng |
 
@@ -138,6 +139,12 @@ Bản sao lưu vẫn còn nội dung cho tới khi hết hạn giữ; thời h�
 
 Máy chủ không tự biết hai tài khoản khác email là một người. Vì vậy cán bộ và chuyên gia khai tài khoản cổng của mình (nếu có) khi nhận lời mời; chuyên gia còn cam kết không xung đột ở mỗi phân công. Phát hiện sau khi đã nộp thì điều phối viên loại phiếu đó.
 
+Dấu cùng một người không mất khi email mất: xóa tài khoản cổng hoặc đổi email bên làm việc đều ghi cặp trùng vào `staff_portal_links` trước. Còn một chỗ hở: chuyên gia được thêm **sau khi** tác giả đã xóa tài khoản thì không còn email để so, chỉ còn lời khai của họ.
+
+Chuyên gia được giao đúng hồ sơ của mình thấy một dòng rút gọn (`own: true`, không mã, không tên), đủ để khai xung đột.
+
+Lập biên bản xong mà không còn ai quyết định được thì hồ sơ kẹt. `minutes.create` hỏi hàm `deciders` trước; danh sách rỗng thì trả `rule_failed` với mã `no_decider_left`, và người khác phải lập biên bản.
+
 ## 5. Hợp đồng API
 
 Gốc `/api/v1`, JSON, UTF-8. OpenAPI sinh từ `contracts/`, một bản cho mỗi tiến trình, lưu trong repo; test báo lỗi khi bản lưu khác bản sinh ra.
@@ -145,7 +152,7 @@ Gốc `/api/v1`, JSON, UTF-8. OpenAPI sinh từ `contracts/`, một bản cho m�
 **Đọc và ghi**
 - Lệnh nghiệp vụ là `POST /<bản ghi>/{id}/<lệnh>`, trả bản ghi mới. Sửa bản đang soạn là `PUT`.
 - Bản ghi sửa được trả `version`. Lệnh trên bản ghi đã có phải gửi `version`; lệch thì 409 `version_conflict` kèm `currentVersion`. Lệnh thẩm định dùng `version` của vòng, nên ghi chú hay đổi người phụ trách không làm hỏng việc lập biên bản.
-- Mọi lệnh tạo và chuyển trạng thái phải có `Idempotency-Key` (8–100 ký tự). Gửi lại cùng khóa, cùng nội dung thì nhận lại bản ghi đó mà không chạy lệnh lần hai; khác nội dung thì 422 `idempotency_mismatch`. Khóa gắn với tài khoản, ghi cùng giao dịch với lệnh và chỉ lưu ID bản ghi kết quả. Máy chủ tra khóa trước khi so `version`, nên gửi lại sau khi đã thành công không bị 409; phạm vi được kiểm lại rồi mới trả bản ghi ở trạng thái hiện tại. Đăng ký, đăng nhập và lưu nháp không dùng khóa.
+- Mọi lệnh tạo và chuyển trạng thái phải có `Idempotency-Key` (8–100 ký tự). Gửi lại cùng khóa, cùng nội dung thì nhận lại bản ghi đó mà không chạy lệnh lần hai; khác nội dung thì 422 `idempotency_mismatch`. Khóa gắn với tài khoản, ghi cùng giao dịch với lệnh và chỉ lưu ID bản ghi kết quả. Máy chủ tra khóa trước khi so `version`, nên gửi lại sau khi đã thành công không bị 409; phạm vi được kiểm lại rồi mới trả bản ghi ở trạng thái hiện tại. Ba lệnh làm người gọi mất quyền xem (khai xung đột, chuyển đơn vị, xóa bản nháp) chỉ trả ID hoặc rỗng, gửi lại cũng nhận đúng như vậy thay vì 404 (`minimal` trong hợp đồng). Hai yêu cầu cùng khóa gửi cùng lúc thì yêu cầu sau chờ tối đa 2 giây rồi nhận `idempotency_in_progress`. Đăng ký, đăng nhập và lưu nháp không dùng khóa.
 - Danh sách: `?limit=` (mặc định 25, tối đa 100) và `?cursor=`, trả `{items, nextCursor}`. Con trỏ không đọc được, gắn với bộ lọc; đổi bộ lọc mà giữ con trỏ thì 400 `cursor_invalid`. Số đếm có đường riêng.
 - Trang gửi ID tài khoản đang hiện trong `X-Account`: bắt buộc với yêu cầu ghi khi đã đăng nhập, kiểm ở mọi yêu cầu có gửi. Lệch với phiên thì 409 `account_changed`.
 - Yêu cầu khác `GET` phải có `Origin` đúng địa chỉ của tiến trình; thiếu cũng bị từ chối. `Host` lạ nhận 421, trừ `/healthz`.
@@ -194,7 +201,7 @@ Tác giả thấy: trạng thái, hạn, yêu cầu bổ sung, kết quả, lờ
 | Tệp, thông báo | `GET /files/{id}/content`, `/reviews/{id}/paper`; `GET /notifications`; `POST /notifications/read` |
 | Hệ thống | `GET, POST /staff-accounts`; `POST /staff-accounts/{id}/roles`, `/suspend`, `/restore`, `/reset-mfa`; `GET, POST /org-units`; `PUT /org-units/{id}`; `GET /audit`, `/reports/summary` |
 
-**Chuyên gia** (cùng tiến trình cán bộ, nhóm route riêng): `GET /my/assignments`, `/my/assignments/{id}`; `PUT /my/assignments/{id}/draft`; `POST /my/assignments/{id}/accept`, `/recuse`, `/submit`; `POST /my/availability`; `GET /my/files/{id}/content`. Thông báo dùng chung route với cán bộ. Dữ liệu trả về là đúng phiên bản được giao, không có email tác giả, phiếu hay số lượng người cùng chấm, ghi chú, biên bản.
+**Chuyên gia** (cùng tiến trình cán bộ, nhóm route riêng): `GET /my/assignments`, `/my/assignments/{id}`; `PUT /my/assignments/{id}/draft`; `POST /my/assignments/{id}/accept`, `/recuse`, `/submit`; `POST /my/availability`; `GET /my/files/{id}/content`. Thông báo dùng chung route với cán bộ. Đã nộp mà vòng còn mở thì vẫn xem được phiếu của mình và bản hồ sơ được giao, chỉ đọc. Dữ liệu trả về là đúng phiên bản được giao, không có email tác giả, phiếu hay số lượng người cùng chấm, ghi chú, biên bản.
 
 ## 6. Khác với staging
 
