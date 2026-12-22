@@ -266,7 +266,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 160,
-            "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+            "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
            },
            {
             "type": "null"
@@ -1751,12 +1751,12 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "contact": {
           "type": "string",
           "maxLength": 300,
-          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "sector": {
           "enum": [
@@ -2062,12 +2062,12 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "contact": {
           "type": "string",
           "maxLength": 300,
-          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "sector": {
           "enum": [
@@ -2278,6 +2278,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
           "description": "Ít nhất 10 ký tự"
          }
         },
@@ -2771,6 +2772,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
           "description": "Ít nhất 10 ký tự"
          }
         },
@@ -2940,6 +2942,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
           "description": "Ít nhất 10 ký tự"
          }
         },
@@ -3276,6 +3279,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
           "description": "Ít nhất 10 ký tự"
          }
         },
@@ -3904,12 +3908,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+            "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
            },
            "org": {
             "type": "string",
             "maxLength": 200,
-            "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+            "pattern": "^[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
            },
            "email": {
             "anyOf": [
@@ -5293,6 +5297,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
           "description": "Ít nhất 10 ký tự"
          }
         },
@@ -5467,6 +5472,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
           "description": "Ít nhất 10 ký tự"
          }
         },
@@ -5646,6 +5652,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
           "description": "Ít nhất 10 ký tự"
          }
         },
@@ -5979,6 +5986,7 @@
             "type": "string",
             "minLength": 10,
             "maxLength": 5000,
+            "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
             "description": "Ít nhất 10 ký tự"
            },
            {
@@ -6153,6 +6161,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
           "description": "Ít nhất 10 ký tự"
          }
         },
@@ -6623,7 +6632,8 @@
          "text": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 5000
+          "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
          }
         },
         "additionalProperties": false
@@ -7025,7 +7035,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 100,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "date": {
           "type": "string",
@@ -7033,7 +7043,8 @@
          },
          "note": {
           "type": "string",
-          "maxLength": 5000
+          "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
          },
          "replacesId": {
           "anyOf": [
@@ -7216,7 +7227,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 100,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "date": {
           "type": "string",
@@ -7224,7 +7235,8 @@
          },
          "note": {
           "type": "string",
-          "maxLength": 5000
+          "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
          },
          "replacesId": {
           "anyOf": [
@@ -7586,6 +7598,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
           "description": "Ít nhất 10 ký tự"
          }
         },
@@ -7755,6 +7768,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
           "description": "Ít nhất 10 ký tự"
          }
         },
@@ -8755,6 +8769,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
           "description": "Ít nhất 10 ký tự"
          }
         },
@@ -9236,6 +9251,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
           "description": "Ít nhất 10 ký tự"
          }
         },
@@ -9518,6 +9534,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
           "description": "Ít nhất 10 ký tự"
          },
          "recommend": {
@@ -9695,6 +9712,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
           "description": "Ít nhất 10 ký tự"
          },
          "minutesId": {
@@ -9883,17 +9901,20 @@
          },
          "ref": {
           "type": "string",
-          "maxLength": 100
+          "maxLength": 100,
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "reason": {
           "type": "string",
           "minLength": 10,
           "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
           "description": "Ít nhất 10 ký tự"
          },
          "authorNote": {
           "type": "string",
-          "maxLength": 5000
+          "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
          }
         },
         "additionalProperties": false
@@ -10062,17 +10083,20 @@
          },
          "ref": {
           "type": "string",
-          "maxLength": 100
+          "maxLength": 100,
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "reason": {
           "type": "string",
           "minLength": 10,
           "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
           "description": "Ít nhất 10 ký tự"
          },
          "authorNote": {
           "type": "string",
-          "maxLength": 5000
+          "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
          }
         },
         "additionalProperties": false
@@ -10701,6 +10725,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
           "description": "Ít nhất 10 ký tự"
          }
         },
@@ -10895,7 +10920,8 @@
             },
             "reason": {
              "type": "string",
-             "maxLength": 5000
+             "maxLength": 5000,
+             "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
             }
            },
            "additionalProperties": false
@@ -10918,7 +10944,8 @@
          },
          "comment": {
           "type": "string",
-          "maxLength": 5000
+          "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
          }
         },
         "additionalProperties": false
@@ -11119,6 +11146,7 @@
              "type": "string",
              "minLength": 10,
              "maxLength": 5000,
+             "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
              "description": "Ít nhất 10 ký tự"
             }
            },
@@ -11136,7 +11164,8 @@
          },
          "comment": {
           "type": "string",
-          "maxLength": 5000
+          "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
          }
         },
         "additionalProperties": false
@@ -11403,7 +11432,8 @@
          },
          "reason": {
           "type": "string",
-          "maxLength": 500
+          "maxLength": 500,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
          }
         },
         "additionalProperties": false
@@ -11779,22 +11809,22 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 160,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "title": {
           "type": "string",
           "maxLength": 160,
-          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "org": {
           "type": "string",
           "maxLength": 160,
-          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "field": {
           "type": "string",
           "maxLength": 160,
-          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "sectors": {
           "type": "array",
@@ -12115,22 +12145,22 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 160,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "title": {
           "type": "string",
           "maxLength": 160,
-          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "org": {
           "type": "string",
           "maxLength": 160,
-          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "field": {
           "type": "string",
           "maxLength": 160,
-          "pattern": "^[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "sectors": {
           "type": "array",
@@ -12352,6 +12382,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
           "description": "Ít nhất 10 ký tự"
          }
         },
@@ -13736,6 +13767,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$",
           "description": "Ít nhất 10 ký tự"
          }
         },
@@ -14602,7 +14634,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "kind": {
           "enum": [
@@ -15584,7 +15616,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "kind": {
           "enum": [
@@ -15762,7 +15794,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+          "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
          },
          "active": {
           "type": "boolean"
@@ -16198,7 +16230,7 @@
        "type": "string",
        "minLength": 1,
        "maxLength": 200,
-       "pattern": "^(?=.*\\S)[^\\p{Cc}\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]*$"
+       "pattern": "^(?=.*\\S)[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]*$"
       }
      },
      {
@@ -16616,7 +16648,7 @@
   "/notifications": {
    "get": {
     "operationId": "listNotifications",
-    "summary": "Thông báo",
+    "summary": "Thông báo. Chuyên gia chỉ nhận assignment.create và assignment.withdraw của chính mình, caseId là null",
     "description": "Ai gọi được: Điều phối viên, Người có thẩm quyền, Chuyên gia, Quản trị kỹ thuật.",
     "x-permission": "me.notifications",
     "parameters": [
@@ -17207,55 +17239,68 @@
     "properties": {
      "title": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 300,
+      "pattern": "^[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
      },
      "problem": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 20000,
+      "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
      },
      "solution": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 20000,
+      "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
      },
      "users": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 20000,
+      "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
      },
      "assumptions": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 20000,
+      "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
      },
      "evidence": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 20000,
+      "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
      },
      "risks": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 20000,
+      "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
      },
      "outcome": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 20000,
+      "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
      },
      "milestones": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 20000,
+      "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
      },
      "resources": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 20000,
+      "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
      },
      "deliverables": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 20000,
+      "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
      },
      "tests": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 20000,
+      "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
      },
      "links": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 20000,
+      "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
      }
     },
     "additionalProperties": false
@@ -17939,11 +17984,12 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 100,
-      "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\u2028\\u2029\\p{Default_Ignorable_Code_Point}]*$"
+      "pattern": "^(?=.*[\\p{L}\\p{N}])[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
      },
      "description": {
       "type": "string",
-      "maxLength": 500
+      "maxLength": 500,
+      "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
      },
      "weight": {
       "type": "integer",
@@ -18585,7 +18631,8 @@
             },
             "reason": {
              "type": "string",
-             "maxLength": 5000
+             "maxLength": 5000,
+             "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
             }
            },
            "additionalProperties": false
@@ -18608,7 +18655,8 @@
          },
          "comment": {
           "type": "string",
-          "maxLength": 5000
+          "maxLength": 5000,
+          "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
          },
          "savedAt": {
           "type": "string",
@@ -18858,31 +18906,38 @@
     "properties": {
      "title": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 300,
+      "pattern": "^[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u2800]*$"
      },
      "summary": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 20000,
+      "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
      },
      "beneficiary": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 20000,
+      "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
      },
      "kpi": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 20000,
+      "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
      },
      "data": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 20000,
+      "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
      },
      "need": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 20000,
+      "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
      },
      "criteria": {
       "type": "string",
-      "maxLength": 20000
+      "maxLength": 20000,
+      "pattern": "^[^\\u0000\\p{Cs}\\u202a-\\u202e\\u2066-\\u2069]*$"
      }
     },
     "additionalProperties": false
@@ -19613,7 +19668,8 @@
        {
         "type": "null"
        }
-      ]
+      ],
+      "description": "Người ban hành. Chuyên gia luôn nhận null"
      }
     },
     "additionalProperties": false

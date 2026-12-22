@@ -44,6 +44,7 @@ Cả hai lệnh từ chối chạy trừ khi `APP_ENV=dev` **và** `STAFF_URL` l
 | Nhận tệp | hàm xử lý nhận `body` là `{key, size, sha256}`, tệp đã nằm trong kho; chỉ cần thêm dòng vào `files` |
 | Băm mật khẩu, việc chậm khác | bọc bằng `staged(ROUTE, chuẩn bị, xử lý)` ở [core/run.ts](core/run.ts): bước chuẩn bị chạy trước khi mở giao dịch, bước xử lý phải đọc lại những gì đã dựa vào. Đăng nhập của cổng cũng viết theo `login` ở [modules/accounts/staff.ts](modules/accounts/staff.ts): đọc giới hạn thử sai trong hàm đưa cho `checkPassword`, đếm theo tài khoản khi đã tìm thấy và theo `addressKey(ip)` |
 | Lệnh có căn cứ là bản ghi con | `sameBasis` ở [core/allowed.ts](core/allowed.ts), ngay sau `sameVersion` |
+| Thông báo cho chuyên gia | chỉ dùng sự kiện trong `EXPERT_EVENTS` ở [contracts/staff/notifications.ts](contracts/staff/notifications.ts), chỉ về phân công của chính người đó |
 | Tài khoản | [modules/accounts/](modules/accounts/). Mọi lần đặt mật khẩu đi qua `setPassword`. Nhận lời mời, quên mật khẩu, gỡ tài khoản, hai lớp chưa viết |
 | Nộp phiếu | ghi `session_id` của phiên đang dùng vào `reviews`; trigger lo phần còn lại |
 | Quyết định | cùng người lập biên bản thì `audit` phải có `fields: ['same_person']`; bộ quy tắc của vòng bật `separate_minutes_decision` thì trả `rule_failed` |
@@ -56,6 +57,8 @@ Cả hai lệnh từ chối chạy trừ khi `APP_ENV=dev` **và** `STAFF_URL` l
 | Xung đột ở `*.openapi.json` khi gộp nhánh | đừng sửa tay: gộp xong các tệp `.ts` thì chạy `npm run openapi`, tệp được ghi lại toàn bộ |
 
 OpenAPI ghi các mã lỗi có thể nhận theo từng route, suy ở `errorsOf` ([contracts/errors.ts](contracts/errors.ts)); test API giả báo khi một lỗi thật không có trong danh sách.
+
+**Ô một dòng ở giao diện.** Máy chủ từ chối ký tự vô hình trong tên và các ô một dòng. Trang phải bỏ chúng **lúc gửi**, không bỏ trong lúc gõ: có bộ gõ tiếng Việt chèn tạm một ký tự vô hình rồi tự xóa, bỏ sớm có thể làm mất chữ thật. Ở ô nhiều dòng chỉ cần bỏ ký tự ép chiều chữ (U+202A–202E, U+2066–2069). Máy chủ tự đưa chữ về dạng NFC, nên chữ đọc lại có thể khác từng byte với chữ đã gửi.
 
 Test báo lỗi khi tệp sinh ra cũ, bảng chưa khai quyền hoặc cột chưa xếp loại.
 
