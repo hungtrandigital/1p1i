@@ -27,7 +27,7 @@ export function CasesPage() {
   const units = useLoad(me.unit?.seesAll ? 'units' : null, signal => api.get('/units', {signal})), handlers = useLoad(can('case.set_handler') ? 'handlers' : null, signal => api.get('/handlers', {signal}));
   const count = (s: Filters['status']) => s === '' ? counts.data?.total : s === 'mine' ? counts.data?.byStatus.filter(x => my.includes(x.status)).reduce((n, x) => n + x.count, 0) : counts.data?.byStatus.find(x => x.status === s)?.count, sum = (of: Status[]) => all.data && all.data.byStatus.filter(x => of.includes(x.status)).reduce((n, x) => n + x.count, 0);
   const narrowed = key !== '{}' || f.status !== '', total = count(f.status), chosen = Object.keys(JSON.parse(key) as object).filter(k => k !== 'q').length + Number(f.status !== '');
-  const states: [Filters['status'], string][] = [['', 'Tất cả'], ...(my.length ? [['mine', 'Việc của tôi'] as ['mine', string]] : []), ...LISTED.map((s): [Status, string] => [s, STATUS[s]])];
+  const states: [Filters['status'], string][] = [['', 'Tất cả'], ...(my.length ? [['mine', 'Bước tôi xử lý'] as ['mine', string]] : []), ...LISTED.map((s): [Status, string] => [s, STATUS[s]])];
   /* Bấm "Xem thêm" thì đưa con trỏ tới dòng mới đầu tiên. */
   const body = useRef<HTMLTableSectionElement>(null), next = async () => { const from = list.data?.items.length ?? 0; await list.next(); requestAnimationFrame(() => body.current?.rows[from]?.querySelector('a')?.focus()); };
   return <>
@@ -57,6 +57,6 @@ export function CasesPage() {
         <tbody ref={body}>{list.data.items.map(c => <tr key={c.id}><td><a href={'#case/' + c.id}>{c.title ?? 'Nội dung đã xóa'}</a><small>{c.code}{c.author.name && ' · ' + c.author.name}</small></td>
           <td className="wide">{c.problem ? <span className="code" title={c.problem.title ?? undefined}>{c.problem.code}</span> : <span className="muted">Tự đề xuất</span>}</td><td className="wide">{c.sector ? DIMS.sector.items[c.sector] : <span className="muted">Chưa phân loại</span>}</td>
           <td className="wide"><span>{c.handler?.name ?? <span className="muted">Chưa giao</span>}{c.urgent && <> <Tag tone="red">Ưu tiên</Tag></>}</span></td><td className="wide">{day(c.receivedAt)}</td><td><span><Tag tone={TONE[c.status]}>{STATUS[c.status]}</Tag>{c.urgent && <span className="narrow"> <Tag tone="red">Ưu tiên</Tag></span>}</span></td>
-          <td className={c.dueAt ? undefined : 'wide'}>{c.dueAt ? <span><Due at={c.dueAt} overdue={c.overdue} /></span> : <span className="muted">Không đặt hạn</span>}</td><td className={todo(c.status, can) ? 'todo' : 'wide'}>{todo(c.status, can) || <span className="muted">Không có</span>}</td></tr>)}</tbody></table></div><More list={{...list, next: () => void next()}} /></div>)}
+          <td className={c.dueAt ? undefined : 'wide'}>{c.dueAt ? <span><Due at={c.dueAt} overdue={c.overdue} /></span> : <span className="muted">Không đặt hạn</span>}</td><td className={todo(c.status, can, c.source) ? 'todo' : 'wide'}>{todo(c.status, can, c.source) || <span className="muted">Không có</span>}</td></tr>)}</tbody></table></div><More list={{...list, next: () => void next()}} /></div>)}
   </>;
 }

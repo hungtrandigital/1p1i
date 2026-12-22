@@ -26,11 +26,14 @@ export function steps(c: Pick<CaseDetail, 'status' | 'classes' | 'round' | 'deci
 }
 
 /* Việc tiếp theo của người đang xem ở một dòng danh sách. "Đang thẩm định" chưa biết được đã có biên bản hay chưa, vì danh sách của máy chủ chưa có thông tin đó. */
-export function todo(status: Status, can: (action: string) => boolean): string {
-  const next: Partial<Record<Status, [string, string]>> = {received: ['case.start_review', 'Bắt đầu rà soát'], review: ['case.mark_eligible', 'Rà soát, phân loại'], eligible: ['assignment.create', 'Phân công chuyên gia'], evaluating: ['decision.create', 'Quyết định khi có biên bản'], decided: ['follow.start', 'Chuyển bước sau kết quả']};
+export function todo(status: Status, can: (action: string) => boolean, source?: CaseCard['source']): string {
+  if (status === 'supplement') return source === 'direct' && can('case.add_direct_version') ? 'Nhập bản bổ sung' : '';
+  if (status === 'evaluating') return can('minutes.create') ? can('decision.create') ? 'Theo dõi phiếu, lập biên bản, quyết định' : 'Theo dõi phiếu, lập biên bản' : can('decision.create') ? 'Quyết định khi có biên bản' : '';
+  const next: Partial<Record<Status, [string, string]>> = {received: ['case.start_review', 'Bắt đầu rà soát'], review: ['case.mark_eligible', 'Rà soát, phân loại'], eligible: ['assignment.create', 'Phân công chuyên gia'], decided: ['follow.start', 'Chuyển bước sau kết quả']};
   const [action, text] = next[status] ?? ['', '']; return action && can(action) ? text : '';
 }
 
+/* Các bước mà tài khoản này có phần việc, không phải danh sách việc đang chờ đúng người đó: danh sách của máy chủ chưa đủ thông tin để nói chắc. */
 export const mine = (can: (action: string) => boolean): Status[] => LISTED.filter(s => todo(s, can));
 
 /* Phân công còn hiệu lực, và còn thiếu bao nhiêu phiếu. */
