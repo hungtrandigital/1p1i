@@ -47,8 +47,15 @@ Mở http://localhost:8137/. Dữ liệu nằm ở `data/innovationworks.db`. Đ
 
 - Máy chủ chọn trang theo `Host`, nên proxy phải giữ nguyên `Host` của cả hai tên. Tên lạ nhận 421, riêng `/healthz` trả lời ở mọi tên.
 - Mỗi địa chỉ có phiên và cookie riêng. Phiên quản trị dài 12 giờ, nằm ở bảng `staff_sessions`.
+- Đăng xuất xóa sạch mọi tab quản trị, kể cả phần chữ đang chờ sao lại sau khi bị gỡ quyền. Đây là lựa chọn có chủ ý: chữ chấm có thể chứa nội dung hồ sơ, không để lại trên máy dùng chung.
 - Đường API mới phải được thêm vào `PORTAL_API` hoặc `STAFF_API` trong `server/server.js`, nếu không thì trả 404 khi đã tách.
 - Thử trên máy: `SITE_URL=http://portal.localhost:8137 STAFF_URL=http://staff.localhost:8137`.
+
+### Đổi tên miền của cổng
+
+Đặt `OLD_SITE_URL` là địa chỉ cổng cũ (cùng dạng với `SITE_URL`) để link đã gửi vẫn dùng được. Ở địa chỉ cũ, máy chủ chuyển hướng 302 sang địa chỉ mới và giữ đường dẫn, query: trang thường sang `SITE_URL`, `admin*` sang `STAFF_URL` nếu có. Phần sau dấu # do trình duyệt tự giữ. API và mọi yêu cầu gửi dữ liệu ở địa chỉ cũ nhận 410 `moved`. Bỏ trống thì không có gì thay đổi; sai dạng hoặc trùng hai địa chỉ kia thì máy chủ không khởi động.
+
+Đổi tên miền thì mọi người đăng nhập lại. Bản nháp của khách, phần chưa đồng bộ và dữ liệu quản trị cũ nằm trong trình duyệt ở lại tên miền cũ, không tự chuyển sang.
 
 ## Đưa vào repo / deploy
 

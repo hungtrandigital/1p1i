@@ -44,20 +44,28 @@ const STAFF_FILES = new Set(['admin.html', 'admin.js', 'admin-core.js', 'admin.c
 /* Trả null khi không đặt STAFF_URL: mọi thứ chạy chung một địa chỉ như trước. Khai sai thì không khởi động. */
 function readSites(siteUrl, staffUrl) {
   if (!staffUrl) return null;
-  const [portal, staff] = [['SITE_URL', siteUrl], ['STAFF_URL', staffUrl]].map(([name, v]) => {
-    let u; try { u = new URL(v); } catch { }
-    const local = u && /^(localhost|127\.0\.0\.1|.+\.localhost)$/.test(u.hostname);
-    if (!u || u.origin !== v || u.hostname.endsWith('.') || !(u.protocol === 'https:' || u.protocol === 'http:' && local)) throw new Error(name + ' phải có dạng https://ten-mien, không có / cuối. Đang là: ' + (v || '(trống)'));
-    return {origin: u.origin, host: u.host, port: u.protocol === 'https:' ? ':443' : ':80'};
-  });
+  const portal = readSite('SITE_URL', siteUrl), staff = readSite('STAFF_URL', staffUrl);
   if (portal.host === staff.host) throw new Error('STAFF_URL phải khác SITE_URL');
   return {portal, staff};
+}
+/* Địa chỉ cổng trước khi đổi tên (OLD_SITE_URL): chỉ chuyển người xem sang địa chỉ mới. Dùng được cả khi không đặt STAFF_URL. */
+function readOld(oldUrl, siteUrl, sites) {
+  if (!oldUrl) return null;
+  const old = readSite('OLD_SITE_URL', oldUrl), portal = readSite('SITE_URL', siteUrl), staff = sites?.staff || portal;
+  if ([portal.host, staff.host].includes(old.host)) throw new Error('OLD_SITE_URL phải khác SITE_URL và STAFF_URL');
+  return {...old, portal: portal.origin, staff: staff.origin};
+}
+function readSite(name, v) {
+  let u; try { u = new URL(v); } catch { }
+  const local = u && /^(localhost|127\.0\.0\.1|.+\.localhost)$/.test(u.hostname);
+  if (!u || u.origin !== v || u.hostname.endsWith('.') || !(u.protocol === 'https:' || u.protocol === 'http:' && local)) throw new Error(name + ' phải có dạng https://ten-mien, không có / cuối. Đang là: ' + (v || '(trống)'));
+  return {origin: u.origin, host: u.host, port: u.protocol === 'https:' ? ':443' : ':80'};
 }
 
 /* Không có PUT /state: cổng tự gửi bản nháp trên máy lên tài khoản, mà tài khoản xem thử thì ai cũng mở được. */
 const DEMO_API = new Set(['POST /lang', 'GET /state', 'POST /credits/visit', 'POST /credits/spend', 'POST /credits/topup']);
-function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustProxy = false, adminOpen = false, demoEmail = '', demoPassword = '', siteUrl = '', staffUrl = '', now}) {
-  const sites = readSites(siteUrl, staffUrl);
+function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustProxy = false, adminOpen = false, demoEmail = '', demoPassword = '', siteUrl = '', staffUrl = '', oldUrl = '', now}) {
+  const sites = readSites(siteUrl, staffUrl), old = readOld(oldUrl, siteUrl, sites);
   const accounts = createAccounts(dbFile, {now, demoEmail: demoPassword && demoEmail, split: !!sites}), limit = limiter(), cache = new Map(); accounts.catchUp();
   // Tài khoản xem thử: ai cũng đọc được mật khẩu, nên không cho đổi, đặt lại hay xóa qua web. Lệnh reset trong cli.js vẫn dùng được.
   const demo = demoEmail && demoPassword ? {email: demoEmail, password: demoPassword} : null, isDemo = email => !!demo && normEmail(email) === normEmail(demo.email);
@@ -65,10 +73,8 @@ function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustP
   const staffCookieOf = req => /(?:^|;\s*)__Host-iw_staff=([\w-]+)/.exec(req.headers.cookie || '')?.[1];
   const staffCookie = (value, age) => `__Host-iw_staff=${value}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${age}`;
   /* Chỉ tin Host. undefined: tên lạ. */
-  function siteOf(req) {
-    const host = String(req.headers.host || '').toLowerCase();
-    return ['portal', 'staff'].find(k => host === sites[k].host || host === sites[k].host + sites[k].port);
-  }
+  const isAt = (req, site) => { const host = String(req.headers.host || '').toLowerCase(); return host === site.host || host === site.host + site.port; };
+  const siteOf = req => ['portal', 'staff'].find(k => isAt(req, sites[k]));
   const ipOf = req => (trustProxy && req.headers['cf-connecting-ip']) || req.socket.remoteAddress;
   const secure = req => trustProxy && req.headers['x-forwarded-proto'] === 'https';
   const cookie = (req, value, age) => `iw_session=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}` + (secure(req) ? '; Secure' : '');
@@ -180,6 +186,12 @@ function createServer({dbFile, root = path.join(__dirname, '..', 'dist'), trustP
     try {
       let url; try { url = new URL(req.url, 'http://x'); } catch { throw new Problem(400, 'url'); }
       if (url.pathname === '/healthz') return json(res, 200, {ok: true});
+      if (old && isAt(req, old)) {
+        // 302 để còn quay về tên cũ được. Đích lấy từ cấu hình, chỉ nối thêm đường dẫn và query.
+        if (!['GET', 'HEAD'].includes(req.method) || /^\/api(\/|$)/i.test(url.pathname)) throw new Problem(410, 'moved');
+        let name; try { name = decodeURIComponent(url.pathname); } catch { name = ''; }
+        return away(res, (/^\/+admin/i.test(name) ? old.staff : old.portal) + url.pathname + url.search);
+      }
       const side = sites && siteOf(req); if (sites && !side) throw new Problem(421, 'host');
       if (url.pathname.startsWith('/api/')) return await api(req, res, url.pathname.slice(4), side);
       file(req, res, url, side);
@@ -197,7 +209,7 @@ module.exports = {createServer};
 if (require.main === module) {
   const dbFile = process.env.DB_FILE || path.join(__dirname, '..', 'data', 'innovationworks.db'), port = Number(process.env.PORT || 8137), host = process.env.HOST || '127.0.0.1';
   fs.mkdirSync(path.dirname(dbFile), {recursive: true});
-  const server = createServer({dbFile, trustProxy: process.env.TRUST_PROXY === '1', adminOpen: process.env.ADMIN_OPEN === '1', demoEmail: process.env.DEMO_EMAIL, demoPassword: process.env.DEMO_PASSWORD, siteUrl: process.env.SITE_URL, staffUrl: process.env.STAFF_URL});
+  const server = createServer({dbFile, trustProxy: process.env.TRUST_PROXY === '1', adminOpen: process.env.ADMIN_OPEN === '1', demoEmail: process.env.DEMO_EMAIL, demoPassword: process.env.DEMO_PASSWORD, siteUrl: process.env.SITE_URL, staffUrl: process.env.STAFF_URL, oldUrl: process.env.OLD_SITE_URL});
   server.listen(port, host, () => console.log(`InnovationWorks: http://${host}:${port}/`));
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { server.close(() => process.exit(0)); server.closeAllConnections(); });
 }
