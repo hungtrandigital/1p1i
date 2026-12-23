@@ -62,7 +62,7 @@ export const TABLES: Record<string, TableRule> = {
 
   /* Chung */
   files: {kind: 'S', portal: RI, staff: only(RI, 'scan_state', 'scanned_at', 'deleted_at', 'removed_at')},
-  portal_notifications: {kind: 'S', portal: only(R, 'read_at'), staff: {r: ['created_at'], i: true, d: true}},
+  portal_notifications: {kind: 'S', portal: only(R, 'read_at'), staff: {r: ['id', 'account_id', 'created_at'], i: true, d: true}},
   staff_notifications: {kind: 'S', portal: I, staff: only({r: true, i: true, d: true}, 'read_at')},
   audit_log: {kind: 'T', portal: I, staff: RI},
   portal_idempotency: {kind: 'S', portal: RI, staff: {r: ['created_at'], d: true}},

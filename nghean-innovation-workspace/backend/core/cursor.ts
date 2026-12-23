@@ -10,10 +10,11 @@ export function decodeCursor(cursor: string | undefined, filter: unknown): Key |
   if (cursor === undefined) return null;
   try {
     const [sort, id, m] = JSON.parse(Buffer.from(cursor, 'base64url').toString()) as unknown[];
-    if (typeof sort === 'string' && typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id) && m === mark(filter)) return [sort, id];
+    if (typeof sort === 'string' && /^[^\0\p{Cs}]*$/u.test(sort) && typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id) && m === mark(filter)) return [sort, id];
   } catch { /* sai dạng */ }
   throw new Problem('cursor_invalid');
 }
+/* Dấu không có khóa nên ai cũng tự dựng được con trỏ; handler phải coi `sort` là dữ liệu lạ, đọc về đúng kiểu cột trước khi đưa vào SQL. */
 /* Đọc dư một dòng để biết còn trang sau không. */
 export function page<T>(rows: T[], limit: number, key: (row: T) => Key, filter: unknown) {
   const items = rows.slice(0, limit), last = items.at(-1);

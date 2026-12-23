@@ -8,14 +8,14 @@ CREATE TABLE org_units (
   sees_all boolean NOT NULL DEFAULT false, active boolean NOT NULL DEFAULT true, version int NOT NULL DEFAULT 1, created_at timestamptz NOT NULL DEFAULT now());
 
 CREATE TABLE portal_accounts (
-  id uuid PRIMARY KEY DEFAULT uuidv7(), email text UNIQUE CHECK (email = lower(email)), name text, org text, phone text CHECK (phone ~ '^(0[1-9][0-9]{8,9}|\+[1-9][0-9]{7,14})$'), password_hash text, email_verified_at timestamptz,
+  id uuid PRIMARY KEY DEFAULT uuidv7(), email text UNIQUE CHECK (email = lower(email)), name text, org text, phone text CHECK (phone ~ '^(0[1-9][0-9]{8,9}|\+(?!84)[1-9][0-9]{7,14})$'), password_hash text, email_verified_at timestamptz,
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'erasing', 'erased')), version int NOT NULL DEFAULT 1, created_at timestamptz NOT NULL DEFAULT now(),
   CHECK (CASE WHEN status = 'erased' THEN num_nonnulls(email, name, org, phone, password_hash) = 0 ELSE email IS NOT NULL AND name IS NOT NULL END));
 
 -- login: email, số điện thoại hoặc tên ngắn, đã chuẩn hóa ở core/identity.ts. Cán bộ luôn đăng nhập bằng email; chuyên gia không cần email.
 -- Hai cột duy nhất và login có @ thì phải bằng email, nên một địa chỉ không bao giờ thuộc hai tài khoản. Chuyên gia bị gỡ tài khoản thì nhả login.
 CREATE TABLE staff_accounts (
-  id uuid PRIMARY KEY DEFAULT uuidv7(), kind text NOT NULL CHECK (kind IN ('officer', 'tech', 'expert')), login text UNIQUE CHECK (login = lower(login) AND login ~ '^(0[1-9][0-9]{8,9}|\+[1-9][0-9]{7,14}|[a-z][a-z0-9._-]{2,29}|[^[:space:]@]+@[^[:space:]@]+)$'), email text UNIQUE CHECK (email = lower(email)), name text NOT NULL,
+  id uuid PRIMARY KEY DEFAULT uuidv7(), kind text NOT NULL CHECK (kind IN ('officer', 'tech', 'expert')), login text UNIQUE CHECK (login = lower(login) AND login ~ '^(0[1-9][0-9]{8,9}|\+(?!84)[1-9][0-9]{7,14}|[a-z][a-z0-9._-]{2,29}|[^[:space:]@]+@[^[:space:]@]+)$'), email text UNIQUE CHECK (email = lower(email)), name text NOT NULL,
   org_unit_id uuid REFERENCES org_units, password_hash text, status text NOT NULL DEFAULT 'invited' CHECK (status IN ('invited', 'active', 'suspended')),
   version int NOT NULL DEFAULT 1, created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (id, kind), CHECK ((kind = 'officer') = (org_unit_id IS NOT NULL)),
@@ -32,7 +32,7 @@ CREATE TABLE staff_totp (account_id uuid PRIMARY KEY REFERENCES staff_accounts, 
 
 CREATE TABLE experts (
   id uuid PRIMARY KEY DEFAULT uuidv7(), account_id uuid UNIQUE REFERENCES staff_accounts, name text NOT NULL, title text NOT NULL DEFAULT '', org text NOT NULL DEFAULT '', field text NOT NULL DEFAULT '', sectors text[] NOT NULL,
-  email text CHECK (email = lower(email)), phone text CHECK (phone ~ '^(0[1-9][0-9]{8,9}|\+[1-9][0-9]{7,14})$'), status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'paused')), paused_by text CHECK (paused_by IN ('self', 'staff')), pause_reason text,
+  email text CHECK (email = lower(email)), phone text CHECK (phone ~ '^(0[1-9][0-9]{8,9}|\+(?!84)[1-9][0-9]{7,14})$'), status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'paused')), paused_by text CHECK (paused_by IN ('self', 'staff')), pause_reason text,
   version int NOT NULL DEFAULT 1, created_at timestamptz NOT NULL DEFAULT now(), CHECK ((status = 'paused') = (paused_by IS NOT NULL)));
 
 CREATE TABLE portal_sessions (id uuid PRIMARY KEY DEFAULT uuidv7(), token_hash bytea NOT NULL UNIQUE, account_id uuid NOT NULL REFERENCES portal_accounts, created_at timestamptz NOT NULL DEFAULT now(), last_seen_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL);
@@ -50,7 +50,7 @@ CREATE TABLE staff_identities (
 CREATE INDEX ON staff_identities (value);
 
 -- Nơi chuyên gia liên hệ khi cần giúp: một dòng duy nhất, sửa là có hiệu lực ngay. Giá trị đầu là mẫu, người có thẩm quyền ở trung tâm sửa lại.
-CREATE TABLE support_contact (one boolean PRIMARY KEY DEFAULT true CHECK (one), name text CHECK (length(name) BETWEEN 1 AND 160), phone text CHECK (phone ~ '^0[0-9]{8,10}$'), email text CHECK (email = lower(email)), version int NOT NULL DEFAULT 1);
+CREATE TABLE support_contact (one boolean PRIMARY KEY DEFAULT true CHECK (one), name text CHECK (length(name) BETWEEN 1 AND 160), phone text CHECK (phone ~ '^(0[1-9][0-9]{8,9}|\+(?!84)[1-9][0-9]{7,14})$'), email text CHECK (email = lower(email)), version int NOT NULL DEFAULT 1);
 INSERT INTO support_contact (name, phone, email) VALUES ('Tổ hỗ trợ chuyên gia (mẫu)', '02380000000', 'hotro@example.test');
 
 -- Cùng một người ở hai bên. Giữ lại cả sau khi tác giả xóa tài khoản. Phía tác giả là tài khoản cổng, hoặc một dòng thành viên khi người đó không có tài khoản.
@@ -123,7 +123,7 @@ CREATE TABLE case_drafts (case_id uuid PRIMARY KEY REFERENCES cases, content jso
 CREATE TABLE case_draft_files (case_id uuid NOT NULL REFERENCES cases, file_id uuid NOT NULL REFERENCES files, added_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (case_id, file_id));
 CREATE INDEX ON case_draft_files (file_id);
 CREATE TABLE case_members (
-  id uuid PRIMARY KEY DEFAULT uuidv7(), case_id uuid NOT NULL REFERENCES cases, portal_account_id uuid REFERENCES portal_accounts, email text CHECK (email = lower(email)), name text, org text, phone text CHECK (phone ~ '^(0[1-9][0-9]{8,9}|\+[1-9][0-9]{7,14})$'),
+  id uuid PRIMARY KEY DEFAULT uuidv7(), case_id uuid NOT NULL REFERENCES cases, portal_account_id uuid REFERENCES portal_accounts, email text CHECK (email = lower(email)), name text, org text, phone text CHECK (phone ~ '^(0[1-9][0-9]{8,9}|\+(?!84)[1-9][0-9]{7,14})$'),
   role text NOT NULL CHECK (role IN ('lead', 'member')), state text NOT NULL CHECK (state IN ('invited', 'active', 'removed')), lead_offered_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (id, case_id), CHECK (role = 'member' OR state = 'active'));
 CREATE UNIQUE INDEX case_members_one_lead ON case_members (case_id) WHERE role = 'lead';
 CREATE UNIQUE INDEX case_members_one_seat ON case_members (case_id, portal_account_id) WHERE state <> 'removed';

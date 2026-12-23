@@ -3,7 +3,7 @@ import {Type} from 'typebox';
 import {obj, pageOf, paging, routes, Time, Uuid} from '../route.ts';
 import {Count, Criterion, Ref, get, make, opt, orNull} from './common.ts';
 
-export const Rules = obj({id: Uuid, n: Type.Integer({minimum: 1}), criteria: Type.Array(Criterion), minReviews: Type.Integer({minimum: 1, maximum: 10}), sla: obj({received: Count, review: Count, supplement: Count, eligible: Count, evaluating: Count}), separateMinutesDecision: Type.Boolean({description: 'Bật thì người lập biên bản không quyết định được trong cùng vòng. Mặc định tắt'}), publishedAt: Time, by: orNull(Ref)});
+export const Rules = obj({id: Uuid, n: Type.Integer({minimum: 1}), criteria: Type.Array(Criterion), minReviews: Type.Integer({minimum: 1, maximum: 10}), sla: obj({received: Count, review: Count, supplement: Count, eligible: Count, evaluating: Count}), separateMinutesDecision: Type.Boolean({description: 'Bật thì người lập biên bản không quyết định được trong cùng vòng. Mặc định tắt'}), publishedAt: Time, by: Type.Union([Ref, Type.Null()], {description: 'Người ban hành. Chuyên gia luôn nhận null'})});
 
 export const RULES = routes({
   getRules: {...get, path: '/rules', summary: 'Bộ quy tắc đang dùng', access: 'rules.read', response: Rules},
