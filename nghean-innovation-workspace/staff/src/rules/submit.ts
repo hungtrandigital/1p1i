@@ -1,5 +1,5 @@
 import type {ApiError, ErrorCode} from '../api/client.ts';
-import {same, type Pending, type Seen, type Values} from './drafts.ts';
+import {plain, same, type Pending, type Seen, type Values} from './drafts.ts';
 
 /* Mã lỗi mà lệnh có thể đã chạy xong hoặc đang chạy: giữ nguyên lần gửi để thử lại. Mọi mã khác nghĩa là lệnh chắc chắn chưa chạy. */
 const UNSURE: ErrorCode[] = ['offline', 'internal', 'unavailable', 'idempotency_in_progress', 'too_many', 'unauthenticated', 'mfa_required', 'account_changed'];
@@ -12,11 +12,17 @@ export const prepare = (last: Pending | null, values: Values, at: Seen, newKey: 
 
 export type Rule = {required?: boolean; min?: number; max?: number; int?: [number, number]; like?: 'email' | 'phone'};
 const MESSAGE: Record<string, string> = {
-  required: 'Hãy điền mục này.', minLength: 'Cần viết rõ hơn, ít nhất 10 ký tự.', maxLength: 'Nội dung quá dài.', format: 'Chưa đúng định dạng.', enum: 'Hãy chọn một mục.', pattern: 'Hãy điền mục này.', unchanged: 'Nội dung chưa có thay đổi nào.',
+  required: 'Hãy điền mục này.', minLength: 'Cần viết rõ hơn, ít nhất 10 ký tự.', maxLength: 'Nội dung quá dài.', format: 'Chưa đúng định dạng.', enum: 'Hãy chọn một mục.', pattern: 'Hãy điền mục này, có ít nhất một chữ hoặc số.', unchanged: 'Nội dung chưa có thay đổi nào.',
   too_few: 'Chưa đủ số lượng tối thiểu.', not_available: 'Lựa chọn này không còn dùng được. Hãy chọn lại.', closed: 'Bài toán này không còn nhận hồ sơ.', empty: 'Tệp trống.', not_found: 'Không tìm thấy mục đã chọn.', minimum: 'Số quá nhỏ.', maximum: 'Số quá lớn.',
 };
+/* Ô một dòng: chữ dán từ bảng tính hay Word hay kèm tab, xuống dòng và ký tự vô hình mà máy chủ không nhận. Tab và xuống dòng thành dấu cách ngay khi dán. */
+export const oneLine = (v: string) => v.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ');
+/* Ký tự vô hình thì bỏ hẳn, để không tách đôi một chữ. Chỉ bỏ lúc gửi: có bộ gõ tiếng Việt chèn tạm ký tự này khi đang gõ, bỏ sớm là mất chữ. */
+export const visible = (v: string) => oneLine(v).replace(/\u2800/g, ' ').replace(/[\p{Cs}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, '').normalize('NFC');
+/* Tên tệp được giữ biểu tượng ghép; chỉ bỏ ký tự đảo chiều, thứ làm .exe trông như .pdf. */
+export const fileName = (v: string) => oneLine(v).replace(/[\p{Cs}\u202a-\u202e\u2066-\u2069]/gu, '').normalize('NFC');
 export function check(rule: Rule, value: string): string | null {
-  const v = value.trim();
+  const v = plain(value);
   if (!v) return rule.required ? MESSAGE.required! : null;
   if (rule.min && v.length < rule.min) return `Cần viết rõ hơn, ít nhất ${rule.min} ký tự.`;
   if (rule.max && v.length > rule.max) return `Viết ngắn hơn, tối đa ${rule.max} ký tự.`;

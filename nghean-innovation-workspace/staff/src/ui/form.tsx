@@ -2,8 +2,8 @@ import {useEffect, useId, useRef, useState, type FormEvent, type ReactNode} from
 import type {ApiError} from '../api/client.ts';
 import {drafts, session} from '../app.ts';
 import {FIELD_LABELS} from '../rules/cases.ts';
-import {draftText, orphans, rebase, same, type Pending, type Seen, type Values} from '../rules/drafts.ts';
-import {check, explain, prepare, signOn, unsure, type Rule} from '../rules/submit.ts';
+import {plain, straight, tidy, draftText, orphans, rebase, same, type Pending, type Seen, type Values} from '../rules/drafts.ts';
+import {check, explain, oneLine, prepare, signOn, unsure, visible, type Rule} from '../rules/submit.ts';
 import {Dialog, settle, toast} from './bits.tsx';
 import {asError, useDrafts} from './hooks.ts';
 
@@ -42,13 +42,15 @@ export function CommandForm<T>({command: c, tone = 'primary', dialog = false, pa
   useEffect(() => { if (!saving && aim.current) { form.current?.querySelector<HTMLElement>(aim.current)?.focus(); aim.current = null; } }, [saving]);
   const named = (keys: string[]) => keys.map(k => fields.find(f => f.name === k)?.label).filter(Boolean).join(', ');
   useEffect(() => {
-    const d = drafts.get(c.id); if (!d || d.pending || saving) return;
+    const d = drafts.get(c.id); if (!d || saving) return;
     /* Thứ đang được ký vừa đổi, hoặc giờ mới tải được: dấu xác nhận cũ không còn đúng. Bỏ dấu và nói rõ, chữ đã gõ thì giữ.
        So cả version: danh sách phiếu mới có thể tới trước version mới của vòng, nên chỉ so căn cứ thì giữ lại version cũ. */
-    if (c.basis?.length && (d.at.basis?.join() !== c.basis.join() || d.at.version !== at.version)) {
+    /* Lần gửi chưa rõ kết quả cũng bỏ khi version đã đổi: nếu nó đã chạy thì lệnh này không còn hiện, hoặc biên bản đó đã bị trả lại; nếu chưa thì máy chủ chắc chắn từ chối. */
+    if (c.basis?.length && (d.at.version !== at.version || (!d.pending && d.at.basis?.join() !== c.basis.join()))) {
       const signs = fields.filter(f => f.kind === 'agree' && d.values[f.name]), had = !!d.at.basis?.length;
-      drafts.set(c.id, {...d, at, note: signs.length ? [c.staleNote, 'Hãy đánh dấu xác nhận lại.'].filter(Boolean).join(' ') : d.note ?? (had ? c.staleNote : undefined), values: {...d.values, ...Object.fromEntries(signs.map(f => [f.name, '']))}}); return;
+      drafts.set(c.id, {...d, at, pending: null, note: signs.length ? [c.staleNote, 'Hãy đánh dấu xác nhận lại.'].filter(Boolean).join(' ') : (d.pending ? undefined : d.note) ?? (had ? c.staleNote : undefined), values: {...d.values, ...Object.fromEntries(signs.map(f => [f.name, '']))}}); return;
     }
+    if (d.pending) return;
     /* Lựa chọn không còn trong danh sách thì không bỏ chọn được, nên phải tự bỏ và nói rõ. */
     for (const f of fields) if (f.kind === 'checks' && f.options) {
       const on = (d.values[f.name] ?? '').split(',').filter(Boolean), left = on.filter(v => f.options!.some(o => o.value === v));
@@ -64,7 +66,8 @@ export function CommandForm<T>({command: c, tone = 'primary', dialog = false, pa
   };
   async function submit(e: FormEvent) {
     e.preventDefault(); if (saving || c.blocked) return; const who = session.account;
-    const bad: Record<string, string> = {}; for (const f of fields) { const m = check(f.rule ?? {}, values[f.name] ?? ''); if (m) bad[f.name] = f.kind === 'select' ? 'Hãy chọn một mục.' : f.kind === 'agree' ? 'Cần xác nhận mục này.' : f.kind === 'checks' ? 'Hãy chọn ít nhất một mục.' : m; }
+    const clean = {...values}; for (const f of fields) if (clean[f.name]) clean[f.name] = ['text', 'email', 'number'].includes(f.kind ?? 'text') ? visible(clean[f.name]!) : plain(clean[f.name]!);
+    const bad: Record<string, string> = {}; for (const f of fields) { const m = check(f.rule ?? {}, clean[f.name] ?? ''); if (m) bad[f.name] = f.kind === 'select' ? 'Hãy chọn một mục.' : f.kind === 'agree' ? 'Cần xác nhận mục này.' : f.kind === 'checks' ? 'Hãy chọn ít nhất một mục.' : m; }
     const file = picker.current?.files?.[0] ?? null; if (c.file && !file) bad.file = 'Hãy chọn tệp.'; else if (file && file.size > 20 * 1024 * 1024) bad.file = 'Tệp vượt quá 20 MB.';
     setErrors(bad); if (draft?.note) drafts.set(c.id, {...draft, note: undefined});
     if (Object.keys(bad).length) { form.current?.querySelector<HTMLElement>(Object.keys(bad).map(n => `[name="${n}"]`).join())?.focus(); return; }
@@ -74,7 +77,7 @@ export function CommandForm<T>({command: c, tone = 'primary', dialog = false, pa
     setSaving(true); busy?.(true);
     const stop = new AbortController(), off = session.subscribe(() => { if (session.account !== who) stop.abort(); });
     try {
-      const result = await c.send(trimmed(values), {version: sent.at.version ?? 0, round: sent.at.round ?? null, basis: sent.at.basis ?? [], key: sent.key, file, signal: stop.signal, stoppable: on => busy?.(true, on ? () => stop.abort() : null)});
+      const result = await c.send(trimmed(clean), {version: sent.at.version ?? 0, round: sent.at.round ?? null, basis: sent.at.basis ?? [], key: sent.key, file, signal: stop.signal, stoppable: on => busy?.(true, on ? () => stop.abort() : null)});
       /* Trong lúc chờ, tab đã sang người khác: chữ của họ không được đụng tới. */
       if (session.account !== who) return;
       loose.current = null; drafts.drop(c.id); if (c.said !== '') toast(c.said ?? 'Đã lưu.'); await c.done(result, here.current); settle();
@@ -110,9 +113,9 @@ export function CommandForm<T>({command: c, tone = 'primary', dialog = false, pa
       {f.options?.map(o => { const on = (values[f.name] ?? '').split(',').filter(v => f.options!.some(x => x.value === v)); return <label key={o.value} className="check"><input type="checkbox" {...wires(f)} value={o.value} checked={on.includes(o.value)} onChange={e => change(f.name, (e.target.checked ? [...on, o.value] : on.filter(x => x !== o.value)).join())} /><span>{o.label}{o.note}</span></label>; })}{error(f.name)}</fieldset>
       : f.kind === 'agree' ? <div key={f.name} className="field"><label className="check"><input type="checkbox" {...wires(f)} checked={values[f.name] === 'yes'} onChange={e => change(f.name, e.target.checked ? 'yes' : '')} /> {f.label}</label>{error(f.name)}</div>
       : <div key={f.name} className="field"><label htmlFor={uid + f.name}>{f.label}{(f.optional ?? (!f.rule?.required && f.kind !== 'select')) && <span className="muted"> (tùy chọn)</span>}</label>
-        {f.kind === 'area' ? <textarea id={uid + f.name} {...wires(f)} value={values[f.name] ?? ''} onChange={e => change(f.name, e.target.value)} />
+        {f.kind === 'area' ? <textarea id={uid + f.name} {...wires(f)} value={values[f.name] ?? ''} onChange={e => change(f.name, tidy(e.target, straight))} />
           : f.kind === 'select' ? <select id={uid + f.name} {...wires(f)} value={values[f.name] ?? ''} onChange={e => change(f.name, e.target.value)}>{f.blank !== undefined && <option value="">{f.blank}</option>}{f.options?.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
-          : <input id={uid + f.name} {...wires(f)} type={f.kind === 'number' ? 'text' : f.kind ?? 'text'} inputMode={f.kind === 'number' ? 'numeric' : undefined} autoComplete="off" value={values[f.name] ?? ''} onChange={e => change(f.name, e.target.value)} />}
+          : <input id={uid + f.name} {...wires(f)} type={f.kind === 'number' ? 'text' : f.kind ?? 'text'} inputMode={f.kind === 'number' ? 'numeric' : undefined} autoComplete="off" value={values[f.name] ?? ''} onChange={e => change(f.name, tidy(e.target, v => straight(oneLine(v))))} />}
         {f.hint && <small className="hint" id={uid + f.name + '-hint'}>{f.hint}</small>}{error(f.name)}</div>)}
     {c.file && <div className="field"><label htmlFor={uid + 'file'}>{c.file.label}</label><input type="file" id={uid + 'file'} ref={picker} accept={c.file.accept} {...wires({name: 'file', hint: c.file.hint})} onChange={() => setErrors(({file: _, ...rest}) => rest)} /><small className="hint" id={uid + 'file-hint'}>{c.file.hint}</small>{error('file')}</div>}
     {draft?.note && fields.length > 0 && <p className="error" role="alert">{draft.note}</p>}

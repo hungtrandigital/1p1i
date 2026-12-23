@@ -1804,7 +1804,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Thông báo
+         * Thông báo. Chuyên gia chỉ nhận assignment.create và assignment.withdraw của chính mình, caseId là null
          * @description Ai gọi được: Điều phối viên, Người có thẩm quyền, Chuyên gia, Quản trị kỹ thuật.
          */
         get: operations["listNotifications"];
@@ -2351,6 +2351,7 @@ export interface components {
             separateMinutesDecision: boolean;
             /** Format: date-time */
             publishedAt: string;
+            /** @description Người ban hành. Chuyên gia luôn nhận null */
             by: components["schemas"]["Ref"] | null;
         };
         StaffAccount: {
