@@ -3,7 +3,8 @@
 export type Values = Record<string, string>;
 /* Lần gửi chưa rõ kết quả: gửi lại phải y nguyên khóa, nội dung và version. */
 /* Bản mà người dùng đang nhìn khi gửi. Phân công chuyên gia còn kèm version của vòng thẩm định. */
-export type Seen = {version: number | null; round?: number | null};
+/* basis: mã của thứ người dùng đang đọc khi điền, ví dụ biên bản hay các phiếu; máy chủ từ chối nếu khác thứ nó đang giữ. */
+export type Seen = {version: number | null; round?: number | null; basis?: string[]};
 export type Pending = {key: string; values: Values; at: Seen};
 export type Draft = {
   /* Bản ghi chứa ô nhập, để hồ sơ biết chữ nào là của mình. */

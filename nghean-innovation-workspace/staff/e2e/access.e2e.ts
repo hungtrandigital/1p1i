@@ -13,10 +13,10 @@ test('nút theo quyền máy chủ trả về', async ({page}) => {
   const c = (await api(page, 'GET', '/cases?q=SK-2026-0006')).items[0]; await openCase(page, c.id); await expect(page.locator('.next button')).toHaveCount(0); await expect(page.getByText('hiển thị sau khi điều phối viên lập biên bản')).toBeVisible();
   await page.goto('/#new-case'); await expect(page.getByRole('heading', {name: 'Không mở được trang này'})).toBeVisible();
 });
-test('ngoài đơn vị thì không thấy; chuyên gia chưa có màn hình', async ({page, browser}) => {
+test('ngoài đơn vị thì không thấy; quản trị kỹ thuật chưa có màn hình', async ({page, browser}) => {
   await login(page, 'donvikhac'); await expect(page.locator('.page-head')).toContainText('Trường Quản trị Sông Cả'); await expect(page.getByLabel('Đơn vị quản lý')).toHaveCount(0);
   await page.goto('/#case/019b0000-0005-7000-8000-000000000001'); await expect(page.getByRole('heading', {name: 'Không mở được hồ sơ'})).toBeVisible(); await page.goto('/#la-gi'); await expect(page.getByRole('heading', {name: 'Không có trang này'})).toBeVisible();
-  const c = await browser.newContext(), p = await c.newPage(); await login(p, 'chuyengia2'); await expect(p.getByRole('heading', {name: /chưa có trên trang mới/})).toBeVisible(); await c.close();
+  const c = await browser.newContext(), p = await c.newPage(); await login(p, 'kythuat'); await expect(p.getByRole('heading', {name: /chưa có trên trang mới/})).toBeVisible(); await c.close();
 });
 test('danh sách: lọc, tìm, xem thêm, nhớ bộ lọc khi quay lại', async ({page}) => {
   await login(page, 'dieuphoi'); for (let i = 0; i < 18; i++) await newCase(page); await page.reload(); const rows = page.locator('table.list tbody tr'); await expect(rows).toHaveCount(25);

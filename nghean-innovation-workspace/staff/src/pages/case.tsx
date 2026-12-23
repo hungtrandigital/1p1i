@@ -2,11 +2,12 @@ import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 
 import {api, drafts} from '../app.ts';
 import {actionLabel, FIELDS, firstTab, goal, message, STATUS, steps, TONE, type CaseDetail, type Status, type Tab} from '../rules/cases.ts';
 import {day, moment, size} from '../rules/format.ts';
-import {Due, Empty, Facts, Failed, Lines, More, PageHead, Tabs, Tag, toast} from '../ui/bits.tsx';
+import {Due, Empty, Facts, Failed, Lines, More, PageHead, Tabs, Tag} from '../ui/bits.tsx';
 import {CommandDialog, CommandForm, Rescue, type Command} from '../ui/form.tsx';
 import {asError, useAgain, useCan, useLoad, useMe, usePages} from '../ui/hooks.ts';
 import {caseCommands, roundCommands, type Lookup} from './case-commands.ts';
-import {Evaluate, Result} from './case-review.tsx';
+import {save} from './save.ts';
+import {Evaluate, Result, standing} from './case-review.tsx';
 
 export function CasePage({id}: {id: string}) {
   const can = useCan(), me = useMe(), at = {id}, load = useLoad<CaseDetail>('case:' + id, signal => api.get('/cases/{id}', {params: at, signal})), c = load.data;
@@ -24,7 +25,7 @@ export function CasePage({id}: {id: string}) {
 
   const look: Lookup = {handlers: handlers.data?.items.map(h => ({value: h.id, label: h.name})) ?? null, units: units.data?.items.map(u => ({value: u.id, label: u.name})) ?? null,
     handlersNote: handlers.error && <Failed error={handlers.error} retry={() => void handlers.reload()} what="Chưa tải được danh sách cán bộ." />, unitsNote: units.error && <Failed error={units.error} retry={() => void units.reload()} what="Chưa tải được danh sách đơn vị." />};
-  const x = caseCommands(c, {changed: async d => { load.put(d); await around(); }, reload}, look), may = (cmd: {action: string}) => c.actions.includes(cmd.action), rc = round && roundCommands(c, round, {reload}, me.name, {minutes: read, reviews: true});
+  const x = caseCommands(c, {changed: async d => { load.put(d); await around(); }, reload}, look), may = (cmd: {action: string}) => c.actions.includes(cmd.action), rc = round && roundCommands(c, round, {reload}, me.name, {minutes: standing(read ? minutes.data?.items : undefined)?.id ?? null, reviews: null});
   /* Bảng bước của hồ sơ cũng có `decision.create`, nhưng quyết định được hay không là theo vòng. */
   const actions = [...c.actions.filter(a => a !== 'decision.create'), ...(round?.actions ?? []), ...(can('note.add') ? ['note.add'] : [])], ask = (cmd: Command<never>) => setOpen(cmd.id);
   /* Hộp thoại đang mở mà hồ sơ đã sang bước khác thì đóng lại; chữ trong đó hiện ở phần "chưa gửi được". */
@@ -50,7 +51,7 @@ export function CasePage({id}: {id: string}) {
       {shown === 'dossier' && <Dossier c={c} evaluated={round?.caseVersion ?? null} />}
       {shown === 'classify' && <section className="panel" id="do-classify" tabIndex={-1} aria-label="Phân loại nghiệp vụ"><h2>Phân loại nghiệp vụ</h2>{may(x.classify) ? <CommandForm pairs command={x.classify} /> : c.classes ? <Classes c={c} /> : <Empty>Hồ sơ chưa được phân loại. Phân loại được thực hiện ở bước rà soát.</Empty>}</section>}
       {shown === 'evaluate' && <Evaluate c={c} rounds={rounds} minutes={minutes} read={read} reload={reload} ask={ask} me={me} turn={turn} />}
-      {shown === 'result' && <Result c={c} round={round} x={x} ask={ask} turn={turn} />}
+      {shown === 'result' && <Result c={c} round={round} read={read} x={x} ask={ask} turn={turn} />}
       {shown === 'history' && <History id={id} turn={turn} />}
     </Tabs>
     {opened && <CommandDialog key={opened.id} command={opened} wide={opened.id === x.addVersion.id} close={() => setOpen(null)} />}
@@ -83,10 +84,6 @@ function Dossier({c, evaluated}: {c: CaseDetail; evaluated: number | null}) {
         {c.versions.length > 1 && <label className="field gap"><span>Xem phiên bản</span><select value={n ?? c.current} onChange={e => setN(Number(e.target.value))}>{[...c.versions].reverse().map(v => <option key={v.n} value={v.n}>Phiên bản {v.n}, gửi {moment(v.submittedAt)}{v.n === evaluated ? ', đang thẩm định' : ''}</option>)}</select></label>}</aside></div></div>;
 }
 const SCAN = {pending: 'Đang quét an toàn, chưa tải được', infected: 'Tệp bị chặn vì không an toàn', failed: 'Chưa quét được tệp', clean: ''};
-export async function save(path: '/files/{id}/content' | '/reviews/{id}/paper', id: string) {
-  try { const {blob, name} = await api.download(path, id), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10_000); }
-  catch (e) { toast('Chưa tải được tệp. ' + asError(e).message, true); }
-}
 const FileLink = ({file}: {file: CaseDetail['files'][number]}) => file.scan === 'clean' ? <><button type="button" className="link" onClick={() => void save('/files/{id}/content', file.id)}>{file.name}</button><small>{size(file.size)}</small></> : <>{file.name}<small>{SCAN[file.scan]}</small></>;
 
 function Notes({id}: {id: string}) {

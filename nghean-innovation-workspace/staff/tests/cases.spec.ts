@@ -33,5 +33,5 @@ test('đường dẫn tới phần cần làm theo lệnh máy chủ cho phép',
 });
 test('thời hạn và đường dẫn', () => {
   const now = Date.parse('2026-12-22T00:00:00Z'); assert.equal(due(null, false), null); assert.deepEqual(due('2026-12-24T12:00:00Z', false, now), {late: false, text: 'Còn 2 ngày'}); assert.equal(due('2026-12-21T20:00:00Z', true, now)!.text, 'Quá hạn 1 ngày');
-  const id = '019b0000-0005-7000-8000-000000000001'; assert.deepEqual(parse('#case/' + id), {page: 'case', id}); assert.deepEqual(parse(''), {page: 'cases'}); for (const x of ['#case/abc', '#x', '#cases/1', '#case/' + id + '/x']) assert.equal(parse(x).page, 'missing', x);
+  const id = '019b0000-0005-7000-8000-000000000001'; assert.deepEqual(parse('#case/' + id), {page: 'case', id}); assert.deepEqual(parse(''), {page: 'home'}); assert.deepEqual(parse('#review/' + id + '/3'), {page: 'review', id, step: '3'}); assert.equal(parse('#review/x/1').page, 'missing'); for (const x of ['#case/abc', '#x', '#cases/1', '#case/' + id + '/x']) assert.equal(parse(x).page, 'missing', x);
 });
