@@ -27,6 +27,11 @@ host=$(git config staging.ssh) || { echo "Thiếu cấu hình: git config stagin
 remote_try() { ssh -o BatchMode=yes "$host" "bash -s -- $(printf '%q ' "$@")" < "$(dirname "$self")/try.sh"; }
 if [ $try = 1 ]; then remote_try "$APP" . "$SITE" "$STAFF"; exit; fi
 git fetch -q origin main
+# Địa chỉ nào đã chuyển sang backend mới (deploy/backend) thì bản này không còn nghe ở đó.
+moved=$(ssh -o BatchMode=yes "$host" "cat $APP/SWITCHED 2>/dev/null" </dev/null || true)
+case $moved in *portal*) echo "Cổng của $name đã chuyển sang backend mới. Quay lại bằng: deploy/backend/backend.sh $name switch-back portal"; exit 1;; esac
+export STAFF_MOVED=; case $moved in *staff*) STAFF_MOVED=1; echo "Địa chỉ quản trị đã chuyển sang backend mới: chỉ kiểm cổng.";; esac
+seen=$STAFF; [ -z "$STAFF_MOVED" ] || seen= # địa chỉ quản trị mà bản này còn phục vụ
 live=$(ssh -o BatchMode=yes "$host" "cat $APP/DEPLOYED 2>/dev/null | cut -d' ' -f1" || true)
 if [ $only = 1 ]; then [ -n "$live" ] || { echo "Không đọc được bản đang chạy."; exit 1; }; set -- "$live"; fi
 sha=$(git rev-parse --verify "${1:-origin/main}^{commit}")
@@ -55,7 +60,7 @@ if grep -rnoE --include='*.html' '(src|href)="[^":?#]+\.(js|css)"' dist; then ec
 urls() { ssh -o BatchMode=yes "$host" "cd $APP && docker compose exec -T web sh -c 'echo \"\$SITE_URL \$STAFF_URL\"'" </dev/null 2>/dev/null | tr -d '\r' || true; }
 # Khung tài khoản xem thử đang bật thì sau khi deploy phải còn. Chỉ xem có email hay không, không in nội dung.
 demo() { curl -s -m 30 "$1/api/demo-login" | grep -q '"email"' && echo bật || echo tắt; }
-demo_before=$(demo "${STAFF:-$SITE}")
+demo_before=$(demo "${seen:-$SITE}")
 
 if [ $only = 0 ]; then
 echo "== Chép lên máy chủ ($name)"
@@ -97,14 +102,14 @@ R
 fi
 
 got=$(urls); [ "$got" = "$SITE $STAFF" ] || { echo "Sai: container đang nhận địa chỉ '$got', phải là '$SITE $STAFF'. Kiểm tra .env, rồi docker compose up -d (restart không nạp lại .env)."; exit 1; }
-where="$name, $SITE${STAFF:+ và $STAFF}"
+where="$name, $SITE${seen:+ và $seen}"
 echo "== Kiểm tra trang thật: $where"
 bad=0; bash "$(dirname "$self")/check.sh" dist "$v" "$SITE" "$STAFF" || bad=1
-[ "$(demo "${STAFF:-$SITE}")" = "$demo_before" ] || { echo "Sai: khung tài khoản xem thử trước đó $demo_before, giờ không còn như vậy. Xem ~/$APP/.env."; bad=1; }
+[ "$(demo "${seen:-$SITE}")" = "$demo_before" ] || { echo "Sai: khung tài khoản xem thử trước đó $demo_before, giờ không còn như vậy. Xem ~/$APP/.env."; bad=1; }
 # Bản máy chủ chưa có phần nào thì bỏ qua phần đó.
 headers() { curl -s -m 30 -o /dev/null -D - "$@" | tr -d '\r'; }
 fail() { echo "Sai: $1"; bad=1; }
-for u in "$SITE" ${STAFF:+"$STAFF"}; do
+for u in "$SITE" ${seen:+"$seen"}; do
   if [ -n "$HIDE" ] && grep -q NOINDEX server/server.js; then
     headers "$u/" | grep -qi '^x-robots-tag:.*noindex' || fail "$u chưa chặn công cụ tìm kiếm. Đặt NOINDEX=1 trong ~/$APP/.env rồi docker compose up -d."
   fi
