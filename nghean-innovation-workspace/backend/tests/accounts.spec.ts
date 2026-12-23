@@ -10,11 +10,11 @@ import {createServer, type Handlers} from '../core/server.ts';
 import {authenticator, openSession} from '../core/session.ts';
 import {sweep} from '../core/worker.ts';
 import type {Tx} from '../db/client.ts';
-import {accountsReplays, accountsStaff} from '../modules/accounts/staff.ts';
+import {accountsReplays, accountsStaff, expertView} from '../modules/accounts/staff.ts';
 import {meStaff} from '../modules/me/staff.ts';
 import * as t from './pg.ts';
 
-const site = 'https://staff.example.test', handlers: Handlers<typeof STAFF, Tx> = {...meStaff, ...accountsStaff}, lines: string[] = [];
+const site = 'https://staff.example.test', handlers: Handlers<typeof STAFF, Tx> = {...meStaff, ...accountsStaff({staffMfa: 'required'})}, lines: string[] = [];
 const app = createServer({config: readConfig({APP: 'staff', STAFF_URL: site, STAFF_DATABASE_URL: 'x', LOG_LEVEL: 'trace', TRUST_PROXY: '1'}), healthy: async () => true, log: {write: (x: string) => { lines.push(x); return true; }} as unknown as NodeJS.WritableStream, authenticate: authenticator(t.staff, 'staff'), run: createRun(t.staff, 'staff', STAFF, handlers, accountsReplays)}, STAFF, handlers);
 type Who = {id: string; cookie: string} | null; let n = 0;
 const call = async (who: Who, method: 'GET' | 'POST', url: string, body?: object, key = 'khoa-thu-' + ++n, ip = '203.0.113.5') => {
@@ -26,8 +26,19 @@ async function officer(roles = ['coordinator'], centre = true) { const id = awai
 
 test('tên đăng nhập và số điện thoại về một dạng', () => {
   for (const x of ['0912 345 678', '+84 912.345.678', '84912345678', '0084-912-345-678', '+84 (0)912 345 678', '０９１２３４５６７８']) assert.deepEqual(loginName(x), {kind: 'phone', value: '0912345678'}, x);
-  assert.equal(phone('+1 202 555 0100'), '+12025550100'); assert.equal(phone('02383 844 000'), '02383844000'); for (const x of ['123', '0012', 'abc', '09123456789012']) assert.equal(phone(x), null, x);
+  assert.equal(phone('+1 202 555 0100'), '+12025550100'); assert.equal(phone('02383 844 000'), '02383844000'); for (const x of ['+84123456', '+841234567890123', '123', '0012', 'abc', '09123456789012']) assert.equal(phone(x), null, x);
   assert.deepEqual(loginName(' Hoa.Le '), {kind: 'name', value: 'hoa.le'}); assert.deepEqual(loginName('Hoa.Le@Example.Test'), {kind: 'email', value: 'hoa.le@example.test'}); for (const x of ['ab', 'hòa', '1abc', 'a b c', 'a@b', '@', 'x'.repeat(31)]) assert.equal(loginName(x), null, x);
+});
+/* Ký tự vô hình, điều khiển, đảo chiều, nửa cặp thay thế. */
+const HIDDEN = [0, 9, 10, 0x1f, 0x7f, 0x85, 0xad, 0x200b, 0x200d, 0x202e, 0x2066, 0x2800, 0x3164, 0xd800, 0xdfff, 0xfeff, 0xfff9, 0xe0041].map(c => String.fromCodePoint(c));
+test('tên đăng nhập có ký tự ẩn: từ chối ở đăng nhập, cấp tài khoản, cấp lại; không lỗi máy chủ, không tạo gì', async () => {
+  const boss = await officer(), e = await t.expert(null, null), f = await t.expert(null, null), at = (id: string, what: string, version: number, login: string) => call(boss, 'POST', `/experts/${id}/${what}`, {version, login});
+  const made = await at(f, 'account', 1, 'an.toan'); assert.equal(made.status, 200); const v = made.body.expert.version, count = async () => (await t.owner.selectFrom('staff_accounts').select('id').execute()).length, before = await count();
+  for (const c of HIDDEN) for (const login of [`a${c}b@example.test`, `ab@exa${c}mple.test`, `an.${c}toan`, `${c}an.toan`, `an.toan${c}`, `0912${c}345678`]) {
+    const name = JSON.stringify(login); assert.equal(loginName(login), null, name); const all = [await call(null, 'POST', '/auth/login', {login, password: 'mat-khau-sai'}), await at(e, 'account', 1, login), await at(f, 'account/password', v, login)];
+    for (const r of all) assert.deepEqual([r.status, r.body.code, r.body.fields[0].path], [400, 'invalid_request', 'body/login'], name);
+  }
+  assert.equal(await count(), before); assert.equal((await sign('an.toan', made.body.password)).status, 200, 'thử sai kiểu này không khóa tài khoản thật'); assert.equal((await sign(' An.Toan ', made.body.password)).status, 200);
 });
 test('mật khẩu cấp ra: không ký tự dễ nhầm, bộ gõ tiếng Việt không làm sai, gõ thiếu dấu gạch vẫn nhận', async () => {
   const many = Array.from({length: 2000}, newPassword); assert.equal(new Set(many).size, many.length); for (const p of many) { assert.match(p, /^[b-y2-9]{4}-[b-y2-9]{4}-[b-y2-9]{4}$/); assert.doesNotMatch(p, /[01iloaeuydwz]/); }
@@ -66,6 +77,35 @@ test('đăng nhập sai: đếm theo tài khoản và theo địa chỉ, cấp l
   await sql`UPDATE staff_login_limits SET reset_at = now() - interval '1 second'`.execute(t.staff); assert.equal((await sign('ai.nua', 'sai', '198.51.100.50')).code, 'unauthenticated', 'hết hạn thì thử lại được'); await sql`UPDATE staff_login_limits SET reset_at = now() - interval '1 second'`.execute(t.staff); await sweep(t.staff, {remove: async () => { /* không có tệp */ }}); assert.equal((await t.staff.selectFrom('staff_login_limits').selectAll().execute()).length, 0);
 });
 
+test('gõ sai bằng email rồi được cấp lại mật khẩu cho tên đăng nhập: vào được bằng cả hai', async () => {
+  const boss = await officer(), e = await t.expert(null, 'hai.ten@example.test'); await call(boss, 'POST', `/experts/${e}/account`, {version: 1, login: 'hai.ten'}); for (let i = 0; i < 10; i++) await sign('hai.ten@example.test', 'sai', '198.51.101.' + i); assert.equal((await sign('hai.ten@example.test', 'sai', '198.51.101.90')).code, 'too_many');
+  const {password} = (await call(boss, 'POST', `/experts/${e}/account/password`, {version: 2, login: null})).body; for (const name of ['hai.ten@example.test', 'hai.ten']) assert.equal((await sign(name, password, '198.51.101.91')).status, 200, name);
+});
+test('email, số điện thoại của một tài khoản chung một số đếm; tên không có thật đếm riêng, cùng mức', async () => {
+  const boss = await officer(), e = await t.expert(null, 'chung.dem@example.test'), {password} = (await call(boss, 'POST', `/experts/${e}/account`, {version: 1, login: '0912345670'})).body, at = (i: number) => '198.51.103.' + i;
+  for (let i = 0; i < 5; i++) { assert.equal((await sign('chung.dem@example.test', 'sai', at(i))).code, 'unauthenticated'); assert.equal((await sign('+84 912 345 670', 'sai', at(i))).code, 'unauthenticated'); }
+  for (const name of ['chung.dem@example.test', '0912345670']) assert.equal((await sign(name, password, at(50))).code, 'too_many', name);
+  for (let i = 0; i < 10; i++) assert.equal((await sign('khong.co.that', 'sai', at(60 + i))).code, 'unauthenticated'); assert.equal((await sign('khong.co.that', 'sai', at(80))).code, 'too_many');
+});
+test('IPv6 đếm theo /64; IPv4 viết kiểu IPv6 là chính IPv4 đó', async () => {
+  const reset = () => sql`DELETE FROM staff_login_limits`.execute(t.staff), near = async (ip: string) => { await reset(); await sign('mau.0', 'sai', ip); await sql`UPDATE staff_login_limits SET fails = 60`.execute(t.staff); }; let n = 0; const code = async (ip: string) => (await sign('v6.' + n++, 'sai', ip)).code;
+  await near('2001:db8:1:2::1'); assert.deepEqual([await code('2001:db8:1:2:ffff:eeee:dddd:cccc'), await code('2001:0DB8:0001:0002::99'), await code('2001:db8:1:3::1')], ['too_many', 'too_many', 'unauthenticated']);
+  await near('198.51.104.7'); assert.deepEqual([await code('::ffff:198.51.104.7'), await code('::ffff:c633:6807'), await code('::ffff:198.51.104.8')], ['too_many', 'too_many', 'unauthenticated']);
+  /* Cổng đổi mỗi kết nối nhưng địa chỉ là một; thứ không phải IP thì không được thử. */
+  await near('198.51.104.9:1111'); assert.deepEqual([await code('198.51.104.9:2222'), await code('khong-phai-ip')], ['too_many', 'internal']);
+  /* Đúng lượt thật: 75 lần sai từ 75 địa chỉ trong một /64. */
+  await reset(); const codes = await Promise.all(Array.from({length: 75}, (_, i) => sign('that.' + i, 'sai', '2001:db8:9:9::' + (i + 1).toString(16)))), bad = codes.filter(r => r.code === 'too_many').length; assert.ok(bad >= 10, String(bad)); assert.equal(await code('2001:db8:9:9:aaaa::1'), 'too_many'); await reset();
+});
+test('một loạt đăng nhập ẩn danh cùng lúc không chiếm cơ sở dữ liệu và tự dừng khi đủ số lần sai', async () => {
+  const boss = await officer(), flood = Promise.all(Array.from({length: 200}, (_, i) => sign('lu.' + i, 'sai', '198.51.102.7'))), slow: number[] = []; let done = false; void flood.then(() => { done = true; });
+  while (!done) { const at = performance.now(), r = await call(boss, 'GET', '/me'); assert.equal(r.status, 200); slow.push(performance.now() - at); await new Promise(go => setTimeout(go, 20)); }
+  const codes = (await flood).map(r => r.code), n = (c: string) => codes.filter(x => x === c).length; assert.equal(n('unauthenticated') + n('too_many'), 200, JSON.stringify([...new Set(codes)])); assert.ok(n('unauthenticated') <= 100, String(n('unauthenticated'))); assert.ok(slow.length > 3 && Math.max(...slow) < 4000, 'GET /me chậm nhất ' + Math.max(...slow));
+});
+test('cán bộ không quản lý chuyên gia thì không thấy liên hệ, tên đăng nhập, tình trạng tài khoản', async () => {
+  const id = await t.expert(await t.person('expert', ['expert'], null, 'kin@example.test'), 'kin@example.test'), actor = (roles: string[], seesAll: boolean, expertId?: string) => ({app: 'staff' as const, accountId: id, sessionId: id, roles: roles as never, ...(!expertId && {unit: {id, seesAll}}), ...(expertId && {expertId}), verified: true});
+  const see = async (a: ReturnType<typeof actor>) => { const x = await t.inTx(t.staff, tx => expertView(tx, a, id)); return [x.email, x.login, x.account]; }; const all = ['kin@example.test', 'kin@example.test', 'linked'], none = [null, null, null];
+  assert.deepEqual([await see(actor(['coordinator'], true)), await see(actor(['expert'], false, id)), await see(actor(['coordinator'], false)), await see(actor(['authority'], true))], [all, none, none, none]);
+});
 test('phiếu nộp giữ dấu phiên và lần cấp mật khẩu gần nhất; phiên của người khác thì bị từ chối', async () => {
   const boss = await officer(), e = await t.expert(null, null); await call(boss, 'POST', `/experts/${e}/account`, {version: 1, login: 'ky.phieu'}); const {password} = (await call(boss, 'POST', `/experts/${e}/account/password`, {version: 2, login: null})).body, ex = (await sign('ky.phieu', password)).who.id;
   const u = await t.unit(true), a = await t.author(), c = await t.draft(a, u); await t.submit(c, a); const r = await t.round(c, boss.id, [e]), id = await t.review(c, r.assignments[0]!, ex);

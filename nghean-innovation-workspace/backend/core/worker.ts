@@ -1,8 +1,11 @@
 import {sql} from 'kysely';
 import type {Db} from '../db/client.ts';
 import type {FileStore} from './files.ts';
-import type {Queue} from './queue.ts';
+import type {Mailer} from './mail.ts';
+import type {Jobs, Queue} from './queue.ts';
 /* Việc nền, chỉ chạy ở tiến trình cán bộ. Mỗi việc chạy lại được. */
+/* Hàm xử lý một loại việc. id là id của việc, giữ nguyên khi thử lại. Trả về số liệu để ghi log, không có nội dung người dùng. */
+export type Work = {[Q in keyof Jobs]?: (job: Jobs[Q], id: string) => Promise<Record<string, unknown> | void>};
 type Log = {info(o: object, m: string): void; error(o: object, m: string): void};
 export const eraseAccount = async (db: Db, requestId: string) => (await sql<{done: boolean}>`SELECT erase_account(${requestId}::uuid) AS done`.execute(db)).rows[0]!.done;
 
@@ -35,14 +38,16 @@ export async function removeStrays(db: Db, store: Pick<FileStore, 'remove' | 'be
   const flush = async () => { if (!batch.length) return; const known = new Set((await db.selectFrom('files').select('storage_key').where('storage_key', 'in', batch).execute()).map(f => f.storage_key)); for (const k of batch) if (!known.has(k)) { await store.remove(k); n++; } batch = []; };
   for await (const key of store.before(new Date(Date.now() - 2 * 864e5))) { batch.push(key); if (batch.length === 500) await flush(); } await flush(); return n;
 }
-export async function startWorker(db: Db, store: FileStore, queue: Queue, log: Log): Promise<() => Promise<void>> {
+export async function startWorker(db: Db, store: FileStore, queue: Queue, log: Log, jobs: Work = {}, mailer: Mailer | null = null): Promise<() => Promise<void>> {
   const safe = (e: unknown) => ({name: (e as Error).name, code: (e as {code?: string}).code});
-  await queue.boss.work('account.erase', async jobs => {
-    for (const j of jobs) { const {requestId} = j.data as {requestId: string}; try { log.info({job: j.id, done: await eraseAccount(db, requestId)}, 'account.erase'); await removeBlobs(db, store); } catch (e) { log.error({job: j.id, err: safe(e)}, 'account.erase'); throw e; } }
+  const all: Work = {...jobs, 'account.erase': async ({requestId}) => { const done = await eraseAccount(db, requestId); await removeBlobs(db, store); return {done}; }};
+  for (const [name, handle] of Object.entries(all) as [keyof Jobs, (job: unknown, id: string) => Promise<object | void>][]) await queue.boss.work(name, async list => {
+    /* pg-boss lưu nguyên lỗi vào bảng việc, mà lỗi của PostgreSQL hay SMTP có thể chứa email: chỉ đưa cho nó tên và mã lỗi. */
+    for (const j of list) try { log.info({job: j.id, ...await handle(j.data, j.id)}, name); } catch (e) { const err = safe(e); log.error({job: j.id, err}, name); throw new Error([err.name, err.code].filter(Boolean).join(' ')); }
   });
   let busy: Promise<unknown> = Promise.resolve();
   let round = 0;
-  const tick = () => { busy = (async () => ({...await sweep(db, store), ...(round++ % 144 === 0 && {strays: await removeStrays(db, store)})}))().then(n => log.info({n}, 'sweep'), e => log.error({err: safe(e)}, 'sweep')); };
+  const tick = () => { busy = (async () => ({...await sweep(db, store), ...(round++ % 144 === 0 && {strays: await removeStrays(db, store), ...(mailer?.tidy && {letters: await mailer.tidy()})})}))().then(n => log.info({n}, 'sweep'), e => log.error({err: safe(e)}, 'sweep')); };
   tick(); const timer = setInterval(tick, 600_000);
   return async () => { clearInterval(timer); await busy; };
 }

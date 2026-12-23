@@ -101,4 +101,10 @@ test('lỗi bất ngờ: có mã yêu cầu, không lộ dữ liệu ra phản h
 test('IP lấy từ proxy gần nhất, không từ phần người gọi tự ghi', async () => {
   assert.equal((await send('GET', '/ip', {...base, 'x-forwarded-for': '1.1.1.1, 203.0.113.9'})).json(), '203.0.113.9');
 });
+test('TRUST_PROXY đếm số địa chỉ do proxy của mình ghi; khách tự ghi thêm bao nhiêu cũng không đổi được IP', async () => {
+  const at = async (n: string, forwarded: string) => { const x = createServer({config: readConfig({...env, TRUST_PROXY: n}), log: false, healthy: async () => true, authenticate: async () => null, run: async (c, go) => go(null)}, {ip: {method: 'GET', path: '/ip', summary: '', access: 'public', response: Type.String(), status: 200}}, {ip: async c => c.ip}); try { return (await x.inject({url: '/api/v1/ip', headers: {host: 'staff.example.test', 'x-forwarded-for': forwarded}})).json(); } finally { await x.close(); } };
+  assert.equal(await at('1', '203.0.113.9'), '203.0.113.9', 'nginx ghi đè'); assert.equal(await at('1', '2001:db8::7'), '2001:db8::7');
+  for (const fake of ['', '6.6.6.6, ', '6.6.6.6, 7.7.7.7, ']) assert.equal(await at('2', fake + '203.0.113.9, 172.20.0.3'), '203.0.113.9', 'nginx nối thêm');
+  assert.equal(await at('0', '6.6.6.6'), '127.0.0.1', 'không khai proxy thì không đọc header');
+});
 test('Problem giữ mã HTTP theo bảng', () => { assert.equal(new Problem('version_conflict', {currentVersion: 3}).status, 409); });

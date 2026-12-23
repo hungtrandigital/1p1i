@@ -8,11 +8,11 @@ import {Actions, Count, Reason, Ref, V, cmd, get, line, make, opt, orNull, words
 export const ProblemCard = obj({id: Uuid, code: Type.String(), kind: M.oneOf(C.PROBLEM_KINDS), source: Type.Enum(['portal', 'direct']), title: orNull(Type.String()), org: orNull(Type.String()), sector: M.Sector, area: M.Area, unit: Ref, status: M.ProblemState, statusAt: Time, caseCount: Count, version: Version});
 export const ProblemDetail = obj({...ProblemCard.properties, content: orNull(M.ProblemContent), contact: orNull(Type.String()), audience: M.oneOf(C.AUDIENCES), closesAt: orNull(Time), publishedAt: orNull(Time), message: orNull(Type.String({description: 'Yêu cầu bổ sung hoặc lý do gần nhất'})), missing: Type.Array(Type.String()),
   responses: Type.Array(obj({text: orNull(Type.String()), by: Ref, at: Time})), testCase: orNull(obj({id: Uuid, code: Type.String()})), actions: Actions});
-export const ProblemInput = {org: line(), contact: Type.String({maxLength: 300}), sector: M.Sector, area: M.Area, audience: M.oneOf(C.AUDIENCES), closesAt: orNull(Time), content: M.ProblemContent};
+export const ProblemInput = {org: line(), contact: M.lineOrEmpty(300), sector: M.Sector, area: M.Area, audience: M.oneOf(C.AUDIENCES), closesAt: orNull(Time), content: M.ProblemContent};
 export const onProblem = {...cmd, response: ProblemDetail} as const;
 
 export const PROBLEMS = routes({
-  listProblems: {...get, path: '/problems', summary: 'Bài toán', access: 'problem.read', query: obj({...paging, status: opt(Type.Array(M.ProblemState, {maxItems: 7})), kind: opt(M.oneOf(C.PROBLEM_KINDS)), sector: opt(M.Sector), unitId: opt(Uuid), q: opt(Type.String({maxLength: 100})), sort: opt(Type.Enum(['changed', '-changed'], {default: '-changed'}))}), response: pageOf(ProblemCard)},
+  listProblems: {...get, path: '/problems', summary: 'Bài toán', access: 'problem.read', query: obj({...paging, status: opt(Type.Array(M.ProblemState, {maxItems: 7})), kind: opt(M.oneOf(C.PROBLEM_KINDS)), sector: opt(M.Sector), unitId: opt(Uuid), q: opt(M.text(100)), sort: opt(Type.Enum(['changed', '-changed'], {default: '-changed'}))}), response: pageOf(ProblemCard)},
   createProblem: {...make, path: '/problems', summary: 'Nhập bài toán', access: 'problem.create', body: obj({kind: M.oneOf(C.PROBLEM_KINDS), ...ProblemInput}), response: ProblemDetail},
   getProblem: {...get, path: '/problems/{id}', summary: 'Một bài toán', access: 'problem.read', params: Id, response: ProblemDetail},
   editProblem: {...onProblem, method: 'PUT', path: '/problems/{id}', summary: 'Chuẩn hóa đề bài', access: 'problem.edit', body: obj({...V, ...ProblemInput})},
