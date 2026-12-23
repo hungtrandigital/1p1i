@@ -13,7 +13,7 @@ export const Credentials = obj({id: Uuid, login: Type.String(), password: Type.U
 export const onExpert = {...cmd, response: Expert} as const;
 
 export const EXPERTS = routes({
-  listExperts: {...get, path: '/experts', summary: 'Chuyên gia. Không có quyền expert.manage thì email, phone, account, login, password là null', access: 'expert.read', query: obj({...paging, q: opt(Type.String({maxLength: 100})), sector: opt(M.Sector), status: opt(Type.Enum(['active', 'paused'])), forCase: opt(Type.String({format: 'uuid', description: 'Chỉ người phân công được cho hồ sơ này; đúng lĩnh vực và ít việc xếp trước'}))}), response: pageOf(Expert)},
+  listExperts: {...get, path: '/experts', summary: 'Chuyên gia. Không có quyền expert.manage thì email, phone, account, login, password là null', access: 'expert.read', query: obj({...paging, q: opt(M.text(100)), sector: opt(M.Sector), status: opt(Type.Enum(['active', 'paused'])), forCase: opt(Type.String({format: 'uuid', description: 'Chỉ người phân công được cho hồ sơ này; đúng lĩnh vực và ít việc xếp trước'}))}), response: pageOf(Expert)},
   createExpert: {...make, path: '/experts', summary: 'Thêm chuyên gia', access: 'expert.manage', body: obj({...ExpertInput, allowDuplicate: Type.Boolean({description: 'Đã xác nhận là người khác dù trùng tên và đơn vị'})}), response: Expert},
   getExpert: {...get, path: '/experts/{id}', summary: 'Một chuyên gia', access: 'expert.read', params: Id, response: Expert},
   updateExpert: {...onExpert, method: 'PUT', path: '/experts/{id}', summary: 'Sửa chuyên gia', access: 'expert.manage', body: obj({...V, ...ExpertInput})},

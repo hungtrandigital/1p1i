@@ -12,7 +12,7 @@ export const ProblemInput = {org: line(), contact: M.lineOrEmpty(300), sector: M
 export const onProblem = {...cmd, response: ProblemDetail} as const;
 
 export const PROBLEMS = routes({
-  listProblems: {...get, path: '/problems', summary: 'Bài toán', access: 'problem.read', query: obj({...paging, status: opt(Type.Array(M.ProblemState, {maxItems: 7})), kind: opt(M.oneOf(C.PROBLEM_KINDS)), sector: opt(M.Sector), unitId: opt(Uuid), q: opt(Type.String({maxLength: 100})), sort: opt(Type.Enum(['changed', '-changed'], {default: '-changed'}))}), response: pageOf(ProblemCard)},
+  listProblems: {...get, path: '/problems', summary: 'Bài toán', access: 'problem.read', query: obj({...paging, status: opt(Type.Array(M.ProblemState, {maxItems: 7})), kind: opt(M.oneOf(C.PROBLEM_KINDS)), sector: opt(M.Sector), unitId: opt(Uuid), q: opt(M.text(100)), sort: opt(Type.Enum(['changed', '-changed'], {default: '-changed'}))}), response: pageOf(ProblemCard)},
   createProblem: {...make, path: '/problems', summary: 'Nhập bài toán', access: 'problem.create', body: obj({kind: M.oneOf(C.PROBLEM_KINDS), ...ProblemInput}), response: ProblemDetail},
   getProblem: {...get, path: '/problems/{id}', summary: 'Một bài toán', access: 'problem.read', params: Id, response: ProblemDetail},
   editProblem: {...onProblem, method: 'PUT', path: '/problems/{id}', summary: 'Chuẩn hóa đề bài', access: 'problem.edit', body: obj({...V, ...ProblemInput})},

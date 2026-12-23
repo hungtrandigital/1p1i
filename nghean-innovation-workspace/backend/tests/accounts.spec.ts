@@ -29,6 +29,17 @@ test('tên đăng nhập và số điện thoại về một dạng', () => {
   assert.equal(phone('+1 202 555 0100'), '+12025550100'); assert.equal(phone('02383 844 000'), '02383844000'); for (const x of ['+84123456', '+841234567890123', '123', '0012', 'abc', '09123456789012']) assert.equal(phone(x), null, x);
   assert.deepEqual(loginName(' Hoa.Le '), {kind: 'name', value: 'hoa.le'}); assert.deepEqual(loginName('Hoa.Le@Example.Test'), {kind: 'email', value: 'hoa.le@example.test'}); for (const x of ['ab', 'hòa', '1abc', 'a b c', 'a@b', '@', 'x'.repeat(31)]) assert.equal(loginName(x), null, x);
 });
+/* Ký tự vô hình, điều khiển, đảo chiều, nửa cặp thay thế. */
+const HIDDEN = [0, 9, 10, 0x1f, 0x7f, 0x85, 0xad, 0x200b, 0x200d, 0x202e, 0x2066, 0x2800, 0x3164, 0xd800, 0xdfff, 0xfeff, 0xfff9, 0xe0041].map(c => String.fromCodePoint(c));
+test('tên đăng nhập có ký tự ẩn: từ chối ở đăng nhập, cấp tài khoản, cấp lại; không lỗi máy chủ, không tạo gì', async () => {
+  const boss = await officer(), e = await t.expert(null, null), f = await t.expert(null, null), at = (id: string, what: string, version: number, login: string) => call(boss, 'POST', `/experts/${id}/${what}`, {version, login});
+  const made = await at(f, 'account', 1, 'an.toan'); assert.equal(made.status, 200); const v = made.body.expert.version, count = async () => (await t.owner.selectFrom('staff_accounts').select('id').execute()).length, before = await count();
+  for (const c of HIDDEN) for (const login of [`a${c}b@example.test`, `ab@exa${c}mple.test`, `an.${c}toan`, `${c}an.toan`, `an.toan${c}`, `0912${c}345678`]) {
+    const name = JSON.stringify(login); assert.equal(loginName(login), null, name); const all = [await call(null, 'POST', '/auth/login', {login, password: 'mat-khau-sai'}), await at(e, 'account', 1, login), await at(f, 'account/password', v, login)];
+    for (const r of all) assert.deepEqual([r.status, r.body.code, r.body.fields[0].path], [400, 'invalid_request', 'body/login'], name);
+  }
+  assert.equal(await count(), before); assert.equal((await sign('an.toan', made.body.password)).status, 200, 'thử sai kiểu này không khóa tài khoản thật'); assert.equal((await sign(' An.Toan ', made.body.password)).status, 200);
+});
 test('mật khẩu cấp ra: không ký tự dễ nhầm, bộ gõ tiếng Việt không làm sai, gõ thiếu dấu gạch vẫn nhận', async () => {
   const many = Array.from({length: 2000}, newPassword); assert.equal(new Set(many).size, many.length); for (const p of many) { assert.match(p, /^[b-y2-9]{4}-[b-y2-9]{4}-[b-y2-9]{4}$/); assert.doesNotMatch(p, /[01iloaeuydwz]/); }
   const p = many[0]!, hash = await hashPassword(p); assert.ok(!hash.includes(p)); for (const x of [p, p.replaceAll('-', ''), p.toUpperCase(), p.replaceAll('-', ' ') + ' ']) assert.equal(await checkPassword(x, hash), true, x); assert.equal(await checkPassword(many[1]!, hash), false); assert.equal(await checkPassword(p, null), false);
@@ -80,6 +91,8 @@ test('IPv6 đếm theo /64; IPv4 viết kiểu IPv6 là chính IPv4 đó', async
   const reset = () => sql`DELETE FROM staff_login_limits`.execute(t.staff), near = async (ip: string) => { await reset(); await sign('mau.0', 'sai', ip); await sql`UPDATE staff_login_limits SET fails = 60`.execute(t.staff); }; let n = 0; const code = async (ip: string) => (await sign('v6.' + n++, 'sai', ip)).code;
   await near('2001:db8:1:2::1'); assert.deepEqual([await code('2001:db8:1:2:ffff:eeee:dddd:cccc'), await code('2001:0DB8:0001:0002::99'), await code('2001:db8:1:3::1')], ['too_many', 'too_many', 'unauthenticated']);
   await near('198.51.104.7'); assert.deepEqual([await code('::ffff:198.51.104.7'), await code('::ffff:c633:6807'), await code('::ffff:198.51.104.8')], ['too_many', 'too_many', 'unauthenticated']);
+  /* Cổng đổi mỗi kết nối nhưng địa chỉ là một; thứ không phải IP thì không được thử. */
+  await near('198.51.104.9:1111'); assert.deepEqual([await code('198.51.104.9:2222'), await code('khong-phai-ip')], ['too_many', 'internal']);
   /* Đúng lượt thật: 75 lần sai từ 75 địa chỉ trong một /64. */
   await reset(); const codes = await Promise.all(Array.from({length: 75}, (_, i) => sign('that.' + i, 'sai', '2001:db8:9:9::' + (i + 1).toString(16)))), bad = codes.filter(r => r.code === 'too_many').length; assert.ok(bad >= 10, String(bad)); assert.equal(await code('2001:db8:9:9:aaaa::1'), 'too_many'); await reset();
 });
