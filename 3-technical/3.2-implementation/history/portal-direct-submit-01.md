@@ -1,0 +1,19 @@
+# PORTAL-DIRECT-SUBMIT-01: one-screen submission of a ready dossier (illustration)
+
+- Scope: `nghean-innovation-workspace/dist/app.js`, `account.js`, `i18n-en.js`, `website.css`, `admin-core.js`, `admin.js`, `server/experts.js`, `server/EXPERT-API.md`, `tests/direct-submit.test.js`, `tests/admin-core.test.js`, `tests/experts.test.js`
+- Requested outcome: a person who already has a document can submit it on one screen without the four steps. The owner limited this to an illustration for the POC on 2026-12-24: no upload, no file storage.
+- Requirement source: owner's requests in the working session of 2026-12-24.
+
+## Checkpoint 2026-12-24 (ICT)
+
+- Done: portal route `#submit` ("Nộp hồ sơ có sẵn") with title, 1 to 5 listed files, optional related brief and links; entry buttons on the home page, the workspace screens, the new-idea dialog and the records page; the same attached-files block on step 4. Only the name and size of each picked file are recorded (`idea.files`, copied to `submission.data.files`); file contents are never read, stored or sent, and the screen says so.
+- Sending rule: a title, plus either at least one listed file or the four fields required before. Account and demo-account rules unchanged.
+- Staff page: `pickData` keeps a cleaned file list; a version with a listed file needs only a title (`requiredFor`); the dossier view lists names and sizes and states that nothing is stored. Assigned experts receive the same cleaned list from `server/experts.js`.
+- Not done: real upload, storage, download, virus scanning. A first design with a server upload endpoint was stopped before any code was written, on the owner's instruction.
+- Known limits: the unsent form lives in page memory, so a reload or a language switch clears it; two devices editing the same dossier at once can show a stale file list on step 4.
+- Branch: `ui/quick-submit`.
+- Tests: `node --test` in `nghean-innovation-workspace/`, 232 passed, 0 failed (run 2026-12-24 after both reviews' fixes).
+- Browser (local server, throwaway database, 1280 px): form, refusal of a disallowed type, escaped file names, sign-in round trip keeping the form, send, records page, and the staff dossier view. 375 px layout checked by the implementing agent. Not run: sign-out clearing the form (covered by a test against the real account script), expert view of a files-only dossier (covered by a server test).
+- Review: independent read-only review, one must-fix (unsent form survived sign-out in the same tab) and eight minor findings. Fixed: the must-fix, placeholder wording, file-list cleaning, XP figure in the notice, message when the account server is down, stale test text, English plurals. Not fixed: the two known limits above.
+- Second independent review (after the fixes): no security, data-loss or exposure defect. One more path fixed: switching straight to another account through a password-reset link now clears the unsent form. Accepted as is: signing out of the demo account also clears the unsent form.
+- Deployment: see the next checkpoint.

@@ -84,6 +84,7 @@ async function useAccount(user) {
   // Đọc dữ liệu trên máy sau khi có trả lời, vì người dùng có thể vẫn đang gõ trong lúc chờ.
   const owner = readStore(SYNC_KEY), local = readStore(STATE_KEY), stash = readStore(stashKey(user.id)), guest = (!owner || owner.demo) && local ? local : null;
   if (owner?.dirty && !owner.demo && owner.user !== user.id) localStorage.setItem(stashKey(owner.user), JSON.stringify({state: local, base: readStore(BASE_KEY)}));
+  if (account && account.id !== user.id && typeof clearDirect === 'function') clearDirect(); // đổi thẳng sang tài khoản khác (liên kết đặt lại mật khẩu): không để lại nội dung đang nhập của người trước
   if (account?.id !== user.id) results = {}; account = user; tabOwner = user.id; loadResults(); syncRev = remote.rev; wallet = null; walletAt = 0; walletError = '';
   let next = {...freshState(), ...(remote.state || guest || {})};
   if (stash) next = mergeState(stash.state, next, stash.base);
@@ -100,6 +101,7 @@ function dropAccount() {
   const mine = owner?.demo && readStore(STATE_KEY); // nháp của khách, bỏ tên tài khoản xem thử
   if (owner) for (const k of [STATE_KEY, SYNC_KEY, BASE_KEY]) localStorage.removeItem(k);
   if (mine) localStorage.setItem(STATE_KEY, JSON.stringify({...mine, profile: freshState().profile}));
+  if (account && typeof clearDirect === 'function') clearDirect(); // nội dung đang nhập ở màn nộp hồ sơ có sẵn (app.js) chỉ nằm trong bộ nhớ của tab
   account = null; results = {}; tabOwner = null; wallet = null; base = null; syncRev = 0; state = {...freshState(), ...readStore(STATE_KEY)}; wrote = localStorage.getItem(STATE_KEY);
 }
 function scheduleSync() {
@@ -288,7 +290,8 @@ const deleteModal = () => showModal('<h2>' + T('Xóa tài khoản {email}?', {em
 /* ---------- Thao tác ---------- */
 function requireAccount() {
   if (account) return true;
-  if (accountsDown) { notify(T('Máy chủ tài khoản chưa sẵn sàng nên chưa gửi được hồ sơ. Bản nháp vẫn được lưu.')); return false; }
+  // Màn nộp hồ sơ có sẵn chỉ giữ nội dung trong bộ nhớ của tab, không có bản nháp nào được lưu.
+  if (accountsDown) { notify(location.hash.slice(1).split('/')[0] === 'submit' ? T('Máy chủ tài khoản chưa sẵn sàng nên chưa gửi được hồ sơ. Nội dung đang nhập còn trên trang này cho tới khi bạn tải lại hoặc đóng trang.') : T('Máy chủ tài khoản chưa sẵn sàng nên chưa gửi được hồ sơ. Bản nháp vẫn được lưu.')); return false; }
   sessionStorage.setItem(NEXT_KEY, location.hash.slice(1)); go('login'); return false;
 }
 /* Cookie đã đổi sang tài khoản này. Nếu chưa lấy được dữ liệu thì tải lại trang, không để tab giữ dữ liệu của người trước. */
