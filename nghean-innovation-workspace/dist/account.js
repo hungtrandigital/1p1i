@@ -250,11 +250,12 @@ function authShell(title, desc, form, foot) {
   return '<div class="auth-page"><section class="auth-form"><h1>' + title + '</h1><p>' + desc + '</p>' + (accountsDown ? '<div class="notice">' + T('Máy chủ tài khoản chưa sẵn sàng. Bạn vẫn xem bài toán và soạn nháp được.') + '</div>' : '') + form + '<p class="auth-foot">' + foot + '</p></section>'
     + '<aside class="auth-side"><img src="assets/cong-dong.webp" alt="" width="1100" height="620"><div><h2>' + T('Bắt đầu hành trình kiến tạo của bạn.') + '</h2><ol><li>' + T('Khám phá những cơ hội sáng tạo từ các bài toán thực tiễn.') + '</li><li>' + T('Phát triển ý tưởng với sự hỗ trợ của tri thức và AI.') + '</li><li>' + T('Hoàn thiện sáng kiến, gửi hồ sơ và kết nối với các cơ hội ứng dụng.') + '</li><li>' + T('Ghi nhận những thành tựu trên hành trình sáng tạo.') + '</li></ol></div></aside></div>';
 }
-/* Khung tài khoản xem thử ở form vào trang quản trị. Máy chủ chỉ trả dữ liệu khi được bật bằng biến môi trường. */
-async function showDemo() {
+/* Khung tài khoản xem thử ở form đăng nhập. Máy chủ chỉ trả dữ liệu khi được bật bằng biến môi trường, và không trả cho cổng khi trang quản trị có địa chỉ riêng.
+   Ở cổng, tài khoản này chỉ xem được nên khung nói rõ để người dùng không vướng ở bước gửi. */
+async function showDemo(portal) {
   let demo; try { demo = await api('GET', '/demo-login'); } catch (e) { return; }
   const box = document.getElementById('demo-login'); if (!box || !demo?.email || !demo.password) return;
-  box.innerHTML = '<h2>' + T('Tài khoản xem thử') + '</h2><dl><dt>' + T('Email') + '</dt><dd>' + escapeHTML(demo.email) + '</dd><dt>' + T('Mật khẩu') + '</dt><dd>' + escapeHTML(demo.password) + '</dd></dl><button type="button" class="secondary">' + T('Điền sẵn') + '</button>';
+  box.innerHTML = '<h2>' + T('Tài khoản xem thử') + '</h2><dl><dt>' + T('Email') + '</dt><dd>' + escapeHTML(demo.email) + '</dd><dt>' + T('Mật khẩu') + '</dt><dd>' + escapeHTML(demo.password) + '</dd></dl><button type="button" class="secondary">' + T('Điền sẵn') + '</button>' + (portal ? '<p class="demo-hint">' + T('Tài khoản xem thử chỉ để xem. Muốn gửi hồ sơ, hãy đăng ký tài khoản riêng.') + '</p>' : '');
   box.querySelector('button').onclick = () => { const f = document.getElementById('login-form'); f.elements.email.value = demo.email; f.elements.password.value = demo.password; showError(f); f.querySelector('[type=submit]').focus(); };
   box.hidden = false;
 }
@@ -272,9 +273,9 @@ function renderAccountPage(page, param) {
   if (page === 'forgot') return authShell(T('Quên mật khẩu'), T('Nhập email bạn đã đăng ký để yêu cầu liên kết đặt lại mật khẩu.'), '<form id="forgot-form" novalidate>' + input('email', T('Email'), {type: 'email', auto: 'username'}) + formError + '<button class="primary w100" type="submit">' + T('Gửi yêu cầu') + '</button></form>', link(T('Quay lại đăng nhập'), 'login'));
   if (page === 'reset') return authShell(T('Đặt lại mật khẩu'), T('Chọn mật khẩu mới. Các thiết bị khác sẽ được đăng xuất.'), '<form id="reset-form" novalidate data-token="' + escapeHTML(param || '') + '">' + input('password', T('Mật khẩu mới'), {type: 'password', auto: 'new-password', hint: T('Tối thiểu 8 ký tự')}) + input('again', T('Nhập lại mật khẩu mới'), {type: 'password', auto: 'new-password'}) + formError + '<button class="primary w100" type="submit">' + T('Đổi mật khẩu') + '</button></form>', link(T('Yêu cầu liên kết mới'), 'forgot'));
   if (param === 'admin' && apart) { location.replace('admin.html'); return '<div class="auth-wait" role="status">' + T('Đang tải…') + '</div>'; }
-  if (param === 'admin') setTimeout(showDemo);
+  setTimeout(showDemo, 0, param !== 'admin');
   return authShell(T('Đăng nhập'), param === 'admin' ? T('Trang quản trị cần tài khoản được cấp quyền.') : sessionStorage.getItem(NEXT_KEY) === INVITE_PAGE ? T('Đăng nhập để nhận lời mời thẩm định.') : sessionStorage.getItem(NEXT_KEY) ? T('Đăng nhập để gửi hồ sơ. Bản nháp của bạn vẫn còn nguyên.') : T('Tiếp tục với những ý tưởng bạn đang phát triển.'),
-    (param === 'admin' ? '<section class="demo-login" id="demo-login" hidden></section>' : '') + '<form id="login-form" novalidate data-next="' + escapeHTML(param || '') + '">' + input('email', T('Email'), {type: 'email', auto: 'username'}) + input('password', T('Mật khẩu'), {type: 'password', auto: 'current-password'}) + '<p class="forgot">' + link(T('Quên mật khẩu?'), 'forgot') + '</p>' + formError + '<button class="primary w100" type="submit">' + T('Đăng nhập') + '</button></form>',
+    '<section class="demo-login" id="demo-login" hidden></section><form id="login-form" novalidate data-next="' + escapeHTML(param || '') + '">' + input('email', T('Email'), {type: 'email', auto: 'username'}) + input('password', T('Mật khẩu'), {type: 'password', auto: 'current-password'}) + '<p class="forgot">' + link(T('Quên mật khẩu?'), 'forgot') + '</p>' + formError + '<button class="primary w100" type="submit">' + T('Đăng nhập') + '</button></form>',
     T('Chưa có tài khoản?') + ' ' + link(T('Đăng ký miễn phí'), 'register'));
 }
 function renderAccount() {

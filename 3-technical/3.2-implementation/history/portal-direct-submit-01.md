@@ -28,3 +28,16 @@
 - Backup: `~/apps/1p1ip/backups/20261224-164627-before-e663de6c93`.
 - dev (dev-1p1i.prismate.online) was not deployed in this task and still runs `4d95fe4`.
 - Next action / owner: owner tries the form and the staff page on stg with the partner; decides whether real upload is built in the new backend.
+
+## Checkpoint 2026-12-24 (ICT): layout of the page and demo sign-in on the portal
+
+- Owner feedback after trying stg: the `#submit` page sat too far left, and the portal sign-in form should offer the demo account with a fill button, as the staff sign-in form does.
+- Done:
+  - `#submit` uses the workspace's two-column layout (`work-layout`): the form on the left; on the right "Sau khi gửi" (what happens next) and the link to the four-step route. The 820 px cap on the form is removed.
+  - The demo account box shows on every sign-in form when `GET /api/demo-login` returns an account. On the portal form it adds: the demo account is view-only, register to send. Where the staff page has its own address the server returns nothing to the portal, so nothing shows there.
+- Not changed: the demo account still cannot send a dossier or save drafts to the server. Presenting the send needs a registered account.
+- Files: `dist/app.js`, `dist/account.js`, `dist/website.css`, `dist/campaign.css`, `dist/i18n-en.js`, `tests/direct-submit.test.js`. No server file.
+- Tests: `node --test`, 233 passed, 0 failed.
+- Browser (local server, throwaway database and generated demo account): `#submit` at 1920, 1280 and 375 px, no sideways scroll, one column on the phone width; `#login` shows the box, the button fills both fields, the note is present; `#login/admin` shows the box without the note.
+- Review: no separate review for this interface-only change.
+- Deployment: see the next checkpoint.
