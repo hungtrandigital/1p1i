@@ -198,3 +198,20 @@ test('máy chủ tài khoản không chạy: màn nộp hồ sơ có sẵn khôn
   assert.equal(p.run('requireAccount()'), false); assert.deepEqual(p.said, ['Máy chủ tài khoản chưa sẵn sàng nên chưa gửi được hồ sơ. Nội dung đang nhập còn trên trang này cho tới khi bạn tải lại hoặc đóng trang.']);
   p.run('location.hash="#production"'); assert.equal(p.run('requireAccount()'), false); assert.equal(p.said[1], 'Máy chủ tài khoản chưa sẵn sàng nên chưa gửi được hồ sơ. Bản nháp vẫn được lưu.');
 });
+
+test('khung tài khoản xem thử: có ở cả hai form đăng nhập, ở cổng ghi rõ chỉ để xem, máy chủ không trả thì không hiện', async () => {
+  const src = read('account.js'), fn = /^async function showDemo\(portal\) \{[\s\S]*?^\}/m.exec(src)[0], page = /^function renderAccountPage[\s\S]*?^\}/m.exec(src)[0];
+  assert.match(page, /setTimeout\(showDemo, 0, param !== 'admin'\)/); assert.doesNotMatch(page, /param === 'admin' \? '<section class="demo-login"/, 'khung có ở mọi form đăng nhập');
+  const show = async (answer, portal) => {
+    const form = {elements: {email: {value: ''}, password: {value: ''}}, querySelector: () => ({focus() {}})}, button = {}, box = {hidden: true, innerHTML: '', querySelector: () => button};
+    const ctx = vm.createContext({T: x => x, escapeHTML: x => String(x).replace(/</g, '&lt;'), showError() {}, api: async () => { if (answer === null) throw new Error('offline'); return answer; }, document: {getElementById: id => id === 'demo-login' ? box : form}});
+    await vm.runInContext(fn + ';showDemo', ctx)(portal); if (button.onclick) button.onclick();
+    return {box, form};
+  };
+  const demo = {email: 'xem<thu@example.test', password: 'mat-khau-thu'};
+  const portal = await show(demo, true), staff = await show(demo, false);
+  assert.equal(portal.box.hidden, false); assert.match(portal.box.innerHTML, /chỉ để xem/); assert.match(portal.box.innerHTML, /xem&lt;thu@example\.test/, 'email được escape');
+  assert.equal(portal.form.elements.email.value, demo.email); assert.equal(portal.form.elements.password.value, demo.password);
+  assert.equal(staff.box.hidden, false); assert.doesNotMatch(staff.box.innerHTML, /chỉ để xem/);
+  for (const none of [{}, {email: 'a@example.test'}, null]) assert.equal((await show(none, true)).box.hidden, true);
+});
