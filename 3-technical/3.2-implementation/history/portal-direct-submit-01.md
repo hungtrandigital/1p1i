@@ -41,3 +41,12 @@
 - Browser (local server, throwaway database and generated demo account): `#submit` at 1920, 1280 and 375 px, no sideways scroll, one column on the phone width; `#login` shows the box, the button fills both fields, the note is present; `#login/admin` shows the box without the note.
 - Review: no separate review for this interface-only change.
 - Deployment: see the next checkpoint.
+
+## Checkpoint 2026-12-24 16:53 ICT: staging deployment of the layout and demo sign-in
+
+- Requested by the owner on 2026-12-24 as feedback on the staging pages.
+- Done: PR 89 merged to `main` (merge commit `510fb61`); `deploy/deploy.sh stg` ran from that commit, reran `node --test` (233 passed, 0 failed), backed up, and did not restart the container (no server change).
+- Verification on the live site: script ended with "Xong: 510fb610ff đang chạy trên stg"; `#submit` at 1920 px shows the two columns filling the page width and at 1024 px one column without sideways scroll; `#login` shows the demo account box with the note, and the button fills both fields.
+- Not run on the live site: signing in with the demo account, and sending a dossier.
+- Backup: `~/apps/1p1ip/backups/20261224-165351-before-510fb610ff`.
+- Open question for the owner: whether the demo account should be able to show the send step. Today it is view-only on the portal.
