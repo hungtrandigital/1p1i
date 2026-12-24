@@ -91,6 +91,14 @@ test('nội dung hồ sơ gửi từ cổng lấy từ sổ nhận, đúng phiê
   await send(0, 'Bản đầu'); await send(1, 'Bản hai'); await put(btc, s => { s.cases.push(makeCase('p1', [task('ex1')], {userId: an.id, ideaId: 'y1', evalSetup: {weights, minReviews: 1, version: 1}, versions: [{n: 1, at: AT}, {n: 2, at: AT}]})); return s; });
   await link(btc, lam); const c = (await lam('GET', '/expert/state')).data.state.cases[0]; assert.deepEqual(c.versions.map(v => [v.n, v.data.title, v.data.problem]), [[1, 'Bản đầu', 'Vấn đề Bản đầu']]); assert.ok(!('own' in c));
 });
+test('tài liệu tác giả liệt kê: chuyên gia thấy tên và dung lượng đã làm sạch, tối đa 5, không có ô lạ', async t => {
+  const {lam, an, btc} = await start(t, []), MB = 1024 * 1024, files = [{name: ' De\u200e-\u061can\u202e\u2028\u200b\ufeff\u0085.pdf ', size: 1200, id: 'x', url: 'http://la'}, {name: '', size: 5}, {name: '\u200f\u2060', size: 5}, 'la', {name: 'b.docx', size: -1}, {name: '3.pdf', size: 1.5}, {name: '4.pdf', size: 20 * MB + 1}, {name: '5.pdf', size: 20 * MB}, {name: '6.pdf', size: 6}];
+  await an('PUT', '/state', {rev: 0, state: {ideas: [{id: 'y1', submitted: 'x', submission: {data: {title: 'Có tài liệu', files}}}, {id: 'y2', submitted: 'x', submission: {data: {title: 'Không tài liệu', files: 'la'}}}], customChallenges: []}});
+  await put(btc, s => { for (const [id, ideaId] of [['p1', 'y1'], ['p2', 'y2']]) s.cases.push(makeCase(id, [task('ex1')], {userId: an.id, ideaId, evalSetup: {weights, minReviews: 1, version: 1}, versions: [{n: 1, at: AT}]})); return s; });
+  await link(btc, lam); const got = Object.fromEntries((await lam('GET', '/expert/state')).data.state.cases.map(c => [c.id, c.versions[0].data]));
+  assert.deepEqual(got.p1.files, [{name: 'De-an.pdf', size: 1200}, {name: 'b.docx', size: 0}, {name: '3.pdf', size: 0}, {name: '4.pdf', size: 0}, {name: '5.pdf', size: 20 * MB}], 'tên bỏ ký tự vô hình và dấu chiều chữ; dung lượng là số nguyên từ 0 đến 20 MB, khác thì ghi 0');
+  assert.deepEqual([Object.keys(got.p1).length, Object.keys(got.p2).length, 'files' in got.p2], [CASE_FIELDS.length + 1, CASE_FIELDS.length, false]);
+});
 test('nhận, lưu nháp, nộp: giờ và người ghi do máy chủ đặt, gửi lại không ghi hai lần', async t => {
   const {db, clock, lam, btc} = await start(t, [makeCase('1', [task('ex1'), task('ex2', 'accepted')])]); await link(btc, lam); const rev0 = (await state(btc)).rev;
   is(await act(lam, 'saveDraft', '1', good), 409, 'step'); is(await act(lam, 'submitReview', '1', good), 409, 'step'); is(await act(lam, 'acceptReview', '1', {sheet: 'cũ'}), 409, 'sheet_changed'); is(await act(lam, 'acceptReview', '1', {sheet: undefined}), 409, 'sheet_changed');

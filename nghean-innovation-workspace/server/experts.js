@@ -9,6 +9,9 @@ const CASE_FIELDS = ['title', 'type', 'problem', 'solution', 'users', 'assumptio
 const LABELS = {acceptReview: 'Xác nhận không xung đột lợi ích', recuse: 'Khai báo xung đột lợi ích', submitReview: 'Gửi phiếu đánh giá', pauseExpert: 'Tạm ngừng tham gia', resumeExpert: 'Tham gia trở lại', saveDraft: 'Lưu nháp phiếu đánh giá'};
 const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v), list = v => Array.isArray(v) ? v.filter(isObject) : [];
 const str = v => typeof v === 'string' ? v : '', text = v => typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '';
+/* Tài liệu tác giả liệt kê trên cổng: bản thử nghiệm chỉ có tên và dung lượng do trình duyệt khai, không có tệp nào được lưu. Cùng cách làm sạch với listedFiles ở dist/admin-core.js. */
+const FILE_MAX = 5, FILE_BYTES = 20 * 1024 * 1024, FILE_JUNK = /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/g;
+const listedFiles = v => list(v).map(f => ({name: text(f.name).replace(FILE_JUNK, '').trim().slice(0, 200), size: Number.isSafeInteger(f.size) && f.size >= 0 && f.size <= FILE_BYTES ? f.size : 0})).filter(f => f.name).slice(0, FILE_MAX);
 const sha = v => createHash('sha256').update(v).digest('hex'), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /* Phiếu đã nộp mà không có via là do cán bộ nhập thay, không phải phiếu của chính chuyên gia. */
 const standIn = a => a.state === 'submitted' && a.via !== 'account';
@@ -63,7 +66,8 @@ function createExperts(db, admin, {now = Date.now, isDemo = () => false, onUnlin
   /* ---------- Phần kho chuyên gia được đọc. Chỉ chép từng ô được phép, ô mới thêm sau này không tự lộ ra. ---------- */
   function contentOf(c, v) {
     const data = c.userId ? JSON.parse(get("SELECT data FROM submissions WHERE user_id=? AND kind='idea' AND item_id=? AND version=?", c.userId, str(c.ideaId), v.n)?.data || 'null') : v.data;
-    return isObject(data) ? Object.fromEntries(CASE_FIELDS.map(k => [k, text(data[k])])) : null;
+    if (!isObject(data)) return null;
+    const files = listedFiles(data.files); return {...Object.fromEntries(CASE_FIELDS.map(k => [k, text(data[k])])), ...(files.length && {files})};
   }
   const ownSheet = a => ({expert: str(a.expert), state: str(a.state), at: str(a.at), ...(a.via === 'account' && {via: 'account'}), ...(isObject(a.review) && {review: {scores: a.review.scores, recommend: str(a.review.recommend), comment: str(a.review.comment), at: str(a.review.at)}})});
   function caseFor(c, id, user) {

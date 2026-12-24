@@ -123,6 +123,8 @@ const OLD_ORGS = {
 };
 function renameSamples() {
   for (const c of db.cases.filter(x => x.source === 'sample')) {
+    // Kho lưu trước khi có phân công theo khâu: thêm phân công mẫu, trừ khi người dùng đã tự phân công hồ sơ đó.
+    if (SAMPLE_STEPS[c.id] && !('stepHandlers' in c) && !db.log.some(l => l.ref === c.id && l.action === COMMANDS.assignSteps.label)) c.stepHandlers = clone(SAMPLE_STEPS[c.id]);
     if (c.author.org === 'Đơn vị mẫu' && SAMPLE_AUTHORS[c.id]) [c.author.name, c.author.org] = SAMPLE_AUTHORS[c.id];
     const [oldRef, newRef] = OLD_SEED.decision[c.id] || [];
     for (const round of [c, ...c.rounds]) {
@@ -459,7 +461,11 @@ function change(run, op, sent) {
     return {error: explain({status: 409})};
   }).catch(over);
 }
-const pickData = d => Object.fromEntries(['title', 'type', ...Object.keys(CASE_FIELDS)].map(k => [k, text(d[k])]));
+/* Tài liệu tác giả liệt kê trên cổng. Bản thử nghiệm chỉ có tên và dung lượng do trình duyệt khai: máy chủ không nhận và không giữ tài liệu. */
+/* Tên bỏ ký tự điều khiển, ký tự vô hình và ký tự ép chiều chữ; dung lượng là số nguyên từ 0 đến 20 MB, khác thì ghi 0. Cùng quy tắc ở dist/app.js và server/experts.js. */
+const FILE_MAX = 5, FILE_BYTES = 20 * 1024 * 1024, FILE_JUNK = /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/g;
+const listedFiles = d => (Array.isArray(d?.files) ? d.files : []).map(f => isData(f) ? {name: text(f.name).replace(FILE_JUNK, '').trim().slice(0, 200), size: Number.isSafeInteger(f.size) && f.size >= 0 && f.size <= FILE_BYTES ? f.size : 0} : {}).filter(f => f.name).slice(0, FILE_MAX);
+const pickData = d => { const files = listedFiles(d); return {...Object.fromEntries(['title', 'type', ...Object.keys(CASE_FIELDS)].map(k => [k, text(d[k])])), ...(files.length && {files})}; };
 const problemData = p => Object.fromEntries(Object.keys(PROBLEM_FIELDS).map(k => [k, text(p[k])]));
 const blankCase = () => ({versions: [], cls: {}, similar: {}, supplement: null, supplementCount: 0, assignments: [], evalSetup: null, minutes: null, decision: null,
   records: [], follow: [], rounds: [], closing: null});
@@ -479,7 +485,9 @@ function dueInfo(c, now = Date.now()) {
   const left = Math.ceil((Date.parse(c.statusAt) + days * DAY - now) / DAY);
   return {left, at: new Date(Date.parse(c.statusAt) + days * DAY).toISOString(), overdue: Date.parse(c.statusAt) + days * DAY < now};
 }
-const missingFields = c => REQUIRED.filter(k => !text(current(c).data[k]));
+/* Bản có tài liệu đính kèm: nội dung nằm trong tài liệu, chỉ bắt buộc có tên. */
+const requiredFor = d => d?.files?.length ? ['title'] : REQUIRED;
+const missingFields = c => requiredFor(current(c).data).filter(k => !text(current(c).data[k]));
 const missingDims = c => Object.keys(DIMS).filter(k => !c.cls[k]);
 const missingProblem = p => PROBLEM_REQUIRED.filter(k => !text(p.data[k]));
 const reviewScore = (r, w) => CRITERIA.reduce((s, k) => s + r.scores[k.id].score * w[k.id], 0) / 5;
@@ -577,6 +585,18 @@ function caseSteps(c) {
   return order.map((k, i) => ({key: k, label: k === 'review' && c.status === 'supplement' ? STATUS.supplement : STATUS[k], state: i === at ? 'now' : i < at && (c.status !== 'closed' && k !== 'followup' || passed[k]) ? 'done' : i < at ? 'skipped' : 'next'}));
 }
 
+/* ---------- Phân công theo khâu ----------
+   handler là cán bộ phụ trách chung của hồ sơ. stepHandlers giao riêng từng khâu xử lý cho một cán bộ: {khâu: mã cán bộ}, khâu chưa giao riêng thì không có mục.
+   Hồ sơ chưa phân công theo khâu không có trường này. Chỉ dùng trong trang quản trị: máy chủ không chép trường này cho tác giả hay chuyên gia. */
+const STEP_WORK = {received: 'Tiếp nhận', review: 'Rà soát, phân loại', eligible: 'Xác nhận đủ điều kiện', evaluating: 'Điều phối thẩm định', decided: 'Ghi nhận kết quả', followup: 'Theo dõi sau đánh giá'};
+const stepOf = c => c.status === 'supplement' ? 'review' : c.status; // chờ tác giả bổ sung vẫn là việc của khâu rà soát
+const staffId = v => typeof v === 'string' && Object.hasOwn(STAFF, v) ? v : '';
+const stepHandler = (c, step) => isData(c.stepHandlers) && Object.hasOwn(STEP_WORK, step) && Object.hasOwn(c.stepHandlers, step) ? staffId(c.stepHandlers[step]) : '';
+/* Người đang lo hồ sơ lúc này: cán bộ của khâu hiện tại, khâu chưa giao riêng thì cán bộ phụ trách chung. Mọi nơi hiện hoặc lọc người phụ trách đều dùng hàm này. */
+const handlerNow = c => stepHandler(c, stepOf(c)) || staffId(c.handler);
+/* Khâu đã qua hoặc bị bỏ qua thì không phân công lại. */
+const stepLocked = (c, step) => ['done', 'skipped'].includes(caseSteps(c).find(x => x.key === step)?.state);
+
 /* ---------- Trợ lý AI (mô phỏng bằng quy tắc) ----------
    Mỗi gợi ý kèm căn cứ và chờ người xác nhận hoặc bác bỏ. Kết quả gắn với phiên bản hồ sơ: có bản mới thì rà lại từ đầu.
    Khi có máy chủ AI, thay phần thân của draftSummary và aiFindings; luồng xác nhận giữ nguyên. */
@@ -595,14 +615,14 @@ function draftSummary(c) {
 }
 function aiFindings(c) {
   const d = current(c).data, out = [], all = ['title', ...Object.keys(CASE_FIELDS)], add = (key, level, field, note, ask, quote = '') => out.push({key, level, field, note, ask, quote});
-  for (const k of REQUIRED) if (!text(d[k])) add('missing-' + k, 'Thiếu bắt buộc', k, 'Mục bắt buộc đang trống.', QUESTIONS[k]);
+  for (const k of requiredFor(d)) if (!text(d[k])) add('missing-' + k, 'Thiếu bắt buộc', k, 'Mục bắt buộc đang trống.', QUESTIONS[k]);
   if (text(d.outcome) && !/\d|một nửa|gấp đôi/i.test(d.outcome)) add('weak-outcome', 'Cần làm rõ', 'outcome', 'Mục tiêu chưa có con số hoặc mức đạt để đo.', QUESTIONS.outcome, firstSentence(d.outcome));
   if (text(d.solution) && text(d.solution).length < 40) add('weak-solution', 'Cần làm rõ', 'solution', 'Mô tả giải pháp rất ngắn, khó đánh giá điểm khác biệt.', QUESTIONS.solution, d.solution);
   const health = all.find(k => /sức khỏe|khám|bệnh án|người bệnh/i.test(d[k] || '')), guarded = all.some(k => /bảo mật|bảo vệ (thông tin|dữ liệu)|ẩn danh|đồng ý/i.test(d[k] || ''));
   if (health && !guarded) add('privacy-health', 'Rủi ro dữ liệu', health, 'Có liên quan đến sức khỏe nhưng chưa nêu cách bảo vệ thông tin cá nhân.', 'Nhóm thu thập, lưu giữ và bảo vệ thông tin cá nhân của người tham gia thế nào?', firstSentence(d[health]));
   const personal = all.find(k => /(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}\.\w|(?<!\d)0\d{9}(?!\d)|(?<!\d)\d{12}(?!\d)/.test(d[k] || ''));
   if (personal) add('privacy-contact', 'Rủi ro dữ liệu', personal, 'Nội dung có vẻ chứa email, số điện thoại hoặc số định danh. Nên bỏ trước khi chuyển chuyên gia.', 'Đề nghị bỏ thông tin liên hệ cá nhân khỏi mục “' + fieldLabel(personal) + '”.');
-  for (const k of ['evidence', 'tests', 'risks', 'resources', 'milestones']) if (!text(d[k])) add('optional-' + k, 'Nên bổ sung', k, 'Mục tùy chọn đang trống, chuyên gia thường cần khi chấm điểm.', QUESTIONS[k]);
+  if (!d.files?.length) for (const k of ['evidence', 'tests', 'risks', 'resources', 'milestones']) if (!text(d[k])) add('optional-' + k, 'Nên bổ sung', k, 'Mục tùy chọn đang trống, chuyên gia thường cần khi chấm điểm.', QUESTIONS[k]);
   return out;
 }
 const similarVerdict = (c, id) => c.similar[id]?.version === current(c).n ? c.similar[id].verdict : '';
@@ -747,8 +767,23 @@ const COMMANDS = {
     c.similar[o.id] = {verdict: p.verdict, version: current(c).n};
     return {detail: o.code + ': ' + (p.verdict === 'related' ? 'có liên quan' : 'không liên quan')};
   }},
+  /* p: {khâu: mã cán bộ, hoặc '' để bỏ giao riêng}. Khâu không gửi lên thì giữ nguyên. */
+  assignSteps: {on: 'case', roles: ['coord'], from: ['received', 'review', 'supplement', 'eligible', 'evaluating', 'decided', 'followup'], label: 'Phân công theo khâu', run(c, p) {
+    if (Object.keys(p).some(k => !Object.hasOwn(STEP_WORK, k))) return {error: 'Khâu không hợp lệ.'};
+    const next = {}, changed = [];
+    for (const k of Object.keys(STEP_WORK)) {
+      const was = stepHandler(c, k), want = Object.hasOwn(p, k) ? p[k] : was;
+      if (typeof want !== 'string' || want && !Object.hasOwn(STAFF, want)) return {error: 'Chọn cán bộ trong danh sách.'};
+      if (want !== was && stepLocked(c, k)) return {error: 'Khâu “' + STEP_WORK[k] + '” đã qua nên không phân công lại.'};
+      if (want !== was) changed.push(STEP_WORK[k] + ': ' + (want ? STAFF[want] : 'bỏ giao riêng'));
+      if (want) next[k] = want;
+    }
+    if (!changed.length) return {error: 'Chưa có thay đổi nào.'};
+    if (Object.keys(next).length) c.stepHandlers = next; else delete c.stepHandlers;
+    return {detail: changed.join('; ')};
+  }},
   setHandler: {on: 'case', roles: ['coord'], from: ['received', 'review', 'supplement', 'eligible', 'evaluating', 'decided', 'followup'], label: 'Giao cán bộ phụ trách', run(c, p) {
-    if (!STAFF[p.handler]) return {error: 'Chọn cán bộ phụ trách.'};
+    if (!staffId(p.handler)) return {error: 'Chọn cán bộ phụ trách.'};
     c.handler = p.handler; c.urgent = p.urgent === undefined ? !!c.urgent : p.urgent === 'yes';
     return {detail: STAFF[c.handler] + (c.urgent ? ', ưu tiên' : '')};
   }},
@@ -822,7 +857,7 @@ const COMMANDS = {
     if (c.source !== 'sample') return {error: 'Chỉ mô phỏng được với hồ sơ minh họa.'};
     const v = clone(current(c)), added = OLD_SEED.supplement[1];
     v.n++; v.at = new Date().toISOString();
-    for (const k of REQUIRED) if (!text(v.data[k])) v.data[k] = added;
+    for (const k of requiredFor(v.data)) if (!text(v.data[k])) v.data[k] = added;
     v.data.evidence = [v.data.evidence, added].filter(Boolean).join('\n');
     c.versions.push(v); c.supplement = null; setStatus(c, 'review');
     return {detail: 'Phiên bản ' + v.n};
@@ -1018,6 +1053,7 @@ function bulk(base, name, ids, payload, actor) {
   return moved.length + failed.length === ids.length && remote ? {failed, moved, error: moved.length ? 'Các hồ sơ đã chọn vừa có thay đổi. Hãy xem lại rồi chọn lại.' : 'Không hồ sơ nào ở bước phù hợp.'} : {ok: true, failed, moved};
 }
 /* ---------- Dữ liệu minh họa: mọi tên người, đơn vị đều là hư cấu ---------- */
+const SAMPLE_STEPS = {m1: {received: 'cb2', review: 'cb1', evaluating: 'cb3'}, m3: {review: 'cb1'}, m6: {evaluating: 'cb3', decided: 'cb1'}};
 const SAMPLE_AUTHORS = {
   m1: ['Nhóm Phố Sáng (Trần Gia Hưng)', 'Câu lạc bộ Sinh viên Công nghệ Sông Cả'], m2: ['Nhóm Lắng Nghe (Lê Thảo Vy)', 'Câu lạc bộ Dữ liệu trẻ Tân Lam'],
   m3: ['Phan Thị Thu Hiên', 'Tổ dân phố Tân Lam 3'], m4: ['Nhóm Bạn Già (Nguyễn Đức Khoa)', 'Câu lạc bộ Tình nguyện An Lam'],
@@ -1088,6 +1124,8 @@ function seedStore() {
   add('m10', 'na3', 'followup', 40, 12, 'Quy trình / phương pháp', {title: 'Phiếu hẹn một lần cho thủ tục liên thông', problem: 'Người dân đi lại nhiều nơi cho các thủ tục liên quan nhau.', solution: 'Gộp lịch hẹn và phiếu theo dõi chung giữa các bộ phận.', users: 'Người dân, cán bộ một cửa', outcome: 'Giảm số lần đi lại', deliverables: 'Mẫu phiếu và hướng dẫn phối hợp', evidence: 'Kết quả thử tại một điểm tiếp nhận'}, {cls: cls('Dịch vụ công', 'Toàn tỉnh', 'Người dân', 'Quy trình / phương pháp', 'Giải pháp đã kiểm chứng', 'Kết nối đơn vị ứng dụng'), evalSetup: setup(), assignments: [review('ex4', [5, 3, 5, 4, 5], 'approved', 22), review('ex6', [4, 4, 4, 4, 4], 'approved', 21)], minutes: {summary: 'Đề xuất chấp thuận và mở rộng thử nghiệm.', recommend: 'approved', at: ago(19)}, decision: {outcome: 'approved', reason: 'Giải pháp đã có kết quả thử và đơn vị sẵn sàng tiếp nhận.', ref: 'KQ-MH-02', at: ago(15)}, records: [{type: 'recognition', ref: 'QD-MH-01', date: ago(13).slice(0, 10), note: 'Dữ liệu minh họa', by: 'auth'}, {type: 'onep', ref: '1P1IP-MH-01', date: ago(11).slice(0, 10), note: 'Dữ liệu minh họa', by: 'coord'}], follow: [{result: 'note', note: 'Kết nối điểm tiếp nhận thứ hai để thử nghiệm.', at: ago(12)}, {result: 'verified', note: 'Hoàn thành đợt thử tại điểm thứ hai.', at: ago(4)}]});
   add('m11', '', 'closed', 30, 24, 'Ứng dụng số', {title: 'Ứng dụng tìm nhóm học tập', problem: 'Sinh viên khó tìm nhóm học cùng môn.', solution: 'Ghép nhóm theo lịch học.', users: 'Sinh viên', outcome: 'Có 5 nhóm dùng thử', deliverables: 'Mẫu thử'}, {closing: {kind: 'withdrawn', reason: 'Tác giả rút hồ sơ để gộp với nhóm khác.', at: ago(24)}});
   ['m2', 'm3', 'm5', 'm7'].forEach((id, i) => { findCase(id).handler = Object.keys(STAFF)[i % 3]; });
+  // Phân công theo khâu: m1 chưa có cán bộ phụ trách chung, m3 có cán bộ rà soát khác cán bộ phụ trách chung.
+  for (const [id, steps] of Object.entries(SAMPLE_STEPS)) findCase(id).stepHandlers = clone(steps);
   findCase('m3').urgent = true;
   findProblem('na2').responses.push({note: 'Chủ bài toán đã xem hai phương án, đề nghị ưu tiên thử nghiệm tại một phường.', at: ago(2)});
   findProblem('na3').status = 'testing'; findProblem('na3').testCase = 'm10'; findProblem('na3').responses.push({note: 'Đồng ý thử nghiệm phương án phiếu hẹn một lần.', at: ago(14)});
