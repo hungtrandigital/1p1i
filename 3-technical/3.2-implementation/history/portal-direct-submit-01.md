@@ -17,3 +17,14 @@
 - Review: independent read-only review, one must-fix (unsent form survived sign-out in the same tab) and eight minor findings. Fixed: the must-fix, placeholder wording, file-list cleaning, XP figure in the notice, message when the account server is down, stale test text, English plurals. Not fixed: the two known limits above.
 - Second independent review (after the fixes): no security, data-loss or exposure defect. One more path fixed: switching straight to another account through a password-reset link now clears the unsent form. Accepted as is: signing out of the demo account also clears the unsent form.
 - Deployment: see the next checkpoint.
+
+## Checkpoint 2026-12-24 16:46 ICT: staging deployment
+
+- Requested by the owner on 2026-12-24: deploy to stg-1p1ip.prismate.online after review.
+- Done: PR 87 merged to `main` (merge commit `e663de6`); `deploy/deploy.sh stg` ran from that commit. The script reran `node --test` (232 passed, 0 failed), checked the server start with the current `.env`, backed up, restarted the container because `server/` and `compose.yaml` changed, and compared the live files.
+- Also delivered to stg by this deployment, already on `main` since `4d95fe4`: http requests are redirected to https and a one-day `Strict-Transport-Security` header is sent. The owner was told before the deployment.
+- Verification: script ended with "Xong: e663de6c93 đang chạy trên stg"; `DEPLOYED` on the server names `e663de6`; container healthy; `#submit` opened on the live site and shows the form with the illustration notice; `admin.html` still redirects a signed-out visitor to sign-in; the server's `dist/admin*.js` contain `assignSteps`.
+- Not run on the live site: sending a dossier, and the staff page behind sign-in (no sign-in was made on stg in this task).
+- Backup: `~/apps/1p1ip/backups/20261224-164627-before-e663de6c93`.
+- dev (dev-1p1i.prismate.online) was not deployed in this task and still runs `4d95fe4`.
+- Next action / owner: owner tries the form and the staff page on stg with the partner; decides whether real upload is built in the new backend.
