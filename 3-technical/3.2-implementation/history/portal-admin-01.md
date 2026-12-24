@@ -92,3 +92,8 @@
 - Review: independent read-only review found no security, data-loss or exposure defect and two demo-visible gaps, both fixed: stores saved before this change now receive the sample assignments (unless the user already assigned that case), and the list cell names the overall owner too when it differs from the officer of the current step. Also fixed: no officer name under a skipped step; `setHandler` rejects ids that are not officers. Not fixed: in browser-only mode a stale second tab can overwrite another tab's assignment (logged, not silent).
 - Tests: `node --test`, 232 passed, 0 failed.
 - Browser (local server, shared store, one portal case): dialog, assignment of three steps, names under the tracker, log line, locked passed step, removal, no-change error, header, list column and filter; dialog at 375 px. Sample cases are absent in shared-store mode, so their assignments are covered by tests only.
+
+## Checkpoint 2026-12-24 16:46 ICT: staging deployment of officer per step
+
+- Deployed to stg-1p1ip.prismate.online with PR 87 (`e663de6`); details and verification in [PORTAL-DIRECT-SUBMIT-01](portal-direct-submit-01.md).
+- Not run on the live site: the case view behind sign-in, including sample case m1.
