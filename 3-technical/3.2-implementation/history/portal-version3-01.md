@@ -75,3 +75,13 @@
 - Browser (own local server on port 8152, fresh throwaway database, one generated test account): a guest proposed a brief and was not asked for a phone; new account: "Học sinh bị bắt nạt ở trường" got the "nothing close" answer and the five plain questions to the marked draft; "Người già sống một mình không ai chăm" found na9 and went to a linked draft, "Mở bản nháp để viết tiếp" arrived at step 1; "Nộp hồ sơ có sẵn" met the phone dialog with the new sentence, accepted "+84 (0)912 345 678", focus returned to the send button after cancel, confirm sent; the account page showed the number with "Đổi số"; back on /version3/ the greeting mentioned 2 saved ideas and the link opened the list of both; header showed only the name, no sideways scroll at 375 px.
 - Not run in the browser: changing the number from the account page, the demo account's count, the staff page import, a second device, English portal text.
 - Review: none yet for this checkpoint. Deployment: none.
+
+## Checkpoint 2026-12-25 14:59 ICT: staging deployment of the sign-up, own-problem and wording round
+
+- Requested by the owner on 2026-12-25: deploy to stg when the round is done.
+- Done: PR 93 merged to `main` (merge commit `0319506`); `deploy/deploy.sh stg` ran from that commit, reran `node --test` (256 passed, 0 failed), backed up, and did not restart the container (no server change).
+- Verification on the live site at 1024 px, signed in with the demo account: script ended with "Xong: 0319506128 đang chạy trên stg"; the header shows only the name linking to `/#ideas`; the greeting uses the new wording; the playground suggestion got the "nothing close" answer and the first plain question with everyday suggested answers.
+- Not run on the live site: the sign-up form (the browser was already signed in), the rest of the conversation, the phone step, the account page.
+- The second commit of PR 93 (wording, `/#ideas`, phone on the account page, retrieval and guest-phone fixes) has had no independent review.
+- Backup: `~/apps/1p1ip/backups/20261225-145910-before-0319506128`.
+- Next action / owner: owner tries the page; decides whether /version3/ becomes the home page and whether the phone number should reach staff (needs a server change).
