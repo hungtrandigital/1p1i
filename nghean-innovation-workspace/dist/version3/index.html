@@ -11,14 +11,59 @@
 <link rel="stylesheet" href="v3.css?v=1">
 <script src="boot.js?v=1"></script>
 <script src="../data-province.js?v=1" defer></script><script src="../data-business.js?v=1" defer></script><script src="../data-heritage.js?v=1" defer></script><script src="../data.js?v=1" defer></script>
-<script src="assistant.js?v=1" defer></script><script src="v3.js?v=1" defer></script>
+<script src="assistant.js?v=1" defer></script><script src="store.js?v=1" defer></script><script src="luot.js?v=1" defer></script><script src="v3.js?v=1" defer></script>
 </head>
 <body>
-<a class="bo-qua" href="#noi-dung">Tới nội dung chính</a>
-<header class="dau">
+<a class="bo-qua" href="#noi-dung" id="bo-qua">Tới nội dung chính</a>
+<header class="dau" id="dau">
   <a class="ten" href="/" aria-label="InnovationWorks Nghệ An, trang chính"><span class="hoa" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span><b>InnovationWorks</b><small>Nghệ An</small></span></a>
-  <nav aria-label="Điều hướng chính"><a href="/#challenges">Bài toán</a><a href="/#records">Bảng vàng</a><a href="#tro-ly" id="dau-vao">Đăng nhập</a><a class="nut nut-cham" href="#tro-ly" id="dau-ky">Đăng ký</a><a class="dau-ten" href="/#ideas" id="dau-ten" title="Ý tưởng của tôi" hidden></a></nav>
+  <nav aria-label="Điều hướng chính"><a href="/#challenges">Bài toán</a><a href="/#records">Bảng vàng</a><a href="#tro-ly" id="dau-vao">Đăng nhập</a><a class="nut nut-cham" href="#tro-ly" id="dau-ky">Đăng ký</a></nav>
 </header>
+<!-- Sau khi đăng nhập: thanh bên với các chuyện đã kể, cuộc trò chuyện chiếm phần còn lại. Khách chưa đăng nhập không thấy phần này. -->
+<div class="ung" id="ung" hidden>
+  <aside class="ben" id="ben" aria-label="Các chuyện của bạn">
+    <a class="ten" href="/" aria-label="InnovationWorks Nghệ An, trang chính"><span class="hoa" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span><b>InnovationWorks</b><small>Nghệ An</small></span></a>
+    <button type="button" class="ben-moi" id="moi">＋ Chuyện mới</button>
+    <div class="ben-cuon">
+      <nav aria-label="Chuyện bạn đang kể"><ul class="ben-ds" id="ds"></ul><p class="ben-trong" id="ds-trong">Chưa có chuyện nào. Bạn cứ kể, mình ghi lại ở đây.</p></nav>
+      <section class="ben-muc" aria-labelledby="de-danh-ten"><h2 id="de-danh-ten">Ý để dành</h2><ul class="ben-y" id="de-danh"></ul><p class="ben-trong" id="de-danh-trong">Đang kể mà nghĩ ra ý khác thì ghi lại, lúc nào rảnh bấm vào để kể.</p></section>
+      <details class="ben-muc ben-cat" id="cat" hidden><summary>Đã cất <span id="cat-so"></span></summary><ul class="ben-ds" id="cat-ds"></ul></details>
+    </div>
+    <p class="ben-bao" id="bao" role="status" hidden><span id="bao-loi"></span> <button type="button" class="chu-nut" id="bao-lai">Lấy lại</button></p>
+    <div class="ben-cuoi">
+      <button type="button" class="ben-luot" id="ben-luot" aria-haspopup="dialog"></button>
+      <a class="ben-ten" id="ben-ten" href="/#account" title="Tài khoản của tôi"></a>
+      <p><a href="/#ideas">Ý tưởng của tôi</a><a href="/#challenges">Bài toán</a><a href="/#records">Bảng vàng</a></p>
+    </div>
+  </aside>
+  <div class="man" id="man" hidden></div>
+  <main class="tro" id="tro" aria-labelledby="tro-ten">
+    <header class="tro-dau">
+      <button type="button" class="tro-ben" id="mo-ben" aria-controls="ben" aria-expanded="false"><span aria-hidden="true">≡</span><span class="an">Mở danh sách chuyện</span></button>
+      <h1 id="tro-ten">Chuyện mới</h1>
+      <button type="button" class="luot" id="luot" aria-haspopup="dialog"></button>
+    </header>
+    <div class="tro-phu" id="tro-phu" hidden><ol class="chang" id="chang" aria-label="Các chặng của cuộc trò chuyện" hidden></ol><button type="button" class="chu-nut" id="luu" hidden>Dừng ở đây, viết tiếp trong hồ sơ</button></div>
+    <div class="loi-khung" id="loi-khung" role="log" aria-live="polite" aria-label="Cuộc trò chuyện với trợ lý" tabindex="0"><ol class="loi" id="loi"></ol></div>
+    <div class="tro-duoi">
+      <div class="goi-y" id="goi-y" role="group" aria-label="Gợi ý trả lời"></div>
+      <button type="button" class="ghi" id="ghi" hidden>＋ Ghi ý khác để dành</button>
+      <form class="tro-nhap ghi-nhap" id="ghi-form" hidden><label class="an" for="ghi-o">Ý bạn muốn để dành</label><input id="ghi-o" maxlength="120" autocomplete="off" placeholder="Ghi một dòng, lúc khác kể sau"><button class="nut nut-vien" type="submit">Ghi lại</button><button class="chu-nut" type="button" id="ghi-thoi">Thôi</button></form>
+      <p class="chua-luu" id="chua-luu" role="status" hidden>Máy này chưa lưu được chuyện của bạn, đóng trang là mất. Bạn thử tắt chế độ ẩn danh hoặc dùng trình duyệt khác nhé.</p>
+      <form class="tro-nhap" id="tro-form"><label class="an" for="tro-o">Câu trả lời của bạn</label><input id="tro-o" maxlength="300" autocomplete="off" placeholder="Viết câu trả lời của bạn"><button class="nut nut-cham" type="submit">Gửi</button></form>
+      <div class="the-duoi" id="nghi" hidden><p id="nghi-loi"></p><div class="nhap-viec"><button type="button" class="chinh" id="nghi-viet">Mở hồ sơ, tự viết tiếp</button><button type="button" id="nghi-them">Thêm lượt</button></div></div>
+      <div class="the-duoi" id="dong" hidden><p id="dong-loi"></p><div class="nhap-viec"><button type="button" class="chinh" id="dong-mo">Mở hồ sơ</button><button type="button" id="dong-moi">＋ Chuyện mới</button></div></div>
+      <p class="tro-ghi">Bản minh họa: trợ lý trả lời theo kịch bản và tra trong dữ liệu mẫu của trang, chưa nối mô hình AI; lượt hỏi và nạp thêm lượt cũng là minh họa.</p>
+    </div>
+  </main>
+  <div class="to" id="to" role="dialog" aria-modal="true" aria-labelledby="to-ten" hidden>
+    <h2 id="to-ten">Thêm lượt</h2>
+    <p>Lượt miễn phí do nhà tài trợ của chương trình hỗ trợ. Lưu và gửi hồ sơ không tốn lượt.</p>
+    <ul class="to-muc" id="to-muc"></ul>
+    <p class="tro-ghi">Bản minh họa: không trừ tiền thật, không hỏi thẻ hay tài khoản ngân hàng.</p>
+    <button type="button" class="chu-nut" id="to-dong">Đóng</button>
+  </div>
+</div>
 <main id="noi-dung">
 <section class="mo" id="mo">
   <canvas class="mo-vai" aria-hidden="true"></canvas>
@@ -29,7 +74,7 @@
   </div>
   <div class="khung" id="tro-ly">
     <noscript><h2>Trợ lý cần JavaScript</h2><p class="khung-loi">Trình duyệt đang tắt JavaScript nên chưa trò chuyện được. Bạn vẫn có thể <a href="/#register">đăng ký</a>, <a href="/#login">đăng nhập</a> và <a href="/#challenges">xem các bài toán</a>.</p></noscript>
-    <p class="khung-cho" id="cho" role="status" hidden>Đang kiểm tra phiên đăng nhập…</p>
+    <p class="khung-cho" id="cho" role="status" hidden>Đang xem bạn đã đăng nhập chưa…</p>
     <section id="ky" aria-labelledby="ky-ten" hidden>
       <h2 id="ky-ten">Đăng ký để bắt đầu</h2>
       <p class="khung-loi">Chỉ cần tên, email và mật khẩu. Số điện thoại chỉ hỏi khi bạn gửi hồ sơ.</p>
@@ -55,14 +100,7 @@
       </form>
       <p class="khung-khac"><button type="button" class="chu-nut" id="sang-ky">Chưa có tài khoản? Đăng ký miễn phí</button><a href="/#forgot">Quên mật khẩu?</a></p>
     </section>
-    <section class="tro" id="tro" aria-labelledby="tro-ten" hidden>
-      <div class="tro-dau"><h2 id="tro-ten">Trợ lý ý tưởng</h2><button type="button" class="chu-nut" id="luu" hidden>Dừng ở đây và lưu lại</button></div>
-      <ol class="chang" id="chang" aria-label="Các chặng của cuộc trò chuyện" hidden></ol>
-      <div class="loi-khung" id="loi-khung" role="log" aria-live="polite" aria-label="Cuộc trò chuyện với trợ lý" tabindex="0"><ol class="loi" id="loi"></ol></div>
-      <div class="goi-y" id="goi-y" role="group" aria-label="Gợi ý trả lời"></div>
-      <form class="tro-nhap" id="tro-form"><label class="an" for="tro-o">Câu trả lời của bạn</label><input id="tro-o" maxlength="300" autocomplete="off" placeholder="Viết câu trả lời của bạn"><button class="nut nut-cham" type="submit">Gửi</button></form>
-    </section>
-    <p class="tro-ghi">Bản minh họa: trợ lý trả lời theo kịch bản và tra trong dữ liệu mẫu của trang, chưa nối mô hình AI.</p>
+    <p class="tro-ghi">Bản minh họa: trợ lý trả lời theo kịch bản và tra trong dữ liệu mẫu của trang, chưa nối mô hình AI; lượt hỏi và nạp thêm lượt cũng là minh họa.</p>
   </div>
 </section>
 
@@ -155,6 +193,6 @@
   <div class="moi-chu"><h2>Bắt đầu bằng một câu chuyện.</h2><p>Chuyện nhỏ quanh mình cũng đáng kể ra. Tham gia miễn phí.</p><div class="nhom"><a class="nut nut-cham hut" href="#mo">Trò chuyện với trợ lý</a><a class="nut nut-vien" href="#tro-ly" id="moi-ky">Đăng ký tham gia</a></div></div>
 </section>
 </main>
-<footer class="cuoi"><a class="ten" href="/"><span class="hoa" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span><b>InnovationWorks</b><small>Nghệ An</small></span></a><p>Không gian đổi mới sáng tạo Nghệ An</p><details class="nguon-anh"><summary>Nguồn ảnh</summary><ul><li><b>Biên giới Kỳ Sơn</b> <a href="https://commons.wikimedia.org/wiki/File:M%C6%B0%E1%BB%9Dng_L%E1%BB%91ng,_M%C6%B0%E1%BB%9Dng_X%C3%A9n,_Ngh%E1%BB%87_An.jpg" target="_blank" rel="noopener">Nguyễn Thanh Hải Hà Tĩnh</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Đã cắt và đổi kích thước.</li><li><b>Đại ngàn Pù Mát</b> <a href="https://www.vietnamairlines.com/at/vi/plan-book/travel/travel-guide/du-lich-nghe-an" target="_blank" rel="noopener">Vietnam Airlines</a>. Đã cắt và đổi kích thước.</li><li><b>Sông Lam</b> <a href="https://commons.wikimedia.org/wiki/File:Lam_river-hong_mountain.jpg" target="_blank" rel="noopener">Nhcuong81</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Đã cắt và đổi kích thước, chỉnh màu.</li><li><b>Biển xanh Cửa Lò</b> <a href="https://commons.wikimedia.org/wiki/File:Cualovedem.jpg" target="_blank" rel="noopener">Lê Nguyễn Nhật Long</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Đã cắt và đổi kích thước.</li></ul></details><p>Powered by <a href="https://theprismate.com/" target="_blank" rel="noopener">Prismate</a>. Built with <a href="https://ititan.prismate.online/corporate/ititan/" target="_blank" rel="noopener">iTitan</a>.</p></footer>
+<footer class="cuoi" id="cuoi"><a class="ten" href="/"><span class="hoa" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span><b>InnovationWorks</b><small>Nghệ An</small></span></a><p>Không gian đổi mới sáng tạo Nghệ An</p><details class="nguon-anh"><summary>Nguồn ảnh</summary><ul><li><b>Biên giới Kỳ Sơn</b> <a href="https://commons.wikimedia.org/wiki/File:M%C6%B0%E1%BB%9Dng_L%E1%BB%91ng,_M%C6%B0%E1%BB%9Dng_X%C3%A9n,_Ngh%E1%BB%87_An.jpg" target="_blank" rel="noopener">Nguyễn Thanh Hải Hà Tĩnh</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Đã cắt và đổi kích thước.</li><li><b>Đại ngàn Pù Mát</b> <a href="https://www.vietnamairlines.com/at/vi/plan-book/travel/travel-guide/du-lich-nghe-an" target="_blank" rel="noopener">Vietnam Airlines</a>. Đã cắt và đổi kích thước.</li><li><b>Sông Lam</b> <a href="https://commons.wikimedia.org/wiki/File:Lam_river-hong_mountain.jpg" target="_blank" rel="noopener">Nhcuong81</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Đã cắt và đổi kích thước, chỉnh màu.</li><li><b>Biển xanh Cửa Lò</b> <a href="https://commons.wikimedia.org/wiki/File:Cualovedem.jpg" target="_blank" rel="noopener">Lê Nguyễn Nhật Long</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Đã cắt và đổi kích thước.</li></ul></details><p>Powered by <a href="https://theprismate.com/" target="_blank" rel="noopener">Prismate</a>. Built with <a href="https://ititan.prismate.online/corporate/ititan/" target="_blank" rel="noopener">iTitan</a>.</p></footer>
 </body>
 </html>
