@@ -30,7 +30,7 @@ main>section+section{background:var(--nen)}
 .hoa i{background:var(--la);border-radius:8px 3px}.hoa i:nth-child(2){background:#fff;border-radius:3px 8px}.hoa i:nth-child(3){background:#25a279;border-radius:3px 8px}.hoa i:nth-child(4){background:var(--cham)}
 .dau{position:absolute;z-index:5;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;gap:20px;padding:20px var(--le)}
 .dau nav{display:flex;align-items:center;gap:clamp(14px,2.2vw,36px)}.dau nav a:not(.nut){text-decoration:none;font-weight:500;padding:10px 0}.dau nav a:not(.nut):hover{text-decoration:underline}
-.dau .nut{min-height:46px;padding:8px 22px}.dau-ten{font-weight:600;max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dau [hidden]{display:none}
+.dau .nut{min-height:46px;padding:8px 22px}.dau-ten{font-weight:600;max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.goi-y a{display:inline-flex;align-items:center;min-height:40px;padding:6px 14px;border:2px solid var(--cham);border-radius:18px 6px;background:var(--cham);color:#fff;font-size:15px;font-weight:600;text-decoration:none}.goi-y a:is(:hover,:focus-visible){background:#2a3170}.dau [hidden]{display:none}
 
 /* Mở trang: lời mời bên trái, khung đăng nhập và trò chuyện bên phải */
 .mo{min-height:min(100svh,1100px);display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(28px,4vw,80px);align-items:center;padding:112px var(--le) 150px;overflow:clip}
@@ -51,6 +51,9 @@ html.dong .hang i{animation:len 1s cubic-bezier(.16,1,.3,1) both}html.dong .hang
 .khung input{width:100%;min-height:50px;padding:8px 16px;border:2px solid #aab2c8;border-radius:8px;background:#fff;color:var(--cham);font-size:16px}.khung input:focus-visible{outline-offset:2px;border-color:var(--cham)}
 .khung .nut{width:100%;margin-top:18px;border:0}.khung .nut[disabled]{opacity:.6;cursor:default}
 .khung-loi-sai{margin-top:12px;padding:10px 14px;border-radius:8px;background:#fbe4e4;color:#7a1f22;font-weight:600}
+.dong-y{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;margin-top:14px;font-size:14.5px;line-height:1.45}.dong-y input{width:22px;height:22px;min-height:0;padding:0;margin:1px 0 0;accent-color:var(--cham)}.dong-y label{margin:0;font-weight:400}
+.chu-nut{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;text-underline-offset:.2em;cursor:pointer;text-align:left}.khung label small{font-weight:400}
+.nhap-moi{display:inline-block;margin-bottom:8px;padding:3px 12px;border-radius:12px 4px;background:var(--nghe);font-size:13px;font-weight:600;letter-spacing:.03em}
 .khung-khac{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 20px;margin-top:16px;font-size:15px}
 .thu{background:var(--suong);border-radius:8px 24px;padding:14px 18px;margin-bottom:4px}.thu h3{font-size:17px}.thu dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px;margin:8px 0 10px;font-size:15px}.thu dt{color:#3e5a4c}.thu dd{margin:0;font-weight:600;overflow-wrap:anywhere;user-select:all}
 .thu button{min-height:42px;padding:6px 18px;border:2px solid var(--cham);border-radius:20px 6px;background:#fff;font-weight:600;cursor:pointer}.thu p{font-size:14px;margin-top:10px;color:#3e5a4c}
@@ -152,9 +155,11 @@ html.dong .song{display:block;position:absolute;left:0;bottom:0;width:100%;heigh
 
 @media(max-width:1199px){.cac-tam{grid-template-columns:1fr 1fr}.js .tam-than{min-height:430px}.hanh ol{grid-template-columns:1fr 1fr}}
 @media(max-width:899px){
-.dau{padding-top:14px}.dau nav a:not(.nut),.dau-ten,.dau #dau-viec{display:none}.dau .nut{min-height:44px;padding:6px 14px;font-size:14px}
+.dau{padding-top:14px}.dau nav a:not(.nut):not(.dau-ten){display:none}.dau-ten{max-width:min(22ch,42vw)}.dau .nut{min-height:44px;padding:6px 14px;font-size:14px}
 .mo{grid-template-columns:minmax(0,1fr);align-items:start;min-height:0;gap:22px;padding:84px var(--le) 132px}.mo h1{font-size:clamp(32px,9.4vw,72px)}.mo-chu>p{margin-top:10px}.mo-ba{display:none}
-#vao:not([hidden]){display:flex;flex-direction:column}#vao .thu{order:5;margin-top:16px}#vao>.khung-loi{display:none}
+/* Mẫu đăng ký cao hơn mẫu đăng nhập: trên điện thoại bớt đoạn dẫn (dòng đầu khung đã nói ý chính) để nút Tạo tài khoản nằm trong màn đầu. */
+.mo:has(#ky:not([hidden])) .mo-chu>p{display:none}
+#vao:not([hidden]){display:flex;flex-direction:column}#ky>.khung-loi{margin-bottom:2px}#vao .thu{order:5;margin-top:16px}#vao>.khung-loi{display:none}
 .khung{border-radius:32px 10px;box-shadow:0 0 0 2px var(--cham),8px 8px 0 var(--cham);min-height:0}.loi-khung{max-height:56svh}
 .lam-dau,.hanh-dau,.dau-an-dau,.de-dau,.moi{grid-template-columns:minmax(0,1fr)}.lam ol,.hanh ol{grid-template-columns:minmax(0,1fr)}.de li a{grid-template-columns:1fr}
 /* Điện thoại: vuốt ngang bằng tay, không biến cuộn dọc thành cuộn ngang */

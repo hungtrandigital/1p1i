@@ -124,12 +124,12 @@ if (fine && motion) $$('.hut').forEach(b => {
   b.addEventListener('pointerleave', () => { b.animate([{translate: b.style.translate}, {translate: '0 0'}], {duration: 350, easing: 'cubic-bezier(.2,1.6,.4,1)'}); b.style.translate = ''; });
 });
 
-/* ---------- Khung trợ lý: đăng nhập rồi trò chuyện, không rời trang ---------- */
+/* ---------- Khung trợ lý: đăng ký hoặc đăng nhập rồi trò chuyện, không rời trang ---------- */
 {
   const assistant = V3Assistant; // nơi duy nhất biết trợ lý là kịch bản hay mô hình thật
   const HANDOFF_KEY = 'iw-handoff', MAX = 300; // cổng (app.js) nhận bản nháp bằng khóa này, một lần rồi xóa
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  const waiting = $('#cho'), login = $('#vao'), chat = $('#tro'), form = $('#vao-form'), fail = $('#vao-loi'), log = $('#loi'), chips = $('#goi-y'), ask = $('#tro-form'), box = $('#tro-o');
+  const waiting = $('#cho'), signup = $('#ky'), reg = $('#ky-form'), regFail = $('#ky-loi'), login = $('#vao'), chat = $('#tro'), form = $('#vao-form'), fail = $('#vao-loi'), log = $('#loi'), chips = $('#goi-y'), ask = $('#tro-form'), box = $('#tro-o');
   const pause = ms => new Promise(done => setTimeout(done, motion ? ms : 0));
   async function api(method, path, body) {
     let r; try { r = await fetch('/api' + path, {method, headers: body ? {'Content-Type': 'application/json'} : {}, body: body && JSON.stringify(body)}); } catch (e) { throw {code: 'offline'}; }
@@ -139,45 +139,48 @@ if (fine && motion) $$('.hut').forEach(b => {
     return data;
   }
   // Cùng lời báo với trang đăng nhập của cổng (errorText trong account.js).
-  const errorText = e => e.code === 'too_many' ? (e.minutes ? `Bạn đã thử quá nhiều lần. Hãy đợi khoảng ${e.minutes} phút rồi thử lại.` : 'Bạn đã thử quá nhiều lần. Hãy đợi ít phút rồi thử lại.') : ({login: 'Email hoặc mật khẩu chưa đúng.', email: 'Email chưa đúng định dạng, ví dụ ten@truong.edu.vn.', demo_moved: 'Tài khoản xem thử đăng nhập ở trang quản trị.', offline: 'Chưa kết nối được máy chủ. Nội dung bạn nhập vẫn còn, hãy thử lại.', busy: 'Máy chủ đang bận. Hãy thử lại sau vài giây.'})[e.code] || 'Có lỗi ở máy chủ. Hãy thử lại sau ít phút.';
+  const errorText = e => e.code === 'too_many' ? (e.minutes ? `Bạn đã thử quá nhiều lần. Hãy đợi khoảng ${e.minutes} phút rồi thử lại.` : 'Bạn đã thử quá nhiều lần. Hãy đợi ít phút rồi thử lại.') : ({login: 'Email hoặc mật khẩu chưa đúng.', email: 'Email chưa đúng định dạng, ví dụ ten@truong.edu.vn.', email_taken: 'Email này đã có tài khoản. Bạn hãy đăng nhập hoặc đặt lại mật khẩu.', name: 'Hãy nhập họ và tên, từ 2 ký tự.', password_length: 'Mật khẩu cần từ 8 ký tự.', password_weak: 'Mật khẩu này quá dễ đoán. Hãy chọn một cụm từ dài hơn, chỉ bạn biết.', consent: 'Cần đồng ý để chúng tôi tạo và lưu tài khoản của bạn.', demo_moved: 'Tài khoản xem thử đăng nhập ở trang quản trị.', offline: 'Chưa kết nối được máy chủ. Nội dung bạn nhập vẫn còn, hãy thử lại.', busy: 'Máy chủ đang bận. Hãy thử lại sau vài giây.'})[e.code] || 'Có lỗi ở máy chủ. Hãy thử lại sau ít phút.';
 
   /* Trò chuyện. Chữ người dùng gõ và chữ lấy từ dữ liệu đều đưa vào trang bằng textContent. */
   let conversation = [], who = '', busy = false, round = 0;
   const scroller = $('#loi-khung'), bottom = () => { scroller.scrollTop = scroller.scrollHeight; };
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; // bấm gợi ý trên điện thoại thì không gọi bàn phím lên lại
   function offer(choices) { chips.replaceChildren(...choices.map(c => { const b = el('button', '', c); b.type = 'button'; b.addEventListener('click', () => say(c, true)); return b; })); }
+  /* Chuyển sang cổng: ghi vào sessionStorage rồi mở cổng; cổng tự kiểm lại từng ô trước khi dùng. */
+  function handOff(payload, href, button) {
+    button.disabled = true; // trang được trình duyệt khôi phục khi bấm Quay lại vẫn giữ nút tắt, không tạo bản thứ hai
+    try { sessionStorage.setItem(HANDOFF_KEY, JSON.stringify(payload)); } catch (e) { button.disabled = false; return answer({steps: [], sources: [], choices: [], text: 'Trình duyệt đang chặn lưu tạm nên chưa chuyển được bản nháp. Bạn chép nội dung ở trên lại rồi thử mở bằng trình duyệt khác nhé.'}); }
+    location.href = href;
+  }
   function draftCard(d) {
-    const card = el('div', 'nhap'), list = el('dl'), actions = el('div', 'nhap-viec'), keep = el('button', 'chinh', 'Lưu thành bản nháp và soạn tiếp'), again = el('button', '', 'Làm lại'), other = el('p', 'nhap-khac', 'Đã có sẵn tài liệu mô tả sáng kiến, không cần bản nháp này? '), send = el('a', '', 'Nộp hồ sơ có sẵn');
+    const card = el('div', 'nhap'), list = el('dl'), actions = el('div', 'nhap-viec'), keep = el('button', 'chinh', 'Mở bản nháp để viết tiếp'), again = el('button', '', 'Làm lại'), other = el('p', 'nhap-khac', 'Bạn đã có sẵn tài liệu viết về sáng kiến, không cần bản nháp này? '), send = el('a', '', 'Nộp hồ sơ có sẵn');
+    if (d.fresh) card.append(el('p', 'nhap-moi', 'Chuyện do chính bạn nêu'));
     card.append(el('h3', '', d.title));
-    for (const [name, value] of [['Vấn đề', d.problem], ['Người chịu ảnh hưởng', d.users], ['Hướng giải quyết', d.solution], ['Bài toán liên quan', d.challengeTitle || 'Ý tưởng tự do']]) list.append(el('dt', '', name), el('dd', '', value));
+    for (const [name, value] of d.rows || [['Chuyện gì đang xảy ra', d.problem], ['Ai hay gặp', d.users], ['Bạn muốn thử gì', d.solution], ['Gắn với bài toán', d.challengeTitle || 'Ý tưởng tự do']]) list.append(el('dt', '', name), el('dd', '', value));
     keep.type = again.type = 'button'; send.href = '/#submit';
-    keep.addEventListener('click', () => {
-      keep.disabled = true; // trang được trình duyệt khôi phục khi bấm Quay lại vẫn giữ nút tắt, không tạo ý tưởng thứ hai
-      try { sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({title: d.title, problem: d.problem, users: d.users, solution: d.solution, challenge: d.challenge})); } catch (e) { keep.disabled = false; return answer({steps: [], sources: [], choices: [], text: 'Trình duyệt đang chặn lưu tạm nên chưa chuyển được bản nháp. Bạn hãy chép nội dung ở trên rồi vào không gian làm việc.'}); }
-      location.href = '/#brainstorm';
-    });
+    keep.addEventListener('click', () => handOff({title: d.title, problem: d.problem, users: d.users, solution: d.solution, challenge: d.challenge}, '/#brainstorm', keep));
     again.addEventListener('click', () => { start(); box.focus({preventScroll: true}); });
     other.append(send); actions.append(keep, again); card.append(list, actions, other); return card;
   }
   async function answer(reply, mine = round) {
     const item = el('li', 'may-noi'); log.append(item);
     if (reply.steps.length) {
-      const steps = el('ol', 'buoc-tra'); steps.setAttribute('aria-label', 'Trợ lý đang làm'); item.append(steps);
+      const steps = el('ol', 'buoc-tra'); steps.setAttribute('aria-label', 'Trợ lý vừa làm'); item.append(steps);
       for (const s of reply.steps) { const li = el('li', '', s); steps.append(li); bottom(); await pause(520); if (mine !== round) return; li.className = 'xong'; }
     }
     item.append(el('p', '', reply.text));
     if (reply.sources.length) {
-      const list = el('ol', 'nguon'); list.setAttribute('aria-label', 'Nguồn trợ lý đã dùng');
+      const list = el('ol', 'nguon'); list.setAttribute('aria-label', 'Trợ lý đã xem ở đây');
       reply.sources.forEach((s, k) => { const li = el('li'), a = el('a'); a.href = s.href; a.append(el('b', '', String(k + 1)), el('small', '', s.type), el('strong', '', s.title), el('span', '', s.line), el('em', '', s.open)); li.append(a); list.append(li); });
       item.append(list);
     }
     if (reply.draft) item.append(draftCard(reply.draft));
-    if (reply.tip) { const tip = el('p', 'doc-them', 'Gợi ý đọc thêm trước khi viết tiếp: '), a = el('a', '', reply.tip.title); a.href = reply.tip.href; tip.append(a, el('span', '', ' trong Kho tri thức. ' + reply.tip.line)); item.append(tip); }
-    offer(reply.choices); bottom();
+    if (reply.tip) { const tip = el('p', 'doc-them', 'Nếu muốn đọc thêm trước khi viết tiếp: '), a = el('a', '', reply.tip.title); a.href = reply.tip.href; tip.append(a, el('span', '', ' trong Kho tri thức. ' + reply.tip.line)); item.append(tip); }
+    offer(reply.choices); if (reply.link) { const a = el('a', '', reply.link.text); a.href = reply.link.href; chips.prepend(a); } bottom();
   }
   async function turn() {
     const mine = round; busy = true; ask.querySelector('button').disabled = true;
-    let reply; try { reply = await assistant.reply(conversation, {name: who}); } catch (e) { reply = {steps: [], sources: [], choices: [], text: 'Trợ lý chưa trả lời được. Bạn hãy thử gửi lại.'}; }
+    let reply; try { reply = await assistant.reply(conversation, {name: who, ideas: saved}); } catch (e) { reply = {steps: [], sources: [], choices: [], text: 'Trợ lý chưa trả lời được. Bạn hãy thử gửi lại.'}; }
     if (mine !== round) return;
     conversation.push({role: 'assistant', text: reply.text}); await answer(reply, mine);
     if (mine === round) { busy = false; ask.querySelector('button').disabled = false; }
@@ -189,8 +192,15 @@ if (fine && motion) $$('.hut').forEach(b => {
   function start() { round++; conversation = []; busy = false; log.replaceChildren(); chips.replaceChildren(); turn(); }
   ask.addEventListener('submit', e => { e.preventDefault(); say(box.value); });
 
-  function open(user, focus) { who = typeof user.name === 'string' ? user.name.trim().slice(0, 60) : ''; waiting.hidden = login.hidden = true; chat.hidden = false;
-    $('#dau-vao').hidden = $('#dau-ky').hidden = true; $('#dau-ten').textContent = who; $('#dau-ten').hidden = !who; $('#dau-viec').hidden = false; start(); if (focus) box.focus({preventScroll: true}); }
+  /* Chỉ đọc, không ghi. Tài khoản thường: bản lưu trên máy chủ. Tài khoản xem thử dùng chung nên cổng để nháp trên máy này (STATE_KEY trong account.js); ở đây cũng chỉ đếm bản trên máy. */
+  let saved = 0, entered = 0;
+  async function countIdeas(user) {
+    try { const s = user.demo ? JSON.parse(localStorage.getItem('innovationworks-na-v1') || 'null') : (await api('GET', '/state')).state; return Array.isArray(s?.ideas) ? s.ideas.filter(i => i && typeof i === 'object').length : 0; } catch (e) { return 0; }
+  }
+  function open(user, focus) { who = typeof user.name === 'string' ? user.name.trim().slice(0, 60) : ''; waiting.hidden = login.hidden = signup.hidden = true; chat.hidden = false;
+    $('#dau-vao').hidden = $('#dau-ky').hidden = true; $('#dau-ten').textContent = who; $('#dau-ten').hidden = !who;
+    // Số ý tưởng đã lưu chỉ để nhắc trong lời chào: đọc xong mới chào, đọc không được thì coi như chưa có.
+    const mine = ++entered; saved = 0; countIdeas(user).then(n => { if (mine !== entered) return; saved = n; start(); if (focus) box.focus({preventScroll: true}); }); }
   form.addEventListener('submit', async e => {
     e.preventDefault(); const button = form.querySelector('button'), email = form.elements.email.value.trim(), password = form.elements.password.value;
     const tell = text => { fail.textContent = text; fail.hidden = !text; };
@@ -198,16 +208,30 @@ if (fine && motion) $$('.hut').forEach(b => {
     tell(''); button.disabled = true;
     try { const {user} = await api('POST', '/login', {email, password}); form.reset(); open(user, true); } catch (err) { tell(errorText(err)); } finally { button.disabled = false; }
   });
+  /* Đăng ký tối giản: tên, email, mật khẩu và lời đồng ý. Máy chủ còn đòi vai trò, nên gửi giá trị mặc định mà mẫu đăng ký của cổng gửi khi người dùng không đổi gì; đơn vị để trống. Người dùng sửa được ở trang Tài khoản. */
+  const DEFAULT_ROLE = 'Nhà sáng tạo';
+  reg.addEventListener('submit', async e => {
+    e.preventDefault(); const button = reg.querySelector('button'), f = reg.elements, name = f.name.value.trim(), email = f.email.value.trim(), password = f.password.value;
+    const tell = text => { regFail.textContent = text; regFail.hidden = !text; };
+    const wrong = name.length < 2 ? 'name' : !email ? 'email' : password.length < 8 ? 'password_length' : !f.consent.checked ? 'consent' : '';
+    if (wrong) return tell(errorText({code: wrong}));
+    tell(''); button.disabled = true;
+    try { const {user} = await api('POST', '/register', {name, email, password, role: DEFAULT_ROLE, org: '', consent: true, lang: 'vi'}); reg.reset(); open(user, true); } catch (err) { tell(errorText(err)); } finally { button.disabled = false; }
+  });
+  function show(mode, focus) { signup.hidden = mode !== 'ky'; login.hidden = mode !== 'vao'; if (focus) (mode === 'ky' ? reg : form).elements[mode === 'ky' ? 'name' : 'email'].focus({preventScroll: true}); }
+  $('#sang-vao').addEventListener('click', () => show('vao', true)); $('#sang-ky').addEventListener('click', () => show('ky', true));
+  // Các liên kết Đăng ký, Đăng nhập trên trang đưa về khung này (href="#tro-ly") và mở đúng mẫu.
+  for (const [id, mode] of [['#dau-ky', 'ky'], ['#moi-ky', 'ky'], ['#dau-vao', 'vao']]) $(id).addEventListener('click', () => { if (chat.hidden) show(mode, true); });
   (async () => {
     waiting.hidden = false;
     let me = null; try { me = await api('GET', '/me'); } catch (e) { }
     if (me?.user) return open(me.user, false);
-    waiting.hidden = true; login.hidden = false;
-    // Khung tài khoản xem thử: máy chủ chỉ trả khi được bật, giống trang đăng nhập của cổng.
-    let demo = null; try { demo = await api('GET', '/demo-login'); } catch (e) { }
-    if (!demo?.email || !demo.password) return;
-    $('#thu-email').textContent = demo.email; $('#thu-mat-khau').textContent = demo.password; $('#thu').hidden = false;
-    $('#thu-dien').addEventListener('click', () => { form.elements.email.value = demo.email; form.elements.password.value = demo.password; fail.hidden = true; form.querySelector('button').focus(); });
+    waiting.hidden = true; show('ky', false);
+    // Khung tài khoản xem thử nằm ở mẫu đăng nhập: máy chủ chỉ trả khi được bật, giống trang đăng nhập của cổng.
+    let shown = null; try { shown = await api('GET', '/demo-login'); } catch (e) { }
+    if (!shown?.email || !shown.password) return;
+    $('#thu-email').textContent = shown.email; $('#thu-mat-khau').textContent = shown.password; $('#thu').hidden = false;
+    $('#thu-dien').addEventListener('click', () => { form.elements.email.value = shown.email; form.elements.password.value = shown.password; fail.hidden = true; form.querySelector('button').focus(); });
   })();
 }
 })();
