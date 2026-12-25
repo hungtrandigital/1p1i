@@ -37,3 +37,13 @@
 - Not run in the browser: return through the back button after saving (the tool has no history for it), a wrong password, the rate-limit message, reduced motion, a real phone, an account other than the demo account.
 - Known limits now: a keyword search still cannot find topics worded differently from the briefs and keywords; such text gets the "nothing matched" answer and the free-idea route. "Người lớn tuổi khó dùng dịch vụ trên điện thoại" also lists the phone-scam brief as a second result.
 - Review: second pass pending. Deployment: none.
+
+## Checkpoint 2026-12-25 10:39 ICT: staging deployment
+
+- Requested by the owner on 2026-12-25: deploy /version3/ to stg after review.
+- Done: PR 91 merged to `main` (merge commit `968c5e9`); `deploy/deploy.sh stg` ran from that commit, reran `node --test` (241 passed, 0 failed), backed up, and did not restart the container (no server change).
+- Verification on the live site at 1024 px: script ended with "Xong: 968c5e9579 đang chạy trên stg"; https://stg-1p1ip.prismate.online/version3/ shows the sign-in panel with the demo box and the illustration notice; signing in with the demo account opened the chat in the same panel; the shrimp-pond suggestion returned one cited brief with its source card and follow-up choices.
+- Not run on the live site: the rest of the conversation, saving the draft into the portal, phone width.
+- The fixes made after the review have had no second independent review.
+- Backup: `~/apps/1p1ip/backups/20261225-103920-before-968c5e9579`.
+- Next action / owner: owner tries /version3/ and says whether it replaces the home page, and which topics the assistant must handle in a demo.
