@@ -32,7 +32,7 @@ test('liên kết của v3 trỏ tới mục và trang có thật; không còn p
   const {challenges} = assistant(), routes = new Set(['challenges', 'records', 'login', 'register', 'forgot', 'brainstorm', 'research', 'plan', 'production', 'submit', 'knowledge']);
   const local = [...(html + page + helper).matchAll(/["'](\/#?[^"'\s]*)["']/g)].map(m => m[1]).filter(h => h.startsWith('/#') || h === '/');
   assert.ok(local.length > 15);
-  for (const h of local) { const r = h.slice(2); if (h === '/' || h === '/#challenge/') continue; if (h === '/#ideas') { assert.match(app, /function showIdeas\(\)\{if\(location\.hash!=='#ideas'\)return;state\.selected=null;go\('brainstorm'\)\}/); continue; } if (r.startsWith('challenge/')) assert.ok(challenges.some(c => c.id === r.slice(10)), h); else assert.ok(routes.has(r), h); }
+  for (const h of local) { const r = h.slice(2); if (h === '/' || h === '/#challenge/') continue; if (h === '/#ideas') { assert.match(app, /\nfunction showIdeas\(\)\{if\(location\.hash!=='#ideas'\)return;/); continue; } if (r.startsWith('challenge/')) assert.ok(challenges.some(c => c.id === r.slice(10)), h); else assert.ok(routes.has(r), h); }
   for (const r of ['brainstorm', 'research', 'plan', 'production', 'submit', 'knowledge', 'records', 'challenges']) assert.ok(app.includes("'" + r + "'"), 'cổng thiếu màn ' + r);
   for (const id of ['vao-form', 'vao-loi', 'thu', 'thu-email', 'thu-mat-khau', 'thu-dien', 'ky', 'ky-form', 'ky-loi', 'ky-dong-y', 'sang-vao', 'sang-ky', 'moi-ky', 'tro', 'loi', 'loi-khung', 'goi-y', 'tro-form', 'tro-o', 'cho', 'dau-vao', 'dau-ky', 'dau-ten']) assert.ok(ids.has(id), id);
   assert.match(html, /Bản minh họa: trợ lý trả lời theo kịch bản và tra trong dữ liệu mẫu của trang, chưa nối mô hình AI\./);
@@ -112,21 +112,21 @@ test('có bài toán gần nhưng chuyện của người dùng khác: một l�
   assert.notEqual((await talk([A.OTHER])).at(-1).draft, null); assert.match((await talk([A.OTHER]))[1].text, /chưa tìm thấy/, 'gõ câu đó làm câu đầu tiên thì nó chỉ là một câu kể');
 });
 /* Chạy phần khung trợ lý của v3.js với trang, máy chủ và sessionStorage giả. */
-function ui({me = null, register, login, demoLogin = {}, saved, device, kept = {}} = {}) {
+function ui({me = null, register, login, demoLogin = {}, saved, device, kept = {}, agree = true} = {}) {
   const made = [], field = () => ({value: '', checked: false, focus() {}}), node = tag => { const n = {tag, children: [], attrs: {}, listeners: {}, className: '', classList: {add(c) { n.classes.add(c); }, remove(c) { n.classes.delete(c); }}, classes: new Set(), hidden: false, value: '', disabled: false, style: {}, set textContent(v) { this.text = String(v); this.children = []; }, get textContent() { return this.text ?? ''; },
     append(...c) { this.children.push(...c); }, prepend(...c) { this.children.unshift(...c); }, replaceChildren(...c) { this.children = c; }, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(t, f) { this.listeners[t] = f; }, focus() {}, reset() { this.wasReset = true; }, querySelector() { return this.button ??= node('button'); }, elements: {name: field(), email: field(), password: field(), consent: field()}, scrollTop: 0, scrollHeight: 0 }; made.push(n); return n; };
   const els = {}, $ = s => els[s] ??= node(s), store = {...kept}, sent = [], read = [];
   for (const id of ['#cho', '#ky', '#vao', '#tro', '#thu', '#ky-loi', '#vao-loi', '#dau-ten', '#luu', '#chang']) $(id).hidden = true; // như thuộc tính hidden trong index.html
   const answer = (status, body, headers = {}) => ({ok: status < 400, status, headers: {get: k => headers[k] ?? null}, json: async () => body});
   const block = page.slice(page.indexOf('/* ---------- Khung trợ lý'), page.lastIndexOf('})();'));
-  const ctx = vm.createContext({console, $, motion: false, setTimeout, document: {createElement: node}, location: {href: ''}, sessionStorage: {getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; }}, localStorage: {getItem: k => { read.push(k); return device ?? null; }, setItem: () => { throw new Error('v3 không được ghi vào dữ liệu của cổng'); }, removeItem: () => { throw new Error('v3 không được xóa dữ liệu của cổng'); }}, fetch: async (url, o = {}) => {
+  const asked = [], ctx = vm.createContext({console, $, motion: false, setTimeout, confirm: m => { asked.push(m); return agree; }, document: {createElement: node}, location: {href: ''}, sessionStorage: {getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; }}, localStorage: {getItem: k => { read.push(k); return device ?? null; }, setItem: () => { throw new Error('v3 không được ghi vào dữ liệu của cổng'); }, removeItem: () => { throw new Error('v3 không được xóa dữ liệu của cổng'); }}, fetch: async (url, o = {}) => {
     sent.push({call: (o.method || 'GET') + ' ' + url, body: o.body ? JSON.parse(o.body) : undefined});
     if (url === '/api/me') return answer(200, {user: me}); if (url === '/api/demo-login') return answer(200, demoLogin); if (url === '/api/state') { if (saved === 'offline') throw new TypeError('mất mạng'); return answer(...(saved || [200, {rev: 0, state: null}])); }
     const reply = url === '/api/register' ? register : login; if (reply === 'offline') throw new TypeError('mất mạng'); return answer(...reply);
   }});
   vm.runInContext(DATA.map(top).join('\n') + helper + block, ctx);
   const settle = () => new Promise(r => setTimeout(r, 150)), texts = n => [n.text, ...n.children.flatMap(texts)].filter(Boolean);
-  return {made, els, store, sent, read, ctx, settle, texts, log: () => els['#loi'], send: async t => { els['#tro-o'].value = t; els['#tro-form'].listeners.submit({preventDefault() {}}); await settle(); },
+  return {made, els, store, sent, read, asked, ctx, settle, texts, log: () => els['#loi'], send: async t => { els['#tro-o'].value = t; els['#tro-form'].listeners.submit({preventDefault() {}}); await settle(); },
     submit: async (id, values) => { for (const [k, v] of Object.entries(values)) Object.assign(els[id].elements[k], typeof v === 'boolean' ? {checked: v} : {value: v}); await els[id].listeners.submit({preventDefault() {}}); await settle(); }};
 }
 test('giao diện v3 đưa chữ của người dùng vào trang bằng textContent và chỉ gửi bản nháp qua sessionStorage', async () => {
@@ -178,7 +178,7 @@ test('cổng nhận bản nháp của trợ lý một lần: lấy ô chữ đã
   const line = name => { const m = new RegExp('^(?:const|let|function) ' + name + '\\b.*$', 'm').exec(app); assert.ok(m, 'thiếu ' + name); return m[0]; };
   const store = {}, went = [], said = [], flags = {down: false, owns: true, reloads: 0};
   const ctx = vm.createContext({console, T: s => s, today: () => '25/12/2026', uid: () => 'moi-' + (ctx.n = (ctx.n || 0) + 1), go: r => went.push(r), notify: m => said.push(m), getChallenges: () => [{id: 'dn08'}], flags, T: s => s, stages: ['brainstorm', 'research', 'plan', 'production'], ownsState: () => flags.owns, location: {reload: () => { flags.reloads++; }}, sessionStorage: {getItem: k => k in store ? store[k] : null, removeItem: k => { delete store[k]; }}});
-  vm.runInContext(app.slice(app.indexOf('const fieldConfig={'), app.indexOf('\n};', app.indexOf('const fieldConfig={')) + 3) + '\nvar saves=0,state={ideas:[],selected:null};var save=()=>{saves++};Object.defineProperty(globalThis,"accountsDown",{get:()=>flags.down});' + ['addIdea', 'HANDOFF_KEY', 'readHandoff', 'takeHandoff'].map(line).join('\n') + ';var peek=()=>({state,saves})', ctx);
+  vm.runInContext(app.slice(app.indexOf('const fieldConfig={'), app.indexOf('\n};', app.indexOf('const fieldConfig={')) + 3) + '\nvar saves=0,state={ideas:[],selected:null};var save=()=>{saves++};var ideaFiles=()=>[],SEND_FIELDS=["problem","solution","outcome","deliverables"];Object.defineProperty(globalThis,"account",{get:()=>flags.account||null});Object.defineProperty(globalThis,"accountsDown",{get:()=>flags.down});' + ['addIdea', 'HANDOFF_KEY', 'readHandoff', 'takeHandoff', 'canSend'].map(line).join('\n') + ';var peek=()=>({state,saves})', ctx);
   const take = raw => { if (raw !== undefined) store['iw-handoff'] = raw; ctx.takeHandoff(); return plain(ctx.peek()); };
   assert.equal(take().state.ideas.length, 0, 'không có gì thì không làm gì'); assert.equal(went.length, 0);
   for (const junk of ['', 'x', 'null', '[]', '"chữ"', '42', '{}', '{"title":""}', '{"title":"   "}', '{"title":5}', '{"title":["a"]}', '{"problem":"có vấn đề mà không có tên"}']) { assert.equal(take(junk).state.ideas.length, 0, junk); assert.equal('iw-handoff' in store, false, 'đọc xong là xóa'); }
@@ -207,7 +207,7 @@ function phonePortal({contact, demo = '', account = {id: 'u1'}} = {}) {
   const ctx = vm.createContext({console, said, went, shown, setTimeout: () => {}, T: (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]), escapeHTML: s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), uid: () => 'bt-1', today: () => '25/12/2026', document: {activeElement: starter}, btn: (label, action) => '<button data-action="' + action + '">' + label + '</button>', render: () => { ctx.renders = (ctx.renders || 0) + 1; },
     notify: m => said.push(m), go: r => went.push(r), demoNote: () => demo, $: s => s === '#overlay' ? ctx.overlay : el(s), overlay: {hidden: true}, showModal: html => { shown.push(html); ctx.overlay.hidden = false; }});
   vm.runInContext('var account=' + JSON.stringify(account) + ',saves=0,sent=[],reopened=[],challengeFilter="x",challengeQuery="y",previousFocus=null,state={ideas:[{id:"i1",title:"Ý"}],customChallenges:[],profile:{name:"Lam"},contact:' + JSON.stringify(contact ?? null) + '};if(!state.contact)delete state.contact;'
-    + 'var save=()=>{saves++},maySend=()=>true,sendIdea=i=>{sent.push(i.id)},newChallengeModal=v=>{reopened.push(v)};' + ['PHONE_RE', 'cleanPhone', 'hasPhone', 'phoneThen', 'needPhone', 'phonePanel', 'phoneChange', 'phoneModal', 'phoneCheck', 'phoneConfirm', 'trySend', 'proposeChallenge', 'closeModal'].map(line).join('\n') + ';var peek=()=>({state,saves,sent,reopened}),focusBack=()=>previousFocus', ctx);
+    + 'var save=()=>{saves++},maySend=()=>true,sendIdea=i=>{sent.push(i.id)},newChallengeModal=v=>{reopened.push(v)};' + ['PHONE_RE', 'cleanPhone', 'hasPhone', 'phoneThen', 'needPhone', 'phonePanel', 'phoneChange', 'phoneEyebrow', 'phoneModal', 'phoneCheck', 'phoneConfirm', 'trySend', 'proposeChallenge', 'closeModal'].map(line).join('\n') + ';var peek=()=>({state,saves,sent,reopened}),focusBack=()=>previousFocus', ctx);
   return {ctx, said, went, shown, els, starter, peek: () => plain(ctx.peek())};
 }
 test('số điện thoại: nhận số di động Việt Nam viết nhiều kiểu, từ chối số sai', () => {
@@ -379,7 +379,7 @@ test('cổng nhận cả hồ sơ từ trợ lý: một ý tưởng mới với 
   const line = name => { const m = new RegExp('^(?:const|let|function) ' + name + '\\b.*$', 'm').exec(app); assert.ok(m, 'thiếu ' + name); return m[0]; };
   const store = {}, went = [], said = [], flags = {down: false, owns: true, reloads: 0};
   const ctx = vm.createContext({console, T: s => s, stages: STEPS, today: () => '25/12/2026', uid: () => 'moi-' + (ctx.n = (ctx.n || 0) + 1), go: r => went.push(r), notify: m => said.push(m), getChallenges: () => [{id: 'dn08'}], flags, ownsState: () => flags.owns, location: {reload: () => { flags.reloads++; }}, sessionStorage: {getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; }}});
-  vm.runInContext(app.slice(app.indexOf('const fieldConfig={'), app.indexOf('\n};', app.indexOf('const fieldConfig={')) + 3) + '\nvar saves=0,state={ideas:[{id:"cu",title:"Hồ sơ",problem:"của tôi từ trước",stage:1}],selected:"cu"};var save=()=>{saves++};Object.defineProperty(globalThis,"accountsDown",{get:()=>flags.down});' + ['addIdea', 'HANDOFF_KEY', 'readHandoff', 'takeHandoff'].map(line).join('\n') + ';var peek=()=>({state,saves})', ctx);
+  vm.runInContext(app.slice(app.indexOf('const fieldConfig={'), app.indexOf('\n};', app.indexOf('const fieldConfig={')) + 3) + '\nvar saves=0,state={ideas:[{id:"cu",title:"Hồ sơ",problem:"của tôi từ trước",stage:1}],selected:"cu"};var save=()=>{saves++};var ideaFiles=()=>[],SEND_FIELDS=["problem","solution","outcome","deliverables"];Object.defineProperty(globalThis,"account",{get:()=>flags.account||null});Object.defineProperty(globalThis,"accountsDown",{get:()=>flags.down});' + ['addIdea', 'HANDOFF_KEY', 'readHandoff', 'takeHandoff', 'canSend'].map(line).join('\n') + ';var peek=()=>({state,saves})', ctx);
   const take = raw => { if (raw !== undefined) store['iw-handoff'] = raw; ctx.takeHandoff(); return plain(ctx.peek()); };
   const every = Object.values(portalFields()).flat().map(f => f[0]), full = Object.fromEntries(every.map(k => [k, 'Lời của tôi về ' + k])); assert.equal(every.length, 13);
   const sent = JSON.stringify({...full, title: 'Hồ sơ', challenge: 'dn08', stage: 3});
@@ -438,9 +438,107 @@ test('tải lại giữa chừng: cuộc trò chuyện của đúng tài khoản
   // Bản không hợp lệ: bỏ và chào như mới.
   const fresh = async (me, kept) => { const x = ui({me, kept}); await x.settle(); assert.equal('iw-v3-chat' in x.store, false, JSON.stringify(kept).slice(0, 80)); if (me) { assert.deepEqual(mine(x.log()), []); assert.equal(x.log().children.length, 1); } return x; };
   await fresh({id: 'u2', name: 'An'}, keep('u1', said)); // tài khoản khác trên cùng tab
-  for (const bad of [keep('u1', []), keep('u1', [story, 5]), keep('u1', [story, {text: 'x'}]), keep('u1', [story, '   ']), keep('u1', [story, 'd'.repeat(301)]), keep('u1', Array(61).fill('a')), keep('u1', 'chữ'), keep(['u1'], said), {'iw-v3-chat': '{hỏng'}, {'iw-v3-chat': 'null'}, {'iw-v3-chat': JSON.stringify(said)}]) await fresh({id: 'u1', name: 'Lam'}, bad);
+  for (const bad of [keep('u1', []), keep('u1', [story, 5]), keep('u1', [story, {text: 'x'}]), keep('u1', [story, '   ']), keep('u1', [story, 'd'.repeat(301)]), keep('u1', Array(201).fill('a')), keep('u1', 'chữ'), keep(['u1'], said), {'iw-v3-chat': '{hỏng'}, {'iw-v3-chat': 'null'}, {'iw-v3-chat': JSON.stringify(said)}]) await fresh({id: 'u1', name: 'Lam'}, bad);
   await fresh({id: 'd', name: 'Khách', demo: true}, keep('d', said)); // tài khoản xem thử dùng chung: không giữ, không dựng lại
   await fresh({name: 'Không mã'}, keep(undefined, said));
   await fresh(null, keep('u1', said)); // chưa đăng nhập
   const d = ui({me: {id: 'd', name: 'Khách', demo: true}}); await d.settle(); await d.send(story); assert.equal('iw-v3-chat' in d.store, false);
+});
+
+/* ---------- Sau lượt rà soát thứ ba ---------- */
+test('trả lời nốt nhiều lần: để sau giữa chừng không làm kẹt, câu vừa trả lời được mang theo ngay', async () => {
+  const {A} = assistant(), talk = talkWith(A), story = 'Khu tôi ở gần như không có sân chơi cho trẻ nhỏ', skipAll = [story, 'a', 'b', 'c', 'd', 'Mượn sân trường', A.CONTINUE, ...Array(8).fill(A.SKIP)];
+  const last = async extra => (await talk([...skipAll, ...extra])).at(-1);
+  const first = await last([]); assert.deepEqual(plain(first.dossier.missing), ['thế nào là được', 'có gì trong tay khi xong']); assert.deepEqual(first.choices, [A.FILL]);
+  assert.match((await last([A.FILL])).text, /^Được, mình hỏi lại nhé\. Làm tới đâu/);
+  // Đang trả lời nốt mà dừng và lưu: câu vừa trả lời đã nằm trong phần mang theo.
+  const mid = await last([A.FILL, 'Trẻ có chỗ chơi']); assert.equal(mid.text, 'Làm xong thì bạn có cái gì trong tay để đưa cho người khác dùng?'); assert.equal(mid.carry.outcome, 'Trẻ có chỗ chơi'); assert.equal(mid.carry.stage, 3);
+  const half = await last([A.FILL, 'Trẻ có chỗ chơi', A.SKIP]); assert.deepEqual(plain(half.dossier.missing), ['có gì trong tay khi xong']); assert.deepEqual(half.choices, [A.FILL]); assert.equal(half.carry.outcome, 'Trẻ có chỗ chơi');
+  // Bấm lần hai: chỉ hỏi mục còn thiếu, không lặp vô tận.
+  const again = await last([A.FILL, 'Trẻ có chỗ chơi', A.SKIP, A.FILL]); assert.match(again.text, /^Được, mình hỏi lại nhé\. Làm xong thì bạn có cái gì trong tay/); assert.equal(again.dossier, undefined); assert.equal(again.choices.at(-1), A.SKIP);
+  const done = await last([A.FILL, 'Trẻ có chỗ chơi', A.SKIP, A.FILL, 'Một bản quy ước']); assert.deepEqual(plain(done.dossier.missing), []); assert.deepEqual(done.choices, []); assert.equal(done.carry.deliverables, 'Một bản quy ước'); assert.equal(done.carry.outcome, 'Trẻ có chỗ chơi');
+  // Để sau cả hai lần, rồi lần ba mới trả lời; lời chen ngang không làm lệch.
+  const third = await last([A.FILL, A.SKIP, A.SKIP, 'nói chen', A.FILL, A.SKIP, 'Một mẫu thử', A.FILL, 'Có chỗ chơi']); assert.deepEqual(plain(third.dossier.missing), []); assert.equal(third.carry.outcome, 'Có chỗ chơi'); assert.equal(third.carry.deliverables, 'Một mẫu thử');
+  assert.match((await last([A.FILL, 'x', 'y', A.FILL])).text, /^Hồ sơ ở trên vẫn còn nguyên/, 'đã đủ thì nút trả lời nốt không còn nghĩa');
+});
+test('cả chặng để sau thì không dựng thẻ tóm tắt rỗng; chặng tìm hiểu nói đúng về bài toán đang mở; tài khoản xem thử không được bảo là gửi được', async () => {
+  const {A} = assistant(), talk = talkWith(A), story = 'Khu tôi ở gần như không có sân chơi cho trẻ nhỏ', all = await talk([story, 'a', 'b', 'c', 'd', 'Mượn sân trường', A.CONTINUE, A.SKIP, A.SKIP, A.SKIP, A.SKIP, A.SKIP, A.SKIP, 'x', 'y']);
+  assert.equal(all[10].summary, undefined); assert.deepEqual(all[10].steps, []); assert.match(all[10].text, /^Phần tìm hiểu bạn để sau cả, mình ghi là chưa có gì\. Giờ mình với bạn lên kế hoạch nhé\. /);
+  assert.equal(all[13].summary, undefined); assert.match(all[13].text, /^Phần kế hoạch bạn để sau cả, mình ghi là chưa có gì\. Giờ tới phần làm thử\. /); assert.doesNotMatch(all[10].text + all[13].text, /toàn bằng lời của bạn/);
+  const one = (await talk([story, 'a', 'b', 'c', 'd', 'Mượn sân trường', A.CONTINUE, A.SKIP, 'đoán thôi', A.SKIP]))[10]; assert.equal(one.summary.rows.filter(r => r[1]).length, 1, 'có một câu trả lời thì vẫn có thẻ');
+  // Tìm ra một bài toán đang mở: mời xem người ta đang cần gì, không nói "xem người ta làm thế nào".
+  const look = (await talk([story, 'a', 'b', 'c', 'd', 'Gom rác thải sinh hoạt về một chỗ', A.CONTINUE]))[7]; assert.equal(look.sources.length, 1); assert.equal(look.sources[0].href, '/#challenge/na2');
+  assert.match(look.text, /Mình tìm thấy trong các bài toán đang mở “[^”]+” \[1\], gần với chuyện của bạn\. Bạn mở ra xem người ta đang cần gì\. Xem xong mình nói tiếp\./); assert.doesNotMatch(look.text, /làm thế nào/);
+  const told = (await talk(['Nghề dệt thổ cẩm ít người trẻ theo', 'Người dệt', 'Mở lớp dạy dệt cho học sinh', A.CONTINUE]))[4]; assert.match(told.text, /Mình tìm thấy trên Bảng vàng “[^”]+” \[1\]\. Bạn mở ra xem người ta làm thế nào\. Xem xong mình nói tiếp\./);
+  // Tài khoản xem thử.
+  const said = [story, 'a', 'b', 'c', 'd', 'e', A.CONTINUE, '1', '2', '3', '4', '5', '6', '7', '8'], c = []; let r = await A.reply(c, {demo: true}); for (const t of said) { c.push({role: 'assistant', text: r.text}, {role: 'user', text: t}); r = await A.reply(c, {demo: true}); }
+  assert.deepEqual(plain(r.dossier.missing), []); assert.equal(r.dossier.open, 'Mở hồ sơ để xem lại'); assert.match(r.dossier.note, /Tài khoản xem thử chỉ để xem, không gửi được hồ sơ/); assert.match(r.text, /Tài khoản xem thử chỉ để xem/); assert.doesNotMatch(r.text + r.dossier.note, /tự bấm “Gửi hồ sơ”/);
+  const real = (await talk(said)).at(-1); assert.equal(real.dossier.open, 'Mở hồ sơ để xem lại và gửi'); assert.match(real.dossier.note, /tự bấm “Gửi hồ sơ”/);
+});
+test('tra cứu sau lượt rà soát thứ ba: mùa và "nguồn gốc" không làm nên kết quả; từ khóa hai tiếng bị chen giữa vẫn tìm ra', () => {
+  const {A} = assistant(), ids = q => { const r = A.retrieve(q); return [...r.challenges, ...r.heritage, ...r.knowledge].map(d => d.id); }, both = q => { const a = ids(q), b = ids(A.fold(q)); assert.deepEqual(b, a, 'không dấu: ' + q); return a; };
+  for (const q of ['Mất điện liên tục vào mùa hè', 'Nông dân trồng lúa thiếu nước tưới mùa khô', 'Mùa mưa đường làng lầy lội', 'Nhà tôi hay bị cháy cầu chì', 'Tối nào đường về nhà cũng kẹt xe']) assert.deepEqual(both(q), [], q);
+  assert.deepEqual(both('Rừng quê tôi hay bị cháy vào mùa khô'), ['na16']); assert.deepEqual(both('Cháy rừng năm nào cũng xảy ra'), ['na16']);
+  assert.ok(!both('Chợ gần nhà tôi bán thực phẩm bẩn không rõ nguồn gốc').includes('na12')); assert.deepEqual(both('Sản phẩm OCOP quê tôi chưa kể được nguồn gốc'), ['na12']);
+  assert.ok(!both('nhà vệ sinh công cộng ở khu du lịch biển').includes('dn27')); assert.deepEqual(both('Cụm homestay hay bị trùng phòng'), ['dn27']); assert.deepEqual(both('Biển vắng khách ngoài mùa hè'), ['dn26']);
+  for (const q of ['Bố mẹ tôi già rồi, không biết nộp hồ sơ', 'Bố mẹ tôi già không biết nộp hồ sơ trên mạng']) for (const form of [q, A.fold(q)]) assert.deepEqual(ids(form).sort(), ['in2', 'na3'], form); assert.deepEqual(both('Nước ở giếng nhà tôi không sạch'), ['na17']);
+});
+test('một trang chỉ chuyển sang cổng một lần; thẻ hồ sơ cũ bị tắt; nút mở bản nháp mang theo mọi thứ đã có; làm lại thì hỏi trước', async () => {
+  const story = 'Khu tôi ở gần như không có sân chơi cho trẻ nhỏ', me = {id: 'u1', name: 'Lam'}, idea = [story, 'Ngõ 5', 'Trẻ nhỏ', 'Hằng ngày', 'Chưa', 'Mượn sân trường'];
+  const button = (x, text) => x.made.filter(n => n.tag === 'button' && n.text === text);
+  // Nút mở bản nháp: trước khi đi tiếp thì bốn ô ở bước 1; sau đó thì mọi thứ đã có ở bước đang làm.
+  let u = ui({me}); await u.settle(); for (const t of idea) await u.send(t); button(u, 'Mở bản nháp để viết tiếp')[0].listeners.click();
+  assert.deepEqual(Object.keys(JSON.parse(u.store['iw-handoff'])).sort(), ['challenge', 'problem', 'solution', 'stage', 'title', 'users']); assert.equal(u.ctx.location.href, '/#brainstorm');
+  u = ui({me}); await u.settle(); for (const t of [...idea, 'Đi tiếp với mình', 'Tôi thấy', 'Để sau', 'Sợ bỏ dở', 'Trẻ có chỗ chơi']) await u.send(t);
+  const keep = button(u, 'Mở bản nháp để viết tiếp')[0]; keep.listeners.click(); const sent = JSON.parse(u.store['iw-handoff']);
+  assert.equal(sent.stage, 2); assert.equal(sent.evidence, 'Tôi thấy'); assert.equal(sent.risks, 'Sợ bỏ dở'); assert.equal(sent.outcome, 'Trẻ có chỗ chơi'); assert.equal(u.ctx.location.href, '/#plan'); assert.equal(keep.disabled, true);
+  // Đã chuyển rồi thì nút khác trên cùng trang không ghi bản thứ hai (trang được khôi phục khi bấm Quay lại).
+  delete u.store['iw-handoff']; u.ctx.location.href = ''; u.els['#luu'].listeners.click(); assert.equal('iw-handoff' in u.store, false); assert.equal(u.ctx.location.href, '');
+  // Bắt đầu lại thì chuyển được lần nữa; nút dừng không còn bị tắt.
+  button(u, 'Làm lại')[0].listeners.click(); await u.settle(); assert.equal(u.asked.length, 1, 'đã qua thẻ ý tưởng: hỏi một lần trước khi xóa'); assert.match(u.asked[0], /cuộc trò chuyện này sẽ mất/); assert.equal(u.els['#luu'].disabled, false);
+  for (const t of idea) await u.send(t); button(u, 'Mở bản nháp để viết tiếp').at(-1).listeners.click(); assert.equal(JSON.parse(u.store['iw-handoff']).stage, 0);
+  // Không đồng ý thì giữ nguyên; trước thẻ ý tưởng thì không hỏi.
+  const v = ui({me, agree: false}); await v.settle(); for (const t of idea) await v.send(t); button(v, 'Làm lại')[0].listeners.click(); await v.settle(); assert.equal(v.asked.length, 0); assert.equal(v.log().children.filter(n => n.className === 'ban').length, 0, 'chưa đi tiếp thì làm lại ngay');
+  for (const t of [...idea, 'Đi tiếp với mình', 'a']) await v.send(t); button(v, 'Làm lại').at(-1).listeners.click(); await v.settle(); assert.equal(v.asked.length, 1); assert.equal(v.log().children.filter(n => n.className === 'ban').length, 8, 'không đồng ý: cuộc trò chuyện còn nguyên'); assert.ok('iw-v3-chat' in v.store);
+  // Thẻ hồ sơ cũ: khi có thẻ mới thì nút của thẻ cũ tắt.
+  const w = ui({me}); await w.settle(); for (const t of [...idea, 'Đi tiếp với mình', '1', '2', '3', 'Để sau', '5', '6', '7', '8']) await w.send(t);
+  const old = button(w, 'Mở hồ sơ để xem lại và gửi'); assert.equal(old.length, 1); assert.ok(!old[0].disabled);
+  for (const t of ['Trả lời nốt bây giờ', 'Trẻ có chỗ chơi']) await w.send(t); const cards = button(w, 'Mở hồ sơ để xem lại và gửi'); assert.equal(cards.length, 2); assert.equal(cards[0].disabled, true); assert.ok(!cards[1].disabled);
+  const again = w.made.filter(n => n.tag === 'button' && n.text === 'Làm lại' && w.made.some(c => c.className === 'nhap ho-so' && c.children.some(a => a.children.includes(n)))); assert.deepEqual(again.map(b => !!b.disabled), [true, false]);
+  cards[1].listeners.click(); assert.equal(JSON.parse(w.store['iw-handoff']).outcome, 'Trẻ có chỗ chơi'); assert.equal(w.ctx.location.href, '/#production');
+  // Chặng đã xong được đánh dấu bằng chữ, không chỉ bằng màu.
+  assert.deepEqual(w.els['#chang'].children.map(li => li.children.map(c => c.className + ':' + c.text).join()), ['an: (đã xong)', 'an: (đã xong)', 'an: (đã xong)', 'an: (đã xong)', '']); assert.match(top('version3/v3.css'), /\.chang \.qua::after\{content:"✓"/);
+  // Tài khoản xem thử: nút không hứa gửi được.
+  const d = ui({me: {id: 'd', name: 'Khách', demo: true}}); await d.settle(); for (const t of [...idea, 'Đi tiếp với mình', '1', '2', '3', '4', '5', '6', '7', '8']) await d.send(t);
+  assert.equal(button(d, 'Mở hồ sơ để xem lại').length, 1); assert.equal(button(d, 'Mở hồ sơ để xem lại và gửi').length, 0); assert.ok(d.texts(d.log()).some(t => /Tài khoản xem thử chỉ để xem/.test(t)));
+});
+test('cuộc trò chuyện dài vẫn dựng lại được; lúc dựng lại có báo đang bận', async () => {
+  const story = 'Khu tôi ở gần như không có sân chơi cho trẻ nhỏ', me = {id: 'u1', name: 'Lam'}, u = ui({me}); await u.settle();
+  assert.match(page, /TURNS = 200\b/); assert.match(page, /\.map\(m => m\.text\)\.slice\(0, TURNS\)/, 'ghi và đọc cùng một giới hạn');
+  const long = [story, 'a', 'b', 'c', 'd', 'e', ...Array(120).fill('nói thêm')], r = ui({me, kept: {'iw-v3-chat': JSON.stringify({user: 'u1', said: long})}}); await r.settle(); await r.settle();
+  assert.equal(r.log().children.filter(n => n.className === 'ban').length, long.length, 'hơn 60 lời vẫn dựng lại'); assert.equal(r.log().attrs['aria-busy'], 'false'); assert.match(page, /log\.setAttribute\('aria-busy', 'true'\)/);
+  assert.match(top('version3/v3.css'), /\.goi-y\{[^}]*scroll-padding-inline:8px 96px/, 'gợi ý đang được chọn không nằm dưới nút "Để sau" ghim bên phải');
+});
+test('cổng: #ideas thay chứ không thêm vào lịch sử; thông báo sau khi nhận hồ sơ nói đúng tình trạng; đổi số từ trang tài khoản không ghi "trước khi gửi"', () => {
+  const line = name => { const m = new RegExp('^(?:const|let|function) ' + name + '\\b.*$', 'm').exec(app); assert.ok(m, 'thiếu ' + name); return m[0]; };
+  // showIdeas
+  const run = hash => { const log = [], ctx = vm.createContext({location: {hash}, history: {replaceState: (...a) => { log.push(['replace', a[2]]); ctx.location.hash = a[2]; }}, go: r => log.push(['go', r, ctx.location.hash]), state: {selected: 'x'}}); vm.runInContext('var currentHash="ideas";' + line('showIdeas') + '\n;showIdeas();var out={selected:state.selected,currentHash}', ctx); return {log, ...plain(ctx.out)}; };
+  assert.deepEqual(run('#ideas'), {log: [['replace', '#brainstorm'], ['go', 'brainstorm', '#brainstorm']], selected: null, currentHash: 'brainstorm'}, 'mục #ideas được thay bằng danh sách ý tưởng, nên Quay lại là về trang trước');
+  assert.deepEqual(run('#records'), {log: [], selected: 'x', currentHash: 'ideas'}); assert.match(app, /const go=\(r\)=>\{if\(location\.hash\.slice\(1\)===r\)\{render\(\)\}/, 'go() chỉ vẽ lại khi địa chỉ đã đúng, không thêm mục lịch sử');
+  // Thông báo sau khi nhận hồ sơ.
+  const take = (payload, account) => { const store = {'iw-handoff': JSON.stringify(payload)}, said = [], flags = {down: false, account};
+    const ctx = vm.createContext({T: s => s, stages: STEPS, today: () => '', uid: () => 'moi', go() {}, notify: m => said.push(m), getChallenges: () => [], flags, ownsState: () => true, location: {reload() {}}, sessionStorage: {getItem: k => store[k] ?? null, removeItem: k => { delete store[k]; }}});
+    vm.runInContext(app.slice(app.indexOf('const fieldConfig={'), app.indexOf('\n};', app.indexOf('const fieldConfig={')) + 3) + '\nvar state={ideas:[],selected:null},save=()=>{},ideaFiles=()=>[],SEND_FIELDS=["problem","solution","outcome","deliverables"];Object.defineProperty(globalThis,"account",{get:()=>flags.account||null});Object.defineProperty(globalThis,"accountsDown",{get:()=>false});' + ['addIdea', 'HANDOFF_KEY', 'readHandoff', 'takeHandoff', 'canSend'].map(line).join('\n') + ';takeHandoff()', ctx); return said[0]; };
+  const full = {title: 'T', problem: 'p', solution: 's', outcome: 'o', deliverables: 'd', stage: 3}, ready = 'Đã lưu hồ sơ trợ lý soạn cùng bạn. Chưa có gì được gửi đi: bạn đọc lại rồi bấm Gửi hồ sơ.', draft = 'Đã lưu bản nháp trợ lý soạn. Bạn hãy đọc lại và sửa cho đúng ý mình.';
+  assert.equal(take(full, {id: 'u1'}), ready); assert.equal(take({...full, outcome: ''}, {id: 'u1'}), draft, 'còn thiếu mục bắt buộc: không bảo bấm Gửi hồ sơ'); assert.equal(take({...full, stage: 2}, {id: 'u1'}), draft); assert.equal(take(full, {id: 'd', demo: true}), draft, 'tài khoản xem thử không gửi được');
+  // Hộp thoại số điện thoại.
+  const p = phonePortal({contact: {phone: '0912345678', confirmedAt: '2026-12-25T00:00:00.000Z'}}); p.ctx.phoneChange(); assert.doesNotMatch(p.shown[0], /TRƯỚC KHI GỬI/); p.ctx.phoneCheck('0351234567'); assert.doesNotMatch(p.shown[1], /TRƯỚC KHI GỬI/);
+  const q = phonePortal(); q.ctx.needPhone(() => {}); assert.match(q.shown[0], /<div class="eyebrow">TRƯỚC KHI GỬI<\/div>/); q.ctx.phoneCheck('0351234567'); assert.match(q.shown[1], /TRƯỚC KHI GỬI/);
+});
+test('trang quản trị đọc hồ sơ từ trình duyệt: số điện thoại cổng ghi kèm không vào kho quản trị', () => {
+  const idea = {id: 'i-phone', title: 'Sân chơi cho trẻ', problem: 'p', solution: 's', outcome: 'o', deliverables: 'd', stage: 3, submitted: '25/12/2026'};
+  const portal = {ideas: [{...idea, submission: {version: 1, at: '2026-12-25T03:00:00.000Z', author: {name: 'Lam', org: '', role: 'Nhà sáng tạo', email: 'lam@example.test', phone: '0912345678'}, data: idea}}], profile: {name: 'Lam'}, contact: {phone: '0912345678', confirmedAt: '2026-12-25T03:00:00.000Z'}};
+  const api = vm.runInNewContext(['data-province.js', 'data-business.js', 'data.js', 'admin-core.js'].map(top).join('') + ';loadStore();({changes:syncPortal(),get db(){return db}})', {console, TextEncoder, localStorage: {getItem: k => k === 'innovationworks-na-v1' ? JSON.stringify(portal) : null, setItem() {}}});
+  const got = api.db.cases.find(c => JSON.stringify(c).includes('Sân chơi cho trẻ')); assert.ok(got); assert.equal(got.author.email, 'lam@example.test'); assert.equal(got.author.name, 'Lam');
+  assert.equal(JSON.stringify(api.db).includes('0912345678'), false, 'không ô nào trong kho quản trị chứa số điện thoại');
 });

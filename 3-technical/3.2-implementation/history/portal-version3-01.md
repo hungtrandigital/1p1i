@@ -102,3 +102,22 @@
 - Not run in the browser: the demo account, reduced motion, a real phone, the portal's English text for the new notice, a hand-off while the tab holds another account's unsaved portal state (tests only).
 - Review: none yet for this checkpoint. Deployment: none.
 - Next action / owner: independent review, then the owner decides on staging.
+
+## Checkpoint 2026-12-25 (ICT): third review fixes on the start-to-finish assistant
+
+- Independent review of `f2e8b0e` (and `5211558`): no data-safety or injection blocker; six fixes before staging plus minor items. All applied on `ui/version3-a-z`.
+- "Trả lời nốt bây giờ" (`dist/version3/assistant.js`): the fill-in is now walked as a loop over the rest of the conversation. Each answer is recorded as soon as it is given, so the chip can be pressed again after a "Để sau" without looping, and stopping in the middle carries the answers already given.
+- Cards (`dist/version3/v3.js`): only the newest dossier card can be pressed; earlier ones are disabled. Once a later leg has started, the idea card's "Mở bản nháp để viết tiếp" hands over everything gathered so far at the step being worked on. One page hands over once: a second live button on a page restored by the browser writes nothing; "Làm lại" resets this.
+- Look-up: season pairs ("mùa hè", "mùa khô", "mùa mưa") and "nguồn gốc" no longer make a match in a title or description. A two-word hand-written keyword now also matches when up to four words sit between its two words, in order ("rừng quê tôi hay bị cháy" finds the forest-fire brief). Keywords adjusted for na16, dn26, dn27 and in2.
+- Look-up leg wording: a Bảng vàng record is introduced with "xem người ta làm thế nào"; an open brief with "xem người ta đang cần gì".
+- A leg skipped entirely shows no summary card; the assistant says the leg was left for later.
+- Demo account on `/version3/`: the dossier card and the last line say the demo account can only view; the button reads "Mở hồ sơ để xem lại".
+- Portal (`dist/app.js`): the notice after a hand-off tells the person to press "Gửi hồ sơ" only when the idea is at the last step, has every required field and the account is not the demo account. `#ideas` replaces its history entry, so Back returns to the page that linked there. The phone dialog opened from the account page has no "TRƯỚC KHI GỬI" line.
+- Reload: the saved conversation keeps up to 200 lines on both the writing and the reading side (60 on the reading side before).
+- Accessibility: finished legs carry a tick and a hidden "(đã xong)"; the log is marked busy while a saved conversation is rebuilt; a focused suggestion scrolls clear of the pinned "Để sau"; "Làm lại" asks once before wiping a conversation that has gone past the idea card.
+- Known and left: "nhà vệ sinh công cộng ở khu du lịch biển" no longer returns dn27 but still returns dn26 and na18, because hand-written keywords match on part of a phrase ("du lịch"). The unaccented form of the "Bố mẹ tôi già… nộp hồ sơ" query lists in2 before na3; the accented form lists na3 first.
+- Tests: `node --test`, 269 passed, 0 failed (run 2026-12-25); `tests/version3.test.js` has 33 tests (26 before). `node --check` on `app.js`, `account.js`, `admin-core.js`, `i18n-en.js` and the three page scripts.
+- Browser (own local server on port 8152, fresh throwaway database, one generated test account). 1440 px: every later question skipped (no summary cards, two plain "left for later" lines), fill, answer, skip, fill, answer reached a complete dossier; the two earlier cards were disabled; "Làm lại" asked once and declining kept all 20 lines; the last card opened "Hiện thực hóa" with the ready-to-send notice; "Xem ý tưởng của tôi (1)" opened the list and Back returned to `/version3/`. 375 px: with one fill-in answer given, "Dừng ở đây và lưu lại" opened the portal with that answer saved and the plain draft notice; a focused suggestion ended left of the pinned "Để sau"; input stayed on screen.
+- Not run in the browser: the demo account wording, the phone dialog from the account page, a page restored from the back-forward cache, a screen reader, reduced motion, a real phone.
+- Review: none yet for this checkpoint. Deployment: none.
+- Next action / owner: coordinator review, then the owner decides on staging.

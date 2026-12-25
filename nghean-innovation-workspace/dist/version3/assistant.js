@@ -29,19 +29,19 @@ const KEYWORDS = {
   na1: 'phản ánh hiện trường, kiến nghị của dân', na2: 'rác thải, rác sinh hoạt, thu gom rác, xe rác, rác dồn ứ, điểm tập kết rác', na3: 'thủ tục hành chính, hồ sơ hành chính, một cửa, nộp hồ sơ',
   na4: 'đèn đường, đường tối, tối om, chiếu sáng', na5: 'đường ngập, ngập nước, ngập lụt, điểm ngập, mưa ngập, mưa là ngập, mưa to, nhà ngập', na6: 'xe buýt, tuyến buýt, đi học bằng xe buýt', na7: 'mạng yếu, học qua mạng, học online, mất mạng',
   na8: 'tiêm chủng, khám thai, lịch tiêm', na9: 'người già neo đơn, người cao tuổi, sống một mình', na10: 'sâu bệnh, cây cam, vườn cam', na11: 'tưới chè, đồi chè, cây chè', na12: 'sản phẩm ocop, đặc sản quê',
-  na13: 'vật nuôi, chăn nuôi, nuôi bò, nuôi lợn, dịch bệnh vật nuôi, dịch tả lợn', na14: 'tàu cá, đi biển, ngư dân, ngư trường', na15: 'sạt lở, lũ quét, lũ lụt, mưa lũ, lũ ống', na16: 'cháy rừng',
+  na13: 'vật nuôi, chăn nuôi, nuôi bò, nuôi lợn, dịch bệnh vật nuôi, dịch tả lợn', na14: 'tàu cá, đi biển, ngư dân, ngư trường', na15: 'sạt lở, lũ quét, lũ lụt, mưa lũ, lũ ống', na16: 'cháy rừng, rừng cháy, đốt rừng',
   na17: 'nước giếng, nước sạch, nước sinh hoạt, nước nhiễm phèn', na18: 'du lịch, quê bác, tour du lịch', na19: 'dân ca, ví giặm, hát ví', na20: 'thổ cẩm, dệt thổ cẩm, nghề dệt',
   na21: 'thất nghiệp, tìm việc, tìm được việc, việc làm, lao động về quê', na22: 'hướng nghiệp, chọn nghề, chọn ngành', na23: 'lừa đảo, lừa đảo qua mạng, cuộc gọi lừa đảo', na24: 'bệnh viện quá tải, chờ khám, xếp hàng khám, khám bệnh',
   na25: 'nước thải, làng nghề, ô nhiễm làng nghề', na26: 'rác nhựa, rác bãi biển, rác trên biển', na27: 'tài liệu giấy, kho lưu trữ', na28: 'công việc cấp xã, cán bộ xã',
-  dn04: 'mật ong, mật ong giả', dn08: 'ao tôm, nuôi tôm, nước ao', dn26: 'du lịch biển, khách du lịch', dn27: 'homestay, du lịch cộng đồng', dn32: 'gạch không nung', dn45: 'đồ điện tử cũ, rác điện tử',
-  in1: 'phụ phẩm nông nghiệp, rơm rạ, kinh tế tuần hoàn', in2: 'người lớn tuổi, người cao tuổi, người già, dùng dịch vụ, dịch vụ công trực tuyến',
+  dn04: 'mật ong, mật ong giả', dn08: 'ao tôm, nuôi tôm, nước ao', dn26: 'du lịch biển, khách du lịch, vắng khách, khách biển', dn27: 'homestay, đặt phòng homestay, trùng phòng', dn32: 'gạch không nung', dn45: 'đồ điện tử cũ, rác điện tử',
+  in1: 'phụ phẩm nông nghiệp, rơm rạ, kinh tế tuần hoàn', in2: 'người lớn tuổi, người cao tuổi, người già, bố mẹ già, bố mẹ tôi già, ông bà già, ông bà tôi già, dùng dịch vụ, dịch vụ công trực tuyến',
   h4: 'thổ cẩm, dệt thổ cẩm, nghề dệt', h5: 'dân ca, ví giặm', h9: 'gạch không nung, gạch đất', h11: 'cá lồng, nuôi cá lồng, lồng cá'
 };
 const index = text => { const parts = phrases(text), all = parts.flat(); return {exact: new Set(all), folded: new Set(all.map(fold)), text: ' ' + parts.map(p => p.join(' ')).join(' | ') + ' ', line: ' ' + parts.map(p => p.map(fold).join(' ')).join(' | ') + ' '}; };
 const doc = (kind, type, id, title, area, body, line, href, open, extra = {}) => ({kind, type, id, title, line, href, open, ...extra, at: {title: index(title), keys: index(KEYWORDS[id] || ''), body: index(body), area: index(area)}});
-/* Cụm chỉ một nhóm người hay một từ ghép quá chung: có trong tên hoặc mô tả của nhiều bài không cùng chủ đề, nên không tính là cụm khớp ở tên và mô tả. Trong từ khóa viết tay thì vẫn tính. */
-const BLAND = new Set(['học sinh', 'sinh viên', 'nông dân', 'người dân', 'giáo viên', 'hợp tác', 'tác xã', 'mặt trời'].flatMap(p => [' ' + p + ' ', ' ' + fold(p) + ' ']));
-const WORD = {title: 4, keys: 3, body: 1.5, area: .5}, PAIR = {title: 3, keys: 3, body: 1.5}, COMMON = 4;
+/* Cụm chỉ một nhóm người, một mùa hay một từ ghép quá chung: có trong tên hoặc mô tả của nhiều bài không cùng chủ đề, nên không tính là cụm khớp ở tên và mô tả. Trong từ khóa viết tay thì vẫn tính. */
+const BLAND = new Set(['học sinh', 'sinh viên', 'nông dân', 'người dân', 'giáo viên', 'hợp tác', 'tác xã', 'mặt trời', 'mùa hè', 'mùa khô', 'mùa mưa', 'nguồn gốc'].flatMap(p => [' ' + p + ' ', ' ' + fold(p) + ' ']));
+const WORD = {title: 4, keys: 3, body: 1.5, area: .5}, PAIR = {title: 3, keys: 3, body: 1.5}, COMMON = 4, GAP = 4;
 /* Một mục chỉ được coi là khớp khi có ít nhất một cụm hai tiếng đi liền (không tính từ chung, trừ khi nó kẹp giữa hai tiếng) của câu hỏi nằm trong tên, từ khóa hoặc mô tả, và ít nhất hai tiếng trùng. Cụm ở tên (không có trong từ khóa) thì phải thêm một tiếng trùng nữa, cụm chỉ ở mô tả thì phải có hai cụm, vì "học sinh", "nông dân" có trong nhiều bài không cùng chủ đề.
    Cụm có ở quá nhiều mục ("an toàn", "du lịch") không nói lên chủ đề, nên chỉ tính khi nó nằm trong từ khóa viết tay. Lĩnh vực và địa bàn chỉ cộng điểm, không làm nên một kết quả.
    Viết có dấu thì so đúng chữ ("thải" không khớp "thai"); viết không dấu thì so bản bỏ dấu. Cùng một luật cho cả hai. */
@@ -62,7 +62,10 @@ function score(d, query, list) {
     }
   }
   // Cả một cụm từ khóa nhiều tiếng nằm nguyên trong câu hỏi thì là khớp từ khóa, kể cả khi cụm gồm toàn từ chung ("sống một mình") nên không tạo được cặp nào ở trên.
-  if (!keyed) { const asked = ' ' + phrases(query).map(part => (plain ? part.map(fold) : part).join(' ')).join(' | ') + ' '; if (d.at.keys[side].split(' | ').map(k => k.trim()).some(k => k.includes(' ') && asked.includes(' ' + k + ' '))) return {total: total + PAIR.keys, strong: true}; }
+  if (!keyed) { const asked = ' ' + phrases(query).map(part => (plain ? part.map(fold) : part).join(' ')).join(' | ') + ' '; if (d.at.keys[side].split(' | ').map(k => k.trim()).some(k => k.includes(' ') && asked.includes(' ' + k + ' '))) return {total: total + PAIR.keys, strong: true};
+    // Từ khóa hai tiếng (không tiếng nào là từ chung) mà người viết chen vài tiếng vào giữa, đúng thứ tự: "rừng quê tôi hay bị cháy" vẫn là "rừng cháy".
+    const two = d.at.keys[side].split(' | ').map(k => k.trim().split(' ')).filter(k => k.length === 2 && !stop(k[0]) && !stop(k[1]));
+    for (const part of phrases(query).slice(0, 12)) { const w = plain ? part.map(fold) : part; if (two.some(([a, b]) => w.some((x, i) => x === a && w.slice(i + 1, i + 1 + GAP + 1).includes(b)))) return {total: total + PAIR.keys, strong: true}; } }
   return pairs && hits >= 2 && (keyed || (strong ? hits >= 3 : pairs >= 2)) ? {total, strong} : null;
 }
 let library;
@@ -142,7 +145,7 @@ const LATER = [
 const REQUIRED = ['problem', 'solution', 'outcome', 'deliverables']; // như SEND_FIELDS của cổng: thiếu một trong các ô này thì cổng chưa cho gửi
 const LEG_TIP = {1: 'k7', 2: 'k8'}; // gợi ý đọc thêm đặt sẵn cho từng chặng, không phải kết quả tra cứu
 const lower = s => s.charAt(0).toLowerCase() + s.slice(1);
-function later(base, rest) {
+function later(base, rest, demo) {
   const d = base.draft, fields = {title: d.title, problem: d.problem, users: d.users, solution: d.solution}, story = d.problem.split('\n')[0];
   const carry = stage => ({...Object.fromEntries(Object.entries(fields).filter(([, v]) => v)), challenge: d.challenge, stage}), out = (at, stage, r) => ({steps: [], sources: [], choices: [], ...r, progress: {legs: LEGS, at}, carry: carry(stage)});
   const go = rest.indexOf(CONTINUE);
@@ -157,28 +160,35 @@ function later(base, rest) {
     if (leg === 1) {
       // Việc của trợ lý ở chặng này: tìm xem đã có ai làm gần giống chưa, trong Bảng vàng và trong các bài toán đang mở khác.
       const lib = collections(), ask2 = story + '. ' + d.solution, near = [...top(lib.heritage, ask2, 1, true), ...top(lib.challenges, ask2, 2).filter(c => c.id !== d.challenge).slice(0, 1)], no = x => ' [' + (near.indexOf(x) + 1) + ']';
-      const seen = near.length ? 'Mình tìm thấy ' + near.map(x => (x.kind === 'heritage' ? 'trên Bảng vàng ' : 'trong các bài toán đang mở ') + quote(x) + no(x)).join(', và ') + '. Bạn mở ra xem người ta làm thế nào, rồi mình nói tiếp.' : (d.challenge ? 'Ngoài bài toán bạn đang gắn, mình' : 'Mình') + ' tìm trên Bảng vàng và trong các bài toán đang mở rồi, chưa thấy ai làm gần giống chuyện của bạn, nên chưa có gì thêm để bạn so.';
+      const told = near.find(x => x.kind === 'heritage'), asked = near.find(x => x.kind === 'challenge');
+      const seen = near.length ? [told && 'Mình tìm thấy trên Bảng vàng ' + quote(told) + no(told) + '. Bạn mở ra xem người ta làm thế nào.', asked && (told ? 'Trong các bài toán đang mở cũng có ' : 'Mình tìm thấy trong các bài toán đang mở ') + quote(asked) + no(asked) + ', gần với chuyện của bạn. Bạn mở ra xem người ta đang cần gì.'].filter(Boolean).join(' ') + ' Xem xong mình nói tiếp.' : (d.challenge ? 'Ngoài bài toán bạn đang gắn, mình' : 'Mình') + ' tìm trên Bảng vàng và trong các bài toán đang mở rồi, chưa thấy ai làm gần giống chuyện của bạn, nên chưa có gì thêm để bạn so.';
       return out(leg, q[1], {steps: ['Tìm trên Bảng vàng xem đã có ai làm gần giống chưa', 'Tìm trong các bài toán đang mở'], sources: near.map(card), tip: tipOf(leg), text: 'Được, mình đi cùng bạn. Trước hết mình xem đã có ai làm gần giống chưa. ' + seen + ' ' + ask.text, choices: ask.choices});
     }
-    if (leg === 2) return out(leg, q[1], {steps: ['Ghi lại phần tìm hiểu'], summary: {title: 'Phần tìm hiểu của bạn', rows: rowsOf(1)}, tip: tipOf(leg), text: 'Mình ghi lại phần tìm hiểu ở trên rồi. Giờ mình với bạn lên kế hoạch nhé. ' + ask.text, choices: ask.choices});
-    return out(leg, q[1], {steps: ['Xếp câu trả lời của bạn thành kế hoạch ngắn'], summary: {title: 'Kế hoạch ngắn của bạn', rows: rowsOf(2)}, text: 'Đây là kế hoạch ngắn, toàn bằng lời của bạn; mình không thêm con số, ngày tháng hay tên ai vào. Giờ tới phần làm thử. ' + ask.text, choices: ask.choices});
+    // Cả chặng trước để sau thì không dựng thẻ tóm tắt rỗng: nói thẳng là chưa có gì.
+    const blank = rowsOf(leg - 1).every(r => !r[1]);
+    if (leg === 2) return out(leg, q[1], blank ? {tip: tipOf(leg), text: 'Phần tìm hiểu bạn để sau cả, mình ghi là chưa có gì. Giờ mình với bạn lên kế hoạch nhé. ' + ask.text, choices: ask.choices} : {steps: ['Ghi lại phần tìm hiểu'], summary: {title: 'Phần tìm hiểu của bạn', rows: rowsOf(1)}, tip: tipOf(leg), text: 'Mình ghi lại phần tìm hiểu ở trên rồi. Giờ mình với bạn lên kế hoạch nhé. ' + ask.text, choices: ask.choices});
+    return out(leg, q[1], blank ? {text: 'Phần kế hoạch bạn để sau cả, mình ghi là chưa có gì. Giờ tới phần làm thử. ' + ask.text, choices: ask.choices} : {steps: ['Xếp câu trả lời của bạn thành kế hoạch ngắn'], summary: {title: 'Kế hoạch ngắn của bạn', rows: rowsOf(2)}, text: 'Đây là kế hoạch ngắn, toàn bằng lời của bạn; mình không thêm con số, ngày tháng hay tên ai vào. Giờ tới phần làm thử. ' + ask.text, choices: ask.choices});
   }
   // Chặng cuối: gom thành hồ sơ, so với những ô cổng cần để gửi. Thiếu ô nào thì hỏi lại nếu người dùng muốn.
-  const extra = answers.slice(LATER.length), need = () => REQUIRED.filter(k => !fields[k]), gaps = need(), fill = extra.indexOf(FILL); let tail = extra;
-  if (gaps.length && fill >= 0) {
-    const more = extra.slice(fill + 1);
-    if (more.length < gaps.length) { const q = LATER.find(x => x[0] === gaps[more.length]), ask = question(q); return out(4, 3, {...ask, text: (more.length ? '' : 'Được, mình hỏi lại nhé. ') + ask.text}); }
-    gaps.forEach((k, i) => { fields[k] = value(more[i]); }); tail = more.slice(gaps.length);
+  // "Trả lời nốt bây giờ" có thể được bấm nhiều lần, và câu hỏi lại cũng để sau được: đi dọc phần còn lại, ghi từng câu trả lời ngay khi có, để dừng và lưu lúc nào cũng mang theo đủ.
+  const need = () => REQUIRED.filter(k => !fields[k]); let tail = answers.slice(LATER.length);
+  for (;;) {
+    const gaps = need(), fill = gaps.length ? tail.indexOf(FILL) : -1; if (fill < 0) break;
+    const more = tail.slice(fill + 1); let used = 0, open = '';
+    for (const k of gaps) { if (used >= more.length) { open = k; break; } fields[k] = value(more[used++]); }
+    if (open) { const ask = question(LATER.find(x => x[0] === open)); return out(4, 3, {...ask, text: (used ? '' : 'Được, mình hỏi lại nhé. ') + ask.text}); }
+    tail = more.slice(used);
   }
   const label = k => k === 'problem' ? 'Chuyện gì đang xảy ra' : k === 'solution' ? 'Bạn muốn thử gì' : LATER.find(q => q[0] === k)[3], missing = need().map(k => lower(label(k)));
-  if (tail.length) return out(4, 3, {text: 'Hồ sơ ở trên vẫn còn nguyên. Bạn bấm “Mở hồ sơ để xem lại và gửi”, hoặc bấm “Làm lại” để kể chuyện khác.' + (missing.length ? ' Còn thiếu ' + missing.join(', ') + '; bấm “' + FILL + '” nếu bạn muốn trả lời luôn.' : ''), choices: missing.length ? [FILL] : []});
+  const open = demo ? 'Mở hồ sơ để xem lại' : 'Mở hồ sơ để xem lại và gửi', only = 'Tài khoản xem thử chỉ để xem, không gửi được hồ sơ; muốn gửi thì bạn đăng ký tài khoản riêng.';
+  if (tail.length) return out(4, 3, {text: 'Hồ sơ ở trên vẫn còn nguyên. Bạn bấm “' + open + '”, hoặc bấm “Làm lại” để kể chuyện khác.' + (missing.length ? ' Còn thiếu ' + missing.join(', ') + '; bấm “' + FILL + '” nếu bạn muốn trả lời luôn.' : ''), choices: missing.length ? [FILL] : []});
   const rows = [['Tên ý tưởng', fields.title], ...(d.rows || [['Chuyện gì đang xảy ra', d.problem], ['Ai hay gặp', d.users], ['Bạn muốn thử gì', d.solution]]), ...(d.challengeTitle ? [['Gắn với bài toán', d.challengeTitle]] : []), ...[1, 2, 3].flatMap(rowsOf)];
   return out(4, 3, {steps: ['Gom mọi câu trả lời thành một hồ sơ', 'So với những mục cổng cần để gửi'], choices: missing.length ? [FILL] : [],
-    dossier: {title: fields.title, fresh: !!d.fresh, rows, missing, note: 'Chưa có gì được gửi đi. Bạn mở hồ sơ, đọc lại rồi tự bấm “Gửi hồ sơ” ở đó.'},
-    text: missing.length ? 'Hồ sơ của bạn ở dưới đây, toàn bằng lời của bạn. Để gửi được thì còn thiếu ' + missing.join(', ') + '. Bạn trả lời nốt bây giờ, hoặc mở hồ sơ rồi viết thêm ở đó cũng được. Mình chưa gửi gì đi cả.' : 'Hồ sơ của bạn ở dưới đây, toàn bằng lời của bạn, và đã đủ các mục cần để gửi. Mình chưa gửi gì đi cả: bạn mở hồ sơ, đọc lại rồi tự bấm “Gửi hồ sơ” ở đó.'});
+    dossier: {title: fields.title, fresh: !!d.fresh, rows, missing, open, note: demo ? 'Chưa có gì được gửi đi. ' + only : 'Chưa có gì được gửi đi. Bạn mở hồ sơ, đọc lại rồi tự bấm “Gửi hồ sơ” ở đó.'},
+    text: missing.length ? 'Hồ sơ của bạn ở dưới đây, toàn bằng lời của bạn. Để gửi được thì còn thiếu ' + missing.join(', ') + '. Bạn trả lời nốt bây giờ, hoặc mở hồ sơ rồi viết thêm ở đó cũng được. Mình chưa gửi gì đi cả.' + (demo ? ' ' + only : '') : 'Hồ sơ của bạn ở dưới đây, toàn bằng lời của bạn, và đã đủ các mục cần để gửi. Mình chưa gửi gì đi cả' + (demo ? '. ' + only : ': bạn mở hồ sơ, đọc lại rồi tự bấm “Gửi hồ sơ” ở đó.')});
 }
 const scripted = {
-  async reply(conversation, {name = '', ideas = 0} = {}) {
+  async reply(conversation, {name = '', ideas = 0, demo = false} = {}) {
     const every = conversation.filter(m => m.role === 'user').map(m => String(m.text).trim()), hello = name ? 'Chào ' + name + '. ' : 'Chào bạn. ';
     // Người quay lại đã có ý tưởng lưu trong tài khoản: nhắc một câu và đưa lối mở danh sách; cuộc trò chuyện vẫn là chính.
     const saved = Number.isInteger(ideas) && ideas > 0 ? Math.min(ideas, 999) : 0, mine = saved ? 'Xem ý tưởng của tôi (' + saved + ')' : '';
@@ -187,7 +197,7 @@ const scripted = {
     const found = retrieve(every[0]), main = found.challenges[0], turn = [1, 2].find(k => every[k] === OTHER) || 0;
     // Chặng đầu (kể chuyện) cần đúng `need` câu; những câu sau đó thuộc các chặng sau.
     const own = !main || turn > 0, all = turn > 0 ? [every[0], ...every.slice(turn + 1)] : every, need = own ? FRESH.length + 1 : 3, base = own ? fresh(all.slice(0, need), turn > 0) : matched(all.slice(0, need));
-    return base.draft ? later(base, all.slice(need)) : {...base, progress: {legs: LEGS, at: 0}};
+    return base.draft ? later(base, all.slice(need), demo) : {...base, progress: {legs: LEGS, at: 0}};
     function matched(said) {
     if (said.length === 1) {
       const sources = [...found.challenges, ...found.heritage, ...found.knowledge], no = d => ' [' + (sources.indexOf(d) + 1) + ']';
