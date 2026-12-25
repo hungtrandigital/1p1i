@@ -1,7 +1,7 @@
 /* Trợ lý của bản thử nghiệm v3: phần tra cứu và kịch bản, không đụng tới trang. Nạp sau data-province.js, data-business.js, data-heritage.js và data.js.
-   Giao diện (v3.js) chỉ gọi assistant.reply(conversation, {name}) và nhận về {text, steps[], sources[], choices[], draft?, tip?}. draft.fresh: chuyện do người dùng tự nêu, chưa có bài toán đang mở nào gần; kèm draft.rows (các dòng để hiện).
+   Giao diện (v3.js) chỉ gọi assistant.reply(conversation, {name, ideas}) và nhận về {text, steps[], sources[], choices[], draft?, tip?, summary?, dossier?, progress?, carry?}. progress: đang ở chặng nào trong năm chặng; carry: mọi ô đã có tới lúc này và bước của cổng cần mở, để người dùng dừng và lưu ở bất cứ đâu; summary: thẻ tóm tắt một chặng; dossier: thẻ hồ sơ cuối, kèm các mục cổng cần mà còn thiếu. draft.fresh: chuyện do người dùng tự nêu, chưa có bài toán đang mở nào gần; kèm draft.rows (các dòng để hiện).
    Bản thật thay scripted bằng một hàm gửi conversation lên máy chủ; máy chủ tra cùng ba kho (bài toán đang mở, Kho tri thức, Bảng vàng),
-   đưa kết quả cho mô hình AI và trả về đúng hình dạng trên. Giao diện không phải đổi. */
+   đưa kết quả cho mô hình AI và trả về đúng hình dạng trên cho từng chặng (kể chuyện, tìm hiểu thêm, lên kế hoạch, làm thử, gửi đi). Giao diện không phải đổi. */
 const V3Assistant = (() => {
 'use strict';
 /* Tên và mô tả lấy nguyên văn từ Kho tri thức của cổng (knowledgeVi trong app.js); tests/version3.test.js kiểm hai nơi khớp nhau. */
@@ -96,7 +96,7 @@ const OPENERS = ['Rác thải sinh hoạt dồn ứ ở khu tôi ở', 'Nước 
 const PEOPLE = ['Chính tôi và người nhà', 'Bà con hàng xóm quanh tôi', 'Mấy bạn học sinh, sinh viên'];
 const ANGLES = ['Làm thử ở một chỗ nhỏ xem sao', 'Gom thông tin về một chỗ cho dễ xem', 'Sắp lại cách đang làm, chưa cần máy móc gì'];
 /* Lời trợ lý: tiếng nói thường ngày, mỗi lượt một câu hỏi. Tên ô của cổng (vấn đề, người dùng, hướng giải quyết) không hiện với người dùng; v3.js chỉ ghép câu trả lời vào các ô đó khi chuyển sang cổng. */
-const ASK_WHO = 'ai hay gặp cảnh này nhất?', ASK_TRY = 'Nếu được làm một việc để đỡ hơn, bạn muốn thử gì trước?', KEPT = 'Bản nháp ở trên vẫn còn nguyên. Bạn bấm “Mở bản nháp để viết tiếp”, hoặc bấm “Làm lại” để kể chuyện khác.', LOOKED = ['Tìm trong Bài toán đang mở', 'Tìm trong Kho tri thức', 'Tìm trong Bảng vàng'];
+const ASK_WHO = 'ai hay gặp cảnh này nhất?', ASK_TRY = 'Nếu được làm một việc để đỡ hơn, bạn muốn thử gì trước?', LOOKED = ['Tìm trong Bài toán đang mở', 'Tìm trong Kho tri thức', 'Tìm trong Bảng vàng'];
 const OTHER = 'Chuyện của tôi khác các bài toán này'; // người dùng chọn câu này thì trợ lý thôi gắn với bài toán có sẵn
 /* Điều người dùng kể chưa có trong các bài toán đang mở: vẫn cùng họ phát triển thành ý tưởng. Trợ lý chỉ hỏi cho rõ và sắp lại lời của họ, không thêm dữ kiện, không dẫn nguồn. */
 const FRESH = [
@@ -119,11 +119,63 @@ function fresh(said, switched) {
       ? {steps: [], sources: [], text: 'Vậy mình theo chuyện của riêng bạn, không gắn với bài toán có sẵn nữa. Mình hỏi thêm vài câu rồi ghi lại bằng chính lời của bạn nhé. ' + ask, choices}
       : {steps: LOOKED, sources: [], text: 'Mình chưa tìm thấy bài toán đang mở nào gần với chuyện bạn kể, nên không gợi ý bài nào. Không sao, đây là chuyện do chính bạn nêu, mình với bạn cứ nghĩ tiếp cho thành ý tưởng. Mình hỏi thêm vài câu rồi ghi lại bằng chính lời của bạn nhé. ' + ask, choices};
   }
-  if (n > FRESH.length) return {steps: [], sources: [], text: KEPT, choices: []};
   const got = Object.fromEntries(FRESH.map(([key], k) => [key, answers[k]])), rows = FRESH.filter(([key]) => !['users', 'solution'].includes(key)).map(([key, label]) => [label, got[key]]);
   return {steps: ['Ghi lại lời của bạn', 'Viết bản nháp'], sources: [], choices: [], tip,
     text: 'Mình đã ghi các câu trả lời của bạn thành bản nháp dưới đây. Tất cả là lời của bạn; mình không thêm gì vào, cũng không có nguồn nào để dẫn vì chưa có bài toán đang mở nào gần chuyện này. Bạn mở bản nháp ra viết tiếp lúc nào cũng được, như mọi ý tưởng khác.',
     draft: {fresh: true, title: titleOf(said[0]), problem: [said[0], ...rows.map(([label, value]) => label + ': ' + value)].join('\n'), users: got.users, solution: got.solution, challenge: '', challengeTitle: '', rows: [['Chuyện gì đang xảy ra', said[0]], ...rows.slice(0, 1), [FRESH[1][1], got.users], ...rows.slice(1), [FRESH[4][1], got.solution]]}};
+}
+/* ---------- Các chặng sau bản nháp: cùng người dùng đi tới một hồ sơ gửi được ----------
+   Mỗi câu hỏi ứng với đúng một ô của cổng (fieldConfig trong app.js): [ô, bước của cổng, chặng, nhãn trên thẻ, câu hỏi, gợi ý trả lời].
+   Người dùng có thể bấm "Để sau": ô đó để trống và thẻ hồ sơ nói rõ. Bản thật: mô hình trả về cùng hình dạng cho từng chặng. */
+const CONTINUE = 'Đi tiếp với mình', SKIP = 'Để sau', FILL = 'Trả lời nốt bây giờ';
+const LEGS = ['Kể chuyện', 'Tìm hiểu thêm', 'Lên kế hoạch', 'Làm thử', 'Gửi đi'];
+const LATER = [
+  ['evidence', 1, 1, 'Bạn biết chuyện này qua đâu', 'Bạn biết chuyện này qua đâu, tự thấy hay nghe ai kể?', ['Tôi thấy tận mắt', 'Tôi nghe bà con kể lại', 'Tôi có ảnh hoặc ghi chép']],
+  ['assumptions', 1, 1, 'Điều còn chưa chắc', 'Có điều gì bạn đang đoán mà chưa chắc, muốn hỏi lại cho rõ không?', ['Chưa chắc mọi người chịu làm theo', 'Chưa rõ tốn kém bao nhiêu', 'Chưa biết ai sẽ đứng ra lo']],
+  ['risks', 1, 1, 'Chỗ dễ vướng', 'Nếu làm thử, bạn sợ vướng chỗ nào nhất?', ['Sợ làm được ít bữa rồi bỏ', 'Sợ không ai ủng hộ', 'Sợ thiếu người, thiếu tiền']],
+  ['outcome', 2, 2, 'Thế nào là được', 'Làm tới đâu thì bạn thấy là được rồi?', ['Bà con đỡ vất vả thấy rõ', 'Có một chỗ làm thử chạy ổn', 'Có người chịu làm theo']],
+  ['milestones', 2, 2, 'Việc làm trước, làm sau', 'Việc đầu tiên bạn sẽ làm là gì, xong rồi tới việc nào?', ['Hỏi chuyện vài người trong cuộc trước', 'Rủ thêm một hai người cùng làm', 'Làm thử một bản đơn giản']],
+  ['resources', 2, 2, 'Cần ai, cần gì', 'Để làm được, bạn cần ai giúp và cần thêm những gì?', ['Cần người rành kỹ thuật', 'Cần xã, phường hoặc nhà trường ủng hộ', 'Cần một ít kinh phí']],
+  ['deliverables', 3, 3, 'Có gì trong tay khi xong', 'Làm xong thì bạn có cái gì trong tay để đưa cho người khác dùng?', ['Một bản hướng dẫn làm theo', 'Một mẫu làm thử', 'Một ứng dụng hoặc trang web nhỏ']],
+  ['tests', 3, 3, 'Thử ở đâu, với ai', 'Bạn định đem nó ra thử ở đâu, với ai?', ['Thử với vài hộ quanh nhà', 'Thử trong lớp, trong trường tôi', 'Nhờ người trong nghề xem giúp']]
+];
+const REQUIRED = ['problem', 'solution', 'outcome', 'deliverables']; // như SEND_FIELDS của cổng: thiếu một trong các ô này thì cổng chưa cho gửi
+const LEG_TIP = {1: 'k7', 2: 'k8'}; // gợi ý đọc thêm đặt sẵn cho từng chặng, không phải kết quả tra cứu
+const lower = s => s.charAt(0).toLowerCase() + s.slice(1);
+function later(base, rest) {
+  const d = base.draft, fields = {title: d.title, problem: d.problem, users: d.users, solution: d.solution}, story = d.problem.split('\n')[0];
+  const carry = stage => ({...Object.fromEntries(Object.entries(fields).filter(([, v]) => v)), challenge: d.challenge, stage}), out = (at, stage, r) => ({steps: [], sources: [], choices: [], ...r, progress: {legs: LEGS, at}, carry: carry(stage)});
+  const go = rest.indexOf(CONTINUE);
+  if (!rest.length) return out(0, 0, {...base, text: base.text + ' Muốn mình đi cùng bạn tới lúc có hồ sơ gửi được thì bấm “' + CONTINUE + '”. Còn muốn dừng ở đây thì bạn mở bản nháp ra viết tiếp.', choices: [CONTINUE]});
+  if (go < 0) return out(0, 0, {text: 'Bản nháp ở trên vẫn còn nguyên. Bạn bấm “' + CONTINUE + '” để mình đi cùng bạn, bấm “Mở bản nháp để viết tiếp” để dừng ở đây, hoặc bấm “Làm lại” để kể chuyện khác.', choices: [CONTINUE]});
+  const answers = rest.slice(go + 1), n = Math.min(answers.length, LATER.length), value = a => a === SKIP ? '' : a, question = q => ({text: q[4], choices: [...q[5], SKIP]});
+  LATER.slice(0, n).forEach((q, k) => { fields[q[0]] = value(answers[k]); });
+  const rowsOf = leg => LATER.filter(q => q[2] === leg).map(q => [q[3], fields[q[0]] || '']), tipOf = leg => card(collections().knowledge.find(x => x.id === LEG_TIP[leg]));
+  if (n < LATER.length) {
+    const q = LATER[n], leg = q[2], ask = question(q);
+    if (n && LATER[n - 1][2] === leg) return out(leg, q[1], ask);
+    if (leg === 1) {
+      // Việc của trợ lý ở chặng này: tìm xem đã có ai làm gần giống chưa, trong Bảng vàng và trong các bài toán đang mở khác.
+      const lib = collections(), ask2 = story + '. ' + d.solution, near = [...top(lib.heritage, ask2, 1, true), ...top(lib.challenges, ask2, 2).filter(c => c.id !== d.challenge).slice(0, 1)], no = x => ' [' + (near.indexOf(x) + 1) + ']';
+      const seen = near.length ? 'Mình tìm thấy ' + near.map(x => (x.kind === 'heritage' ? 'trên Bảng vàng ' : 'trong các bài toán đang mở ') + quote(x) + no(x)).join(', và ') + '. Bạn mở ra xem người ta làm thế nào, rồi mình nói tiếp.' : (d.challenge ? 'Ngoài bài toán bạn đang gắn, mình' : 'Mình') + ' tìm trên Bảng vàng và trong các bài toán đang mở rồi, chưa thấy ai làm gần giống chuyện của bạn, nên chưa có gì thêm để bạn so.';
+      return out(leg, q[1], {steps: ['Tìm trên Bảng vàng xem đã có ai làm gần giống chưa', 'Tìm trong các bài toán đang mở'], sources: near.map(card), tip: tipOf(leg), text: 'Được, mình đi cùng bạn. Trước hết mình xem đã có ai làm gần giống chưa. ' + seen + ' ' + ask.text, choices: ask.choices});
+    }
+    if (leg === 2) return out(leg, q[1], {steps: ['Ghi lại phần tìm hiểu'], summary: {title: 'Phần tìm hiểu của bạn', rows: rowsOf(1)}, tip: tipOf(leg), text: 'Mình ghi lại phần tìm hiểu ở trên rồi. Giờ mình với bạn lên kế hoạch nhé. ' + ask.text, choices: ask.choices});
+    return out(leg, q[1], {steps: ['Xếp câu trả lời của bạn thành kế hoạch ngắn'], summary: {title: 'Kế hoạch ngắn của bạn', rows: rowsOf(2)}, text: 'Đây là kế hoạch ngắn, toàn bằng lời của bạn; mình không thêm con số, ngày tháng hay tên ai vào. Giờ tới phần làm thử. ' + ask.text, choices: ask.choices});
+  }
+  // Chặng cuối: gom thành hồ sơ, so với những ô cổng cần để gửi. Thiếu ô nào thì hỏi lại nếu người dùng muốn.
+  const extra = answers.slice(LATER.length), need = () => REQUIRED.filter(k => !fields[k]), gaps = need(), fill = extra.indexOf(FILL); let tail = extra;
+  if (gaps.length && fill >= 0) {
+    const more = extra.slice(fill + 1);
+    if (more.length < gaps.length) { const q = LATER.find(x => x[0] === gaps[more.length]), ask = question(q); return out(4, 3, {...ask, text: (more.length ? '' : 'Được, mình hỏi lại nhé. ') + ask.text}); }
+    gaps.forEach((k, i) => { fields[k] = value(more[i]); }); tail = more.slice(gaps.length);
+  }
+  const label = k => k === 'problem' ? 'Chuyện gì đang xảy ra' : k === 'solution' ? 'Bạn muốn thử gì' : LATER.find(q => q[0] === k)[3], missing = need().map(k => lower(label(k)));
+  if (tail.length) return out(4, 3, {text: 'Hồ sơ ở trên vẫn còn nguyên. Bạn bấm “Mở hồ sơ để xem lại và gửi”, hoặc bấm “Làm lại” để kể chuyện khác.' + (missing.length ? ' Còn thiếu ' + missing.join(', ') + '; bấm “' + FILL + '” nếu bạn muốn trả lời luôn.' : ''), choices: missing.length ? [FILL] : []});
+  const rows = [['Tên ý tưởng', fields.title], ...(d.rows || [['Chuyện gì đang xảy ra', d.problem], ['Ai hay gặp', d.users], ['Bạn muốn thử gì', d.solution]]), ...(d.challengeTitle ? [['Gắn với bài toán', d.challengeTitle]] : []), ...[1, 2, 3].flatMap(rowsOf)];
+  return out(4, 3, {steps: ['Gom mọi câu trả lời thành một hồ sơ', 'So với những mục cổng cần để gửi'], choices: missing.length ? [FILL] : [],
+    dossier: {title: fields.title, fresh: !!d.fresh, rows, missing, note: 'Chưa có gì được gửi đi. Bạn mở hồ sơ, đọc lại rồi tự bấm “Gửi hồ sơ” ở đó.'},
+    text: missing.length ? 'Hồ sơ của bạn ở dưới đây, toàn bằng lời của bạn. Để gửi được thì còn thiếu ' + missing.join(', ') + '. Bạn trả lời nốt bây giờ, hoặc mở hồ sơ rồi viết thêm ở đó cũng được. Mình chưa gửi gì đi cả.' : 'Hồ sơ của bạn ở dưới đây, toàn bằng lời của bạn, và đã đủ các mục cần để gửi. Mình chưa gửi gì đi cả: bạn mở hồ sơ, đọc lại rồi tự bấm “Gửi hồ sơ” ở đó.'});
 }
 const scripted = {
   async reply(conversation, {name = '', ideas = 0} = {}) {
@@ -132,9 +184,11 @@ const scripted = {
     const saved = Number.isInteger(ideas) && ideas > 0 ? Math.min(ideas, 999) : 0, mine = saved ? 'Xem ý tưởng của tôi (' + saved + ')' : '';
     if (!every.length && saved) return {steps: [], sources: [], link: {text: mine, href: '/#ideas'}, text: hello + 'Bạn đang có ' + saved + ' ý tưởng đã lưu, muốn xem lại thì bấm “' + mine + '”. Còn nếu có chuyện mới quanh chỗ bạn ở, chỗ học hay chỗ làm mà bạn muốn nó khác đi thì bạn cứ kể, một hai câu là đủ.', choices: OPENERS};
     if (!every.length) return {steps: [], sources: [], text: hello + 'Quanh chỗ bạn ở, chỗ học hay chỗ làm, có chuyện gì bạn thấy bất tiện và muốn nó khác đi không? Bạn cứ kể như đang nói chuyện, một hai câu là đủ. Chuyện chưa có trong các bài toán đang mở cũng được, mình vẫn cùng bạn nghĩ tiếp.', choices: OPENERS};
-    const found = retrieve(every[0]), main = found.challenges[0], turn = every.indexOf(OTHER, 1);
-    if (!main || turn > 0) return fresh(turn > 0 ? [every[0], ...every.slice(turn + 1)] : every, turn > 0);
-    const said = every;
+    const found = retrieve(every[0]), main = found.challenges[0], turn = [1, 2].find(k => every[k] === OTHER) || 0;
+    // Chặng đầu (kể chuyện) cần đúng `need` câu; những câu sau đó thuộc các chặng sau.
+    const own = !main || turn > 0, all = turn > 0 ? [every[0], ...every.slice(turn + 1)] : every, need = own ? FRESH.length + 1 : 3, base = own ? fresh(all.slice(0, need), turn > 0) : matched(all.slice(0, need));
+    return base.draft ? later(base, all.slice(need)) : {...base, progress: {legs: LEGS, at: 0}};
+    function matched(said) {
     if (said.length === 1) {
       const sources = [...found.challenges, ...found.heritage, ...found.knowledge], no = d => ' [' + (sources.indexOf(d) + 1) + ']';
       let text = 'Mình tìm thấy ' + found.challenges.length + ' bài toán đang mở gần với chuyện bạn kể: ' + found.challenges.map(d => quote(d) + no(d)).join(' và ') + '.';
@@ -157,8 +211,8 @@ const scripted = {
       return {steps: ['Xem lại bài toán', 'Tìm chuyện gần giống trên Bảng vàng', 'Viết bản nháp'], sources: sources.map(card), text, choices: [], tip: card(read), // tip: gợi ý đọc thêm đặt sẵn theo kịch bản, không phải kết quả tra cứu
         draft: {title: titleOf(said[0]), problem: said[0], users: said[1], solution: said[2], challenge: main.id, challengeTitle: main.title}};
     }
-    return {steps: [], sources: [], text: KEPT, choices: []};
+    }
   }
 };
-return {reply: scripted.reply, retrieve, fold, KNOWLEDGE, KEYWORDS, OTHER};
+return {reply: scripted.reply, retrieve, fold, KNOWLEDGE, KEYWORDS, OTHER, CONTINUE, SKIP, FILL, LEGS, LATER, REQUIRED};
 })();
