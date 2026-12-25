@@ -1,4 +1,4 @@
-﻿# Work-Item Registry
+# Work-Item Registry
 
 **Purpose:** Cross-domain index of active work for products, services, commercial activity, delivery projects, software systems, finance, and operations. This is an index of work items, not a duplicate offering catalog or project record.
 
@@ -54,6 +54,10 @@ Keep recent completed work here for navigation, then retain its durable record i
 3. Use `related_ids` and the dependency table for work across domains. Do not force sales, partnerships, or service delivery under a product epic.
 4. On completion, update status in the owning document and record the change in the relevant changelog. Move the row to Recently completed work for navigation.
 5. Check links and ID uniqueness during routine documentation review.
+
+## Pre-scope research notes
+
+[RES-TASK-001](reviews/1p1ip-xu-nghe.md) · [Đề án Dấu ấn xứ Nghệ](../1-ideas/marketing/1p1ip-xu-nghe-dau-an-2027-2030.md) · [Thư ngỏ Word](../1-ideas/marketing/1p1ip-xu-nghe-thu-ngo-tai-tro.docx) · [Thư ngỏ PDF](../1-ideas/marketing/1p1ip-xu-nghe-thu-ngo-tai-tro.pdf) · [Triển khai sáng tạo](../1-ideas/marketing/1p1ip-xu-nghe-trien-khai-sang-tao.md) · [Insights and creative territories](../1-ideas/marketing/1p1ip-xu-nghe-insights-va-territories.md) · [Cái giỏ • motion draft](../1-ideas/marketing/1p1ip-xu-nghe-cai-gio-chuyen-dong-30s.mp4) · [Cái giỏ • 30-second internal animatic](../1-ideas/marketing/1p1ip-xu-nghe-cai-gio-30s.mp4) · [Creative review only](../1-ideas/marketing/1p1ip-xu-nghe-thu-y-tuong-sang-tao.pdf) · [Route C samples](../1-ideas/marketing/1p1ip-xu-nghe-lan-sau-gap-lai.pdf) · [11-page invitation and four appendix pages](../1-ideas/marketing/1p1ip-xu-nghe-doi-tac-chien-luoc.pdf) for review, 2026-12-25 · [1PERSON1IP Nghệ An creative strategy](../1-ideas/marketing/1p1ip-xu-nghe-chien-luoc.md) · In review, 2026-12-24 · Proposed owner role-marketing-expert. Three directions merged into one proposed direction, [Có tên, có người đáp](../1-ideas/marketing/1p1ip-xu-nghe-huong-hop-nhat.md), pending owner review. Owner's theme line developed on 2026-12-25 as [Khơi nguồn](../1-ideas/marketing/1p1ip-xu-nghe-khoi-nguon.md), also pending review. Direction the owner chose to explore on 2026-12-25, with a film outline: [Xứ Nghệ nuôi chữ](../1-ideas/marketing/1p1ip-xu-nghe-nuoi-chu.md). Programme-wide [communications plan](../1-ideas/marketing/1p1ip-xu-nghe-ke-hoach-truyen-thong.md) and draft [sponsorship prospectus](../1-ideas/marketing/1p1ip-xu-nghe-ho-so-tai-tro.docx) added on 2026-12-25, pending owner review. [Enterprise data track](../1-ideas/marketing/1p1ip-xu-nghe-doanh-nghiep-du-lieu.md) proposed separately. Earlier [plan](../1-ideas/marketing/1p1ip-xu-nghe.md) and [proposal](../1-ideas/marketing/1p1ip-xu-nghe-de-xuat-dong-hanh.docx) retained as reference only. [Co-funding supplement and integration decisions](../1-ideas/marketing/1p1ip-xu-nghe-duyet-dong-hanh.md) in review, 2026-12-25.
 
 ## Related documents
 
