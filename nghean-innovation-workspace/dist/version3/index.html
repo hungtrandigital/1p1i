@@ -37,24 +37,25 @@
     </div>
   </aside>
   <div class="man" id="man" hidden></div>
-  <section class="tro" id="tro" aria-labelledby="tro-ten">
+  <main class="tro" id="tro" aria-labelledby="tro-ten">
     <header class="tro-dau">
       <button type="button" class="tro-ben" id="mo-ben" aria-controls="ben" aria-expanded="false"><span aria-hidden="true">≡</span><span class="an">Mở danh sách chuyện</span></button>
       <h1 id="tro-ten">Chuyện mới</h1>
       <button type="button" class="luot" id="luot" aria-haspopup="dialog"></button>
     </header>
-    <div class="tro-phu" id="tro-phu" hidden><ol class="chang" id="chang" aria-label="Các chặng của cuộc trò chuyện" hidden></ol><button type="button" class="chu-nut" id="luu" hidden>Dừng ở đây và lưu lại</button></div>
+    <div class="tro-phu" id="tro-phu" hidden><ol class="chang" id="chang" aria-label="Các chặng của cuộc trò chuyện" hidden></ol><button type="button" class="chu-nut" id="luu" hidden>Dừng ở đây, viết tiếp trong hồ sơ</button></div>
     <div class="loi-khung" id="loi-khung" role="log" aria-live="polite" aria-label="Cuộc trò chuyện với trợ lý" tabindex="0"><ol class="loi" id="loi"></ol></div>
     <div class="tro-duoi">
       <div class="goi-y" id="goi-y" role="group" aria-label="Gợi ý trả lời"></div>
       <button type="button" class="ghi" id="ghi" hidden>＋ Ghi ý khác để dành</button>
       <form class="tro-nhap ghi-nhap" id="ghi-form" hidden><label class="an" for="ghi-o">Ý bạn muốn để dành</label><input id="ghi-o" maxlength="120" autocomplete="off" placeholder="Ghi một dòng, lúc khác kể sau"><button class="nut nut-vien" type="submit">Ghi lại</button><button class="chu-nut" type="button" id="ghi-thoi">Thôi</button></form>
+      <p class="chua-luu" id="chua-luu" role="status" hidden>Máy này chưa lưu được chuyện của bạn, đóng trang là mất. Bạn thử tắt chế độ ẩn danh hoặc dùng trình duyệt khác nhé.</p>
       <form class="tro-nhap" id="tro-form"><label class="an" for="tro-o">Câu trả lời của bạn</label><input id="tro-o" maxlength="300" autocomplete="off" placeholder="Viết câu trả lời của bạn"><button class="nut nut-cham" type="submit">Gửi</button></form>
-      <div class="the-duoi" id="nghi" hidden><p id="nghi-loi"></p><div class="nhap-viec"><button type="button" class="chinh" id="nghi-viet">Tự viết tiếp</button><button type="button" id="nghi-them">Thêm lượt</button></div></div>
+      <div class="the-duoi" id="nghi" hidden><p id="nghi-loi"></p><div class="nhap-viec"><button type="button" class="chinh" id="nghi-viet">Mở hồ sơ, tự viết tiếp</button><button type="button" id="nghi-them">Thêm lượt</button></div></div>
       <div class="the-duoi" id="dong" hidden><p id="dong-loi"></p><div class="nhap-viec"><button type="button" class="chinh" id="dong-mo">Mở hồ sơ</button><button type="button" id="dong-moi">＋ Chuyện mới</button></div></div>
       <p class="tro-ghi">Bản minh họa: trợ lý trả lời theo kịch bản và tra trong dữ liệu mẫu của trang, chưa nối mô hình AI; lượt hỏi và nạp thêm lượt cũng là minh họa.</p>
     </div>
-  </section>
+  </main>
   <div class="to" id="to" role="dialog" aria-modal="true" aria-labelledby="to-ten" hidden>
     <h2 id="to-ten">Thêm lượt</h2>
     <p>Lượt miễn phí do nhà tài trợ của chương trình hỗ trợ. Lưu và gửi hồ sơ không tốn lượt.</p>
@@ -73,7 +74,7 @@
   </div>
   <div class="khung" id="tro-ly">
     <noscript><h2>Trợ lý cần JavaScript</h2><p class="khung-loi">Trình duyệt đang tắt JavaScript nên chưa trò chuyện được. Bạn vẫn có thể <a href="/#register">đăng ký</a>, <a href="/#login">đăng nhập</a> và <a href="/#challenges">xem các bài toán</a>.</p></noscript>
-    <p class="khung-cho" id="cho" role="status" hidden>Đang kiểm tra phiên đăng nhập…</p>
+    <p class="khung-cho" id="cho" role="status" hidden>Đang xem bạn đã đăng nhập chưa…</p>
     <section id="ky" aria-labelledby="ky-ten" hidden>
       <h2 id="ky-ten">Đăng ký để bắt đầu</h2>
       <p class="khung-loi">Chỉ cần tên, email và mật khẩu. Số điện thoại chỉ hỏi khi bạn gửi hồ sơ.</p>

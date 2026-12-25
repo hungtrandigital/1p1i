@@ -144,11 +144,14 @@ if (fine && motion) $$('.hut').forEach(b => {
 
   /* Sau khi đăng nhập: thanh bên giữ các chuyện đã kể và ý để dành; mỗi chuyện là một cuộc trò chuyện về một ý tưởng.
      Chữ người dùng gõ và chữ lấy từ dữ liệu đều đưa vào trang bằng textContent. */
-  let conversation = [], who = '', guest = false, busy = false, round = 0, carry = null, live = [], talks = null, allow = null, current = '', sent = new Set(), closed = false;
+  let conversation = [], who = '', guest = false, mineId = '', busy = false, handing = false, round = 0, carry = null, live = [], talks = null, allow = null, current = '', sent = new Set(), sentKnown = false, closed = false;
   const legs = $('#chang'), stop = $('#luu'), sub = $('#tro-phu'), heading = $('#tro-ten'), main = $('#tro'), noteChip = $('#ghi'), noteForm = $('#ghi-form'), noteBox = $('#ghi-o'), rest = $('#nghi'), done = $('#dong');
   const scroller = $('#loi-khung'), bottom = () => { scroller.scrollTop = scroller.scrollHeight; };
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; // bấm gợi ý trên điện thoại thì không gọi bàn phím lên lại
   const now = () => Date.now(), talk = () => talks && current ? talks.get(current) : null;
+  // Kho ghi không được (máy đầy, chế độ ẩn danh): nói rõ một dòng, và không câu nào trên trang được bảo là "đã lưu".
+  const kept = () => talks.ok() && allow.ok(), showKept = () => { $('#chua-luu').hidden = kept(); };
+  const capLine = () => 'Bạn đang có ' + V3Store.TALKS + ' chuyện, mình chưa mở thêm được. Bạn cất bớt rồi xoá hẳn một chuyện đã cất, sau đó kể chuyện mới nhé.';
   const STATUS = ['Đang kể', 'Đang tìm hiểu thêm', 'Đang lên kế hoạch', 'Đang làm thử', 'Sắp gửi được'];
   const statusOf = t => t.ideaId ? sent.has(t.ideaId) ? 'Đã gửi' : 'Đã mở trong hồ sơ' : STATUS[t.at];
   const tell = text => { const item = el('li', 'may-noi'); item.append(el('p', '', text)); log.append(item); bottom(); }; // lời của trang, không phải một lượt của kịch bản
@@ -161,7 +164,8 @@ if (fine && motion) $$('.hut').forEach(b => {
     $('#luot').replaceChildren(el('span', '', short), el('span', 'luot-gio', text.slice(short.length))); $('#luot').setAttribute('aria-label', text + '. Thêm lượt'); // màn hẹp chỉ hiện số lượt, giờ có lại nằm ở thanh bên
     // Hết lượt: không chặn bằng hộp thoại. Ô nhập nhường chỗ cho một thẻ nói rõ mấy giờ có lại và hai lối đi tiếp.
     const out = s.left === 0 && !closed && !busy; rest.hidden = !out;
-    if (out) $('#nghi-loi').textContent = 'Mình nghỉ đến ' + V3Allowance.clock(s.back) + ' rồi giúp tiếp. Bạn vẫn tự viết tiếp được.';
+    if (out) $('#nghi-loi').textContent = 'Mình nghỉ đến ' + V3Allowance.clock(s.back) + ' rồi giúp tiếp, lúc đó bạn quay lại kể tiếp ở đây. Muốn viết ngay thì mở hồ sơ ra tự viết; khi đó chuyện này dừng ở đây, mình không hỏi tiếp nữa.';
+    showKept();
     ask.hidden = chips.hidden = out || closed; noteChip.hidden = out || closed || !current || !noteForm.hidden;
     if (wake) clearTimeout(wake); wake = null;
     if (s.back) { wake = setTimeout(showAllowance, Math.min(Math.max(s.back - now(), 0) + 1000, 2 ** 31 - 1)); if (wake && wake.unref) wake.unref(); }
@@ -169,9 +173,11 @@ if (fine && motion) $$('.hut').forEach(b => {
   }
   /* Thêm lượt: ba mức, bấm là có ngay. Không có bước trả tiền nào, và tờ này nói rõ như vậy. */
   const sheet = $('#to'), veil = $('#man'); let sheetFrom = null;
-  $('#to-muc').replaceChildren(...V3Allowance.TIERS.map((t, k) => { const li = el('li'), b = el('button', '', t.price + ' · thêm ' + t.turns + ' lượt'); b.type = 'button'; b.addEventListener('click', () => { const n = allow.topUp(k); closeSheet(); showAllowance(); if (n) tell('Đã thêm ' + n + ' lượt. Mình giúp tiếp nhé.'); }); li.append(b); return li; }));
-  function openSheet(from) { closeSide(false); sheetFrom = from; sheet.hidden = veil.hidden = false; $('#to-dong').focus(); }
-  function closeSheet() { if (sheet.hidden) return; sheet.hidden = true; veil.hidden = !side.classList.contains('mo'); if (sheetFrom) sheetFrom.focus(); sheetFrom = null; }
+  $('#to-muc').replaceChildren(...V3Allowance.TIERS.map((t, k) => { const li = el('li'), b = el('button', '', t.price + ' · thêm ' + t.turns + ' lượt'); b.type = 'button'; b.addEventListener('click', () => { const n = allow.topUp(k); showAllowance(); closeSheet(); if (n) tell('Đã thêm ' + n + ' lượt. Mình giúp tiếp nhé.'); }); li.append(b); return li; }));
+  // Tờ đóng lại: con trỏ về nút đã mở nó nếu nút đó còn thấy và còn bấm được, không thì về ô nhập hoặc dòng lượt.
+  const usable = e => e && !e.hidden && !(e.closest && e.closest('[hidden],[inert]'));
+  function openSheet(from) { closeSide(false); sheetFrom = from; sheet.hidden = veil.hidden = false; main.inert = side.inert = true; $('#to-dong').focus(); }
+  function closeSheet() { if (sheet.hidden) return; sheet.hidden = true; main.inert = false; side.inert = !!(narrow && narrow.matches); veil.hidden = true; const back = [sheetFrom, box, $('#luot')].find(usable); if (back) back.focus(); sheetFrom = null; }
   for (const id of ['#luot', '#ben-luot', '#nghi-them']) $(id).addEventListener('click', () => openSheet($(id)));
   $('#to-dong').addEventListener('click', closeSheet);
   // Tờ đang mở thì phím Tab đi vòng trong tờ, không lọt xuống phần bị che.
@@ -179,12 +185,18 @@ if (fine && motion) $$('.hut').forEach(b => {
 
   /* ----- Chuyển sang cổng. Mỗi chuyện có một mã ý tưởng riêng: lần đầu cổng tạo ý tưởng với mã đó, những lần sau chỉ mở lại đúng ý tưởng ấy. ----- */
   const firstDraft = t => ({title: t.title.replace(/…$/, ''), problem: t.said[0], stage: 0}); // chưa tới thẻ bản nháp mà đã muốn tự viết: mang theo câu đầu
-  function handOff(payload, button) {
-    const t = talk(); if (!t) return;
-    const id = talks.idea(t.id), sending = {...payload, id};
-    if (button) button.disabled = true;
-    try { sessionStorage.setItem(HANDOFF_KEY, JSON.stringify(sending)); } catch (e) { if (button) button.disabled = false; return tell('Trình duyệt đang chặn lưu tạm nên chưa mở được hồ sơ. Bạn thử lại bằng trình duyệt khác nhé.'); }
-    location.href = ROUTES[sending.stage] || ROUTES[0];
+  async function handOff(payload, button) {
+    const t = talk(); if (!t || handing) return;
+    handing = true; if (button) button.disabled = true;
+    try {
+      // Tab này có thể đã bị tab khác đăng nhập sang tài khoản khác: hỏi lại máy chủ, sai người thì tải lại chứ không đưa chuyện của người này cho người kia. Mất mạng thì cứ đi tiếp, cổng tự kiểm lần nữa.
+      let me; try { me = await api('GET', '/me'); } catch (e) { me = undefined; }
+      if (me && (me.user?.id ?? '') !== mineId) return location.reload();
+      const id = t.ideaId || V3Store.newId(), sending = {...payload, id};
+      try { sessionStorage.setItem(HANDOFF_KEY, JSON.stringify(sending)); } catch (e) { if (button) button.disabled = false; return tell('Trình duyệt đang chặn lưu tạm nên chưa mở được hồ sơ. Chuyện này vẫn mở, bạn kể tiếp được; muốn mở hồ sơ thì thử lại bằng trình duyệt khác nhé.'); }
+      if (!t.ideaId) talks.setIdea(t.id, id); // chỉ ghi nhớ mã khi bản chuyển đã nằm trong kho tạm
+      location.href = ROUTES[sending.stage] || ROUTES[0];
+    } finally { handing = false; }
   }
   function draftCard(d) {
     const card = el('div', 'nhap'), list = el('dl'), actions = el('div', 'nhap-viec'), keep = el('button', 'chinh', 'Mở bản nháp để viết tiếp'), other = el('p', 'nhap-khac', 'Bạn đã có sẵn tài liệu viết về sáng kiến, không cần bản nháp này? '), send = el('a', '', 'Nộp hồ sơ có sẵn');
@@ -193,7 +205,7 @@ if (fine && motion) $$('.hut').forEach(b => {
     for (const [name, value] of d.rows || [['Chuyện gì đang xảy ra', d.problem], ['Ai hay gặp', d.users], ['Bạn muốn thử gì', d.solution], ['Gắn với bài toán', d.challengeTitle || 'Ý tưởng tự do']]) list.append(el('dt', '', name), el('dd', '', value));
     keep.type = 'button'; send.href = '/#submit';
     // Khi đã sang các chặng sau, nút này mang theo mọi thứ đã có và mở đúng bước đang làm, không bỏ rơi câu trả lời nào.
-    keep.addEventListener('click', () => handOff(carry && carry.stage > 0 ? carry : {title: d.title, problem: d.problem, users: d.users, solution: d.solution, challenge: d.challenge, stage: 0}, keep));
+    keep.addEventListener('click', () => busy ? undefined : handOff(carry && carry.stage > 0 ? carry : {title: d.title, problem: d.problem, users: d.users, solution: d.solution, challenge: d.challenge, stage: 0}, keep));
     other.append(send); actions.append(keep); card.append(list, actions, other); return card;
   }
   const rowsInto = (list, rows) => { for (const [name, value] of rows) { const dd = el('dd', value ? '' : 'trong', value || EMPTY); list.append(el('dt', '', name), dd); } };
@@ -205,7 +217,7 @@ if (fine && motion) $$('.hut').forEach(b => {
     if (d.fresh) card.append(el('p', 'nhap-moi', 'Chuyện do chính bạn nêu'));
     card.append(el('h3', '', d.title)); rowsInto(list, d.rows.slice(1));
     const check = d.missing.length ? el('p', 'nhap-thieu', 'Để gửi được thì còn thiếu: ' + d.missing.join(', ') + '.') : el('p', 'nhap-thieu nhap-du', 'Đã đủ các mục cần để gửi.');
-    open.type = 'button'; open.addEventListener('click', () => handOff(payload, open));
+    open.type = 'button'; open.addEventListener('click', () => busy ? undefined : handOff(payload, open));
     live = [open]; actions.append(open); card.append(list, check, el('p', 'nhap-chua', d.note), actions); return card;
   }
   /* Dòng tiến độ và nút dừng: carry là mọi thứ đã có tới lúc này, nên dừng ở đâu cũng mang theo đủ. */
@@ -216,7 +228,7 @@ if (fine && motion) $$('.hut').forEach(b => {
     legs.replaceChildren(...p.legs.map((name, k) => { const li = el('li', k < p.at ? 'qua' : k === p.at ? 'day' : '', name); if (k === p.at) li.setAttribute('aria-current', 'step'); if (k < p.at) li.append(el('span', 'an', ' (đã xong)')); return li; }));
     if (current && started) talks.leg(current, p.at);
   }
-  stop.addEventListener('click', () => { if (carry && !busy) handOff(carry, stop); });
+  stop.addEventListener('click', () => { if (carry && !busy) return handOff(carry, stop); });
   async function answer(reply, mine = round, quiet = false) {
     const item = el('li', 'may-noi'); log.append(item);
     if (reply.steps.length) {
@@ -243,18 +255,19 @@ if (fine && motion) $$('.hut').forEach(b => {
     conversation.push({role: 'assistant', text: reply.text}); const item = await answer(reply, mine);
     if (mine !== round) return;
     // Còn ít lượt thì báo trước một câu; hết thì lượt đang dở vẫn trả lời xong rồi mới nghỉ.
-    if (current && allow.look(now()).left === V3Allowance.LOW) { item.append(el('p', 'doc-them', 'Mình sắp hết lượt giúp. Chuyện của bạn đã lưu cả rồi, không mất gì.')); bottom(); }
+    if (current && allow.look(now()).left === V3Allowance.LOW) { item.append(el('p', 'doc-them', kept() ? 'Mình sắp hết lượt giúp. Chuyện của bạn đã lưu cả rồi, không mất gì.' : 'Mình sắp hết lượt giúp.')); bottom(); }
     ready(true); showAllowance(); renderSide();
   }
   function say(text, chip) {
-    text = String(text).replace(/\s+/g, ' ').trim().slice(0, MAX); if (!text || busy || closed) return;
+    text = V3Store.clean(String(text), MAX); if (!text || busy || closed) return; // dòng chỉ có ký tự lạ thì coi như chưa viết gì, không tốn lượt
     const t = talk();
-    if (!t && talks.full()) return tell('Bạn đang có ' + V3Store.TALKS + ' chuyện, mình chưa mở thêm được. Bạn cất bớt rồi xoá hẳn một chuyện đã cất, sau đó kể chuyện mới nhé.');
-    if (t && t.said.length >= V3Store.LINES) return tell('Chuyện này dài quá rồi, mình không ghi thêm được. Bạn bấm “Dừng ở đây và lưu lại”, hoặc mở chuyện mới nhé.');
+    if (!t && talks.full()) return tell(capLine());
+    if (t && t.said.length >= V3Store.LINES) return tell('Chuyện này dài quá rồi, mình không ghi thêm được. Bạn bấm “Dừng ở đây, viết tiếp trong hồ sơ”, hoặc mở chuyện mới nhé.');
     if (!allow.spend(now())) return showAllowance();
     if (t) talks.say(t.id, text, now()); else { current = talks.start(text, now()).id; remember(); heading.textContent = talk().title; }
     conversation.push({role: 'user', text}); log.append(el('li', 'ban', text)); main.classList.remove('chao'); chips.replaceChildren(); box.value = ''; bottom(); if (!(chip && touch)) box.focus({preventScroll: true});
-    showAllowance(); renderSide(); turn();
+    ready(false); // bận trước khi vẽ lại: lượt cuối cùng phải trả lời xong rồi thẻ nghỉ mới hiện và mới bấm được
+    showAllowance(); renderSide(); return turn();
   }
   ask.addEventListener('submit', e => { e.preventDefault(); say(box.value); });
 
@@ -265,14 +278,14 @@ if (fine && motion) $$('.hut').forEach(b => {
   function fresh(focus) { clear(); current = ''; remember(); heading.textContent = 'Chuyện mới'; main.classList.add('chao'); renderSide(); showAllowance(); if (focus) box.focus({preventScroll: true}); return turn(); }
   async function show(id, focus) {
     const t = talks.get(id); if (!t) return fresh(focus);
-    clear(); notice.hidden = true; undo = null; const mine = round; current = id; remember(); heading.textContent = t.title; main.classList.remove('chao'); closed = !!t.ideaId; renderSide(); ready(false); showAllowance(); log.setAttribute('aria-busy', 'true');
+    clear(); notice.hidden = true; undo = null; const mine = round; current = id; remember(); heading.textContent = t.title; main.classList.remove('chao'); closed = !!t.ideaId; renderSide(); ready(false); showAllowance(); log.setAttribute('aria-busy', 'true'); scroller.setAttribute('aria-live', 'off'); // dựng lại chuyện cũ: không đọc lại từng lời
     try {
       for (const text of [null, ...t.said]) {
         if (text !== null) { conversation.push({role: 'user', text}); log.append(el('li', 'ban', text)); }
         const reply = await assistant.reply(conversation, {name: who, demo: guest}); if (mine !== round) return;
-        conversation.push({role: 'assistant', text: reply.text}); await answer(reply, mine, true);
+        conversation.push({role: 'assistant', text: reply.text}); await answer(reply, mine, true); if (mine !== round) return;
       }
-    } catch (e) { if (mine === round) tell('Mình chưa dựng lại được chuyện này. Bạn tải lại trang thử nhé.'); } finally { if (mine === round) log.setAttribute('aria-busy', 'false'); }
+    } catch (e) { if (mine === round) tell('Mình chưa dựng lại được chuyện này. Bạn tải lại trang thử nhé.'); } finally { if (mine === round) { log.setAttribute('aria-busy', 'false'); scroller.setAttribute('aria-live', 'polite'); } }
     if (mine !== round) return;
     ready(true);
     if (closed) { // đã có trong hồ sơ: chuyện vẫn còn để xem lại, viết tiếp thì ở cổng
@@ -281,9 +294,9 @@ if (fine && motion) $$('.hut').forEach(b => {
     }
     showAllowance(); bottom(); if (focus) (closed ? $('#dong-mo') : box).focus({preventScroll: true});
   }
-  $('#dong-mo').addEventListener('click', () => { const t = talk(); if (t) handOff(carry || firstDraft(t), null); });
+  $('#dong-mo').addEventListener('click', () => { const t = talk(); if (t && !busy) return handOff(carry || firstDraft(t), $('#dong-mo')).then(() => { $('#dong-mo').disabled = false; }); });
   $('#dong-moi').addEventListener('click', () => fresh(true));
-  $('#nghi-viet').addEventListener('click', () => { const t = talk(); if (t) handOff(carry || firstDraft(t), null); else location.href = ROUTES[0]; });
+  $('#nghi-viet').addEventListener('click', () => { if (busy) return; const t = talk(); if (t) return handOff(carry || firstDraft(t), $('#nghi-viet')).then(() => { $('#nghi-viet').disabled = false; }); location.href = ROUTES[0]; });
   $('#moi').addEventListener('click', () => { closeSide(false); fresh(true); });
   // Trang được trình duyệt giữ nguyên khi bấm Quay lại từ cổng: dựng lại để chuyện vừa mở trong hồ sơ hiện đúng tình trạng.
   if (typeof addEventListener === 'function') addEventListener('pageshow', e => { if (e.persisted && talks && current) { loadSent().then(() => show(current, false)); } });
@@ -293,23 +306,25 @@ if (fine && motion) $$('.hut').forEach(b => {
   const closeNote = focus => { noteForm.hidden = true; showAllowance(); if (focus) box.focus({preventScroll: true}); };
   $('#ghi-thoi').addEventListener('click', () => closeNote(true));
   noteForm.addEventListener('submit', e => {
-    e.preventDefault(); const text = noteBox.value.replace(/\s+/g, ' ').trim(); if (!text) return noteBox.focus({preventScroll: true});
-    const t = talk(), kept = talks.addNote(text);
-    tell(kept ? 'Ghi rồi. Mình quay lại chuyện “' + (t ? t.title : 'đang kể') + '” nhé.' : 'Bạn đã có ' + V3Store.NOTES + ' ý để dành rồi, mình chưa ghi thêm được. Bạn bấm vào một ý ở thanh bên để kể, rồi ghi ý mới nhé.');
+    e.preventDefault(); const text = V3Store.clean(noteBox.value, V3Store.NOTE); if (!text) return noteBox.focus({preventScroll: true});
+    const t = talk(), added = talks.addNote(text);
+    const name = t ? t.title : 'đang kể';
+    tell(added && kept() ? 'Ghi rồi. Mình quay lại chuyện “' + name + '” nhé.' : added ? 'Mình nhớ ý này trong lúc trang còn mở, nhưng máy này chưa lưu được. Mình quay lại chuyện “' + name + '” nhé.' : 'Bạn đã có ' + V3Store.NOTES + ' ý để dành rồi, mình chưa ghi thêm được. Bạn bấm vào một ý ở thanh bên để kể, rồi ghi ý mới nhé.');
     closeNote(true); renderSide();
   });
 
   /* ----- Thanh bên ----- */
   const side = $('#ben'), opener = $('#mo-ben'), notice = $('#bao'); let undo = null, noticeTimer = null;
   const narrow = typeof matchMedia === 'function' ? matchMedia('(max-width:899px)') : null;
-  function openSide() { side.classList.add('mo'); side.inert = false; veil.hidden = false; opener.setAttribute('aria-expanded', 'true'); $('#moi').focus(); }
-  function closeSide(focus) { if (!side.classList.contains('mo')) return; side.classList.remove('mo'); side.inert = !!(narrow && narrow.matches); veil.hidden = sheet.hidden; opener.setAttribute('aria-expanded', 'false'); if (focus) opener.focus(); }
+  function openSide() { side.classList.add('mo'); side.inert = false; main.inert = true; veil.hidden = false; opener.setAttribute('aria-expanded', 'true'); $('#moi').focus(); }
+  function closeSide(focus) { if (!side.classList.contains('mo')) return; side.classList.remove('mo'); side.inert = !!(narrow && narrow.matches); main.inert = !sheet.hidden; veil.hidden = sheet.hidden; opener.setAttribute('aria-expanded', 'false'); if (focus) opener.focus(); }
   opener.addEventListener('click', () => side.classList.contains('mo') ? closeSide(true) : openSide());
   veil.addEventListener('click', () => { closeSheet(); closeSide(true); });
   document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!sheet.hidden) closeSheet(); else closeSide(true); });
-  if (narrow) { const fit = () => { if (!narrow.matches && side.classList.contains('mo')) { side.classList.remove('mo'); veil.hidden = sheet.hidden; opener.setAttribute('aria-expanded', 'false'); } if (!side.classList.contains('mo')) side.inert = narrow.matches; }; fit(); narrow.addEventListener('change', fit); addEventListener('resize', fit); }
+  if (narrow) { const fit = () => { if (!narrow.matches && side.classList.contains('mo')) { side.classList.remove('mo'); main.inert = !sheet.hidden; veil.hidden = sheet.hidden; opener.setAttribute('aria-expanded', 'false'); } if (!side.classList.contains('mo') && sheet.hidden) side.inert = narrow.matches; }; fit(); narrow.addEventListener('change', fit); addEventListener('resize', fit); }
   function notify(text, back) { undo = back; $('#bao-loi').textContent = text; $('#bao-lai').hidden = !back; notice.hidden = false; if (noticeTimer) clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { notice.hidden = true; undo = null; }, 12000); if (noticeTimer && noticeTimer.unref) noticeTimer.unref(); }
   $('#bao-lai').addEventListener('click', () => { const back = undo; undo = null; notice.hidden = true; if (back) back(); });
+  let parts = new Map(); // mã chuyện → các nút của dòng đó, để vẽ lại mà không làm mất chỗ con trỏ và thực đơn đang mở
   function row(t) {
     const li = el('li'), pick = el('button', 'ben-chuyen'), more = el('button', 'ben-them'), acts = el('div', 'ben-viec');
     pick.type = more.type = 'button'; pick.append(el('b', '', t.title), el('small', '', statusOf(t))); if (t.id === current) pick.setAttribute('aria-current', 'true');
@@ -317,35 +332,53 @@ if (fine && motion) $$('.hut').forEach(b => {
     more.append(el('span', '', '⋯'), el('span', 'an', 'Việc khác với chuyện “' + t.title + '”')); more.children[0].setAttribute('aria-hidden', 'true'); more.setAttribute('aria-expanded', 'false'); acts.hidden = true;
     more.addEventListener('click', () => { acts.hidden = !acts.hidden; more.setAttribute('aria-expanded', String(!acts.hidden)); });
     const act = (label, run) => { const b = el('button', '', label); b.type = 'button'; b.addEventListener('click', run); acts.append(b); };
-    if (!t.away) act('Cất đi', () => { talks.putAway(t.id, true); if (current === t.id) fresh(false); else renderSide(); notify('Đã cất “' + t.title + '”.', () => { talks.putAway(t.id, false); renderSide(); }); });
+    if (!t.away) act('Cất đi', () => { talks.putAway(t.id, true); if (current === t.id) fresh(false); else renderSide(); notify('Đã cất “' + t.title + '”.', () => { talks.putAway(t.id, false); renderSide(); }); $('#moi').focus(); });
     else {
       act('Mở lại', () => { talks.putAway(t.id, false); closeSide(false); show(t.id, true); });
-      // Chuyện có hồ sơ đã gửi thì giữ lại, chỉ cất được chứ không xoá.
-      if (!sent.has(t.ideaId)) act('Xoá hẳn', () => { if (!confirm('Xoá hẳn chuyện “' + t.title + '”? Xoá rồi không lấy lại được.' + (t.ideaId ? ' Ý tưởng đã mở trong hồ sơ thì vẫn còn ở đó.' : ''))) return; if (talks.remove(t.id, sent.has(t.ideaId))) { if (current === t.id) fresh(false); else renderSide(); notify('Đã xoá “' + t.title + '”.', null); } });
+      // Chuyện có hồ sơ đã gửi thì giữ lại, chỉ cất được chứ không xoá. Chưa tra được hồ sơ nào đã gửi (mất mạng) thì mọi chuyện đã có hồ sơ đều chưa xoá được.
+      if (!(t.ideaId && (!sentKnown || sent.has(t.ideaId)))) act('Xoá hẳn', () => { if (!confirm('Xoá hẳn chuyện “' + t.title + '”? Xoá rồi không lấy lại được.' + (t.ideaId ? ' Ý tưởng đã mở trong hồ sơ thì vẫn còn ở đó.' : ''))) return; if (talks.remove(t.id, !!t.ideaId && (!sentKnown || sent.has(t.ideaId)))) { if (current === t.id) fresh(false); else renderSide(); notify('Đã xoá “' + t.title + '”.', null); $('#moi').focus(); } });
     }
-    li.append(pick, more, acts); return li;
+    li.append(pick, more, acts); parts.set(t.id, {pick, more, acts}); return li;
   }
   function renderSide() {
     if (!talks) return;
+    const at = document.activeElement, was = [...parts].map(([id, p]) => ({id, open: !p.acts.hidden, focus: at && at === p.pick ? 'pick' : at && at === p.more ? 'more' : ''})); parts = new Map();
     const open = talks.list(), away = talks.away(), notes = talks.notes();
     $('#ds').replaceChildren(...open.map(row)); $('#ds-trong').hidden = open.length > 0;
     $('#cat-ds').replaceChildren(...away.map(row)); $('#cat').hidden = !away.length; $('#cat-so').textContent = away.length ? '(' + away.length + ')' : '';
+    for (const w of was) { const p = parts.get(w.id); if (!p) continue; if (w.open) { p.acts.hidden = false; p.more.setAttribute('aria-expanded', 'true'); } if (w.focus) p[w.focus].focus({preventScroll: true}); }
     $('#de-danh-trong').hidden = notes.length > 0;
     $('#de-danh').replaceChildren(...notes.map((text, k) => { const li = el('li'), b = el('button', '', text); b.type = 'button'; b.append(el('span', 'an', ' (bấm để kể chuyện này)'));
-      // Bấm vào một ý: mở chuyện mới với đúng dòng đó là câu đầu, rồi bỏ ý khỏi danh sách. Hết lượt thì ý vẫn nằm đó.
-      b.addEventListener('click', async () => { if (busy) return; closeSide(false); const mine = round + 1; await fresh(false); if (mine !== round || allow.look(now()).left === 0 || talks.full()) return; const line = talks.takeNote(k); if (line) say(line); });
+      // Bấm vào một ý: mở chuyện mới với đúng dòng đó là câu đầu, rồi bỏ ý khỏi danh sách. Hết lượt hay đã đủ số chuyện thì ý vẫn nằm đó.
+      b.addEventListener('click', async () => { if (busy) return; closeSide(false); const mine = round + 1; await fresh(false); if (mine !== round || allow.look(now()).left === 0) return; if (talks.full()) return tell(capLine()); const line = talks.notes()[k] === text ? talks.takeNote(k) : ''; if (line) say(line); });
       li.append(b); return li; }));
+    showKept();
   }
 
   /* Chỉ đọc, không ghi: ý tưởng nào của tài khoản đã gửi đi, để ghi "Đã gửi" bên cạnh chuyện. Tài khoản thường: bản lưu trên máy chủ. Tài khoản xem thử dùng chung nên cổng để nháp trên máy này (STATE_KEY trong account.js). */
   async function loadSent() {
-    try { const s = guest ? JSON.parse(localStorage.getItem('innovationworks-na-v1') || 'null') : (await api('GET', '/state')).state; sent = new Set((Array.isArray(s?.ideas) ? s.ideas : []).filter(i => i && typeof i === 'object' && typeof i.id === 'string' && i.submitted).map(i => i.id)); } catch (e) { sent = new Set(); }
+    try { const s = guest ? JSON.parse(localStorage.getItem('innovationworks-na-v1') || 'null') : (await api('GET', '/state')).state; sent = new Set((Array.isArray(s?.ideas) ? s.ideas : []).filter(i => i && typeof i === 'object' && typeof i.id === 'string' && i.submitted).map(i => i.id)); sentKnown = true; } catch (e) { sent = new Set(); sentKnown = false; }
   }
+  // Quay lại tab (thường là sau khi gửi hồ sơ bên cổng): tra lại hồ sơ nào đã gửi.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && talks) loadSent().then(renderSide); });
+  /* Tab khác của cùng tài khoản vừa ghi: đọc lại để thanh bên và số lượt ở hai tab giống nhau. Chuyện đang mở mà bên kia đã xoá thì về chuyện mới; có thêm lời thì dựng lại. */
+  if (typeof addEventListener === 'function') addEventListener('storage', e => {
+    if (!talks || guest) return;
+    if (e.key === allow.key) showAllowance();
+    if (e.key !== talks.key) return;
+    talks.refresh(); const t = talk();
+    if (current && !t) return fresh(false);
+    if (t && !busy && (t.said.length !== conversation.filter(m => m.role === 'user').length || !!t.ideaId !== closed)) return show(current, false);
+    renderSide();
+  });
+  // Bàn phím điện thoại mở ra: màn trò chuyện co theo phần còn thấy, để ô nhập không bị che. Chỉ đặt cho màn này, không đổi gì ở trang giới thiệu.
+  if (typeof visualViewport === 'object' && visualViewport) { const fit = () => { if (!shell.hidden) root.style.setProperty('--cao', Math.round(visualViewport.height) + 'px'); }; visualViewport.addEventListener('resize', fit); }
   let entered = 0;
   function open(user, focus) {
     who = typeof user.name === 'string' ? user.name.trim().slice(0, 60) : ''; guest = !!user.demo;
-    const id = typeof user.id === 'string' ? user.id : ''; // mỗi tài khoản một kho riêng trên máy này; không có mã thì không lưu gì
-    talks = V3Store.open(localStorage, id); allow = V3Allowance.open(localStorage, id);
+    const id = mineId = typeof user.id === 'string' ? user.id : ''; // mỗi tài khoản một kho riêng trên máy này; không có mã thì không lưu gì
+    // Tài khoản xem thử dùng chung: mỗi tab một kho riêng (mất khi đóng tab), để người trình bày sau không thấy chuyện và không dùng hết lượt của người trước.
+    const place = guest ? sessionStorage : localStorage; talks = V3Store.open(place, id); allow = V3Allowance.open(place, id);
     waiting.hidden = login.hidden = signup.hidden = true; for (const part of ['#dau', '#noi-dung', '#cuoi']) $(part).hidden = true; shell.hidden = false; $('#bo-qua').href = '#tro'; root.classList.add('trong');
     $('#ben-ten').textContent = who || 'Tài khoản của tôi';
     // Bản trước giữ một cuộc trò chuyện trong sessionStorage của tab: đưa vào danh sách một lần rồi bỏ khóa cũ.

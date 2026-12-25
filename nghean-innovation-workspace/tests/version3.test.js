@@ -2,7 +2,7 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const dist = path.join(__dirname, '..', 'dist'), dir = path.join(dist, 'version3'), read = f => fs.readFileSync(path.join(dir, f), 'utf8'), top = f => fs.readFileSync(path.join(dist, f), 'utf8');
 const html = read('index.html'), page = read('v3.js'), helper = read('assistant.js'), storeJs = read('store.js'), luotJs = read('luot.js'), css = read('v3.css'), app = top('app.js');
-const plain = v => JSON.parse(JSON.stringify(v));
+const plain = v => JSON.parse(JSON.stringify(v)), tick = () => new Promise(r => setTimeout(r, 15)); // chuyển sang cổng phải hỏi lại máy chủ trước, nên bấm xong cần đợi một nhịp
 const DATA = ['data-province.js', 'data-business.js', 'data-heritage.js', 'data.js'];
 function assistant() {
   const ctx = vm.createContext({console});
@@ -24,9 +24,9 @@ test('v3 hợp chính sách bảo mật, không lập chỉ mục, chỉ gọi m
   assert.deepEqual([...new Set([...page.matchAll(/api\('(GET|POST)', '([^']+)'/g)].map(m => m[1] + ' ' + m[2]))].sort(), ['GET /demo-login', 'GET /me', 'GET /state', 'POST /login', 'POST /register']);
   assert.match(page, /fetch\('\/api' \+ path/); assert.match(page, /wait > 0 \? Math\.ceil\(wait \/ 60\) : 0/); assert.match(page, /Hãy đợi ít phút rồi thử lại\./); assert.equal((page.match(/fetch\(/g) || []).length, 1);
   // Trang chỉ tự đọc một khóa của cổng (hồ sơ nào đã gửi); kho các chuyện và lượt hỏi đi qua hai mô-đun riêng, mỗi mô-đun chỉ đọc và ghi khóa của chính nó.
-  assert.deepEqual(page.match(/localStorage\.\w+/g), ['localStorage.getItem']); assert.match(page, /localStorage\.getItem\('innovationworks-na-v1'/); assert.deepEqual(page.match(/\w+\.open\(localStorage, id\)/g), ['V3Store.open(localStorage, id)', 'V3Allowance.open(localStorage, id)']); assert.equal(page.match(/localStorage/g).length, 3);
+  assert.deepEqual(page.match(/localStorage\.\w+/g), ['localStorage.getItem']); assert.match(page, /localStorage\.getItem\('innovationworks-na-v1'/); assert.match(page, /const place = guest \? sessionStorage : localStorage; talks = V3Store\.open\(place, id\); allow = V3Allowance\.open\(place, id\);/, 'tài khoản xem thử: kho riêng của tab'); assert.equal(page.match(/localStorage(?![.\w])/g).length, 1);
   assert.doesNotMatch(page + helper + storeJs + luotJs, /localStorage\s*\[|\.(removeItem|clear)\(\)|PUT|PATCH|DELETE/, 'không ghi vào dữ liệu của cổng'); assert.doesNotMatch(helper + storeJs + luotJs, /sessionStorage|localStorage[.\[]|fetch\(|document\b|innerHTML/);
-  for (const [src, prefix] of [[storeJs, 'iw-v3-chuyen:'], [luotJs, 'iw-v3-luot:']]) { assert.deepEqual([...new Set(src.match(/storage\.\w+\(\w+/g))].sort(), ['storage.getItem(key', 'storage.setItem(key']); assert.match(src, new RegExp("KEY = '" + prefix + "'")); assert.match(src, /const key = typeof account === 'string' && \/\^\[\\w-\]\{1,80\}\$\/\.test\(account\) \? KEY \+ account : ''/, 'khóa luôn gắn mã tài khoản'); }
+  for (const [src, prefix] of [[storeJs, 'iw-v3-chuyen:'], [luotJs, 'iw-v3-luot:']]) { assert.deepEqual([...new Set(src.match(/storage\.\w+\(\w+/g))].sort(), ['storage.getItem(key', 'storage.setItem(key']); assert.match(src, new RegExp("KEY = '" + prefix + "'")); assert.match(src, /\{ load\(\); /, 'đọc lại trước khi sửa'); assert.match(src, /const key = typeof account === 'string' && \/\^\[\\w-\]\{1,80\}\$\/\.test\(account\) \? KEY \+ account : ''/, 'khóa luôn gắn mã tài khoản'); }
   assert.deepEqual([...new Set(page.match(/sessionStorage\.\w+/g))].sort(), ['sessionStorage.getItem', 'sessionStorage.removeItem', 'sessionStorage.setItem']); assert.deepEqual([...new Set(page.match(/sessionStorage\.\w+\((\w+)/g).map(x => x.split('(')[1]))].sort(), ['DOING', 'HANDOFF_KEY', 'OLD_CHAT_KEY'], 'ba khóa của tab: bản chuyển sang cổng, chuyện đang mở, và cuộc trò chuyện của bản trước (chỉ đọc rồi bỏ)');
 });
 test('liên kết của v3 trỏ tới mục và trang có thật; không còn phần bốn cánh hoa', () => {
@@ -116,22 +116,22 @@ test('có bài toán gần nhưng chuyện của người dùng khác: một l�
   assert.notEqual((await talk([A.OTHER])).at(-1).draft, null); assert.match((await talk([A.OTHER]))[1].text, /chưa tìm thấy/, 'gõ câu đó làm câu đầu tiên thì nó chỉ là một câu kể');
 });
 /* Chạy phần khung trợ lý của v3.js với trang, máy chủ và sessionStorage giả. */
-function ui({me = null, register, login, demoLogin = {}, saved, device, kept = {}, local = {}, agree = true} = {}) {
+function ui({me = null, register, login, demoLogin = {}, saved, device, kept = {}, local = {}, agree = true, lockDisk = false, blockHandoff = false, share} = {}) {
   const made = [], field = () => ({value: '', checked: false, focus() {}}), node = tag => { const n = {tag, children: [], attrs: {}, listeners: {}, className: '', classList: {add(c) { n.classes.add(c); }, remove(c) { n.classes.delete(c); }, contains(c) { return n.classes.has(c); }}, classes: new Set(), hidden: false, value: '', disabled: false, style: {}, set textContent(v) { this.text = String(v); this.children = []; }, get textContent() { return this.text ?? ''; },
     append(...c) { this.children.push(...c); }, prepend(...c) { this.children.unshift(...c); }, replaceChildren(...c) { this.children = c; }, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(t, f) { this.listeners[t] = f; }, focus() {}, reset() { this.wasReset = true; }, querySelector() { return this.button ??= node('button'); }, elements: {name: field(), email: field(), password: field(), consent: field()}, scrollTop: 0, scrollHeight: 0 }; made.push(n); return n; };
-  const els = {}, $ = s => els[s] ??= node(s), store = {...kept}, disk = {...local}, sent = [], read = [];
+  const els = {}, $ = s => els[s] ??= node(s), store = {...kept}, disk = share || {...local}, sent = [], read = [], win = {}, doc = {}, flags = {lockDisk, blockHandoff, reloads: 0};
   for (const id of ['#cho', '#ky', '#vao', '#ung', '#thu', '#ky-loi', '#vao-loi', '#luu', '#chang', '#tro-phu', '#nghi', '#dong', '#ghi', '#ghi-form', '#to', '#man', '#cat', '#bao']) $(id).hidden = true; // như thuộc tính hidden trong index.html
   const answer = (status, body, headers = {}) => ({ok: status < 400, status, headers: {get: k => headers[k] ?? null}, json: async () => body});
   const block = page.slice(page.indexOf('/* ---------- Khung trợ lý'), page.lastIndexOf('})();'));
-  const asked = [], ctx = vm.createContext({console, $, motion: false, root: node('html'), setTimeout, clearTimeout, confirm: m => { asked.push(m); return agree; }, document: {createElement: node, addEventListener() {}}, location: {href: ''}, sessionStorage: {getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; }}, localStorage: {getItem: k => { if (/^iw-v3-(chuyen|luot):/.test(k)) return disk[k] ?? null; read.push(k); return device ?? null; }, setItem: (k, v) => { if (!/^iw-v3-(chuyen|luot):[\w-]+$/.test(k)) throw new Error('v3 không được ghi vào dữ liệu của cổng: ' + k); disk[k] = String(v); }, removeItem: () => { throw new Error('v3 không được xóa dữ liệu của cổng'); }}, fetch: async (url, o = {}) => {
+  const asked = [], ctx = vm.createContext({console, $, motion: false, root: node('html'), setTimeout, clearTimeout, confirm: m => { asked.push(m); return agree; }, addEventListener: (t, f) => { win[t] = f; }, document: {createElement: node, addEventListener(t, f) { doc[t] = f; }, visibilityState: 'visible', activeElement: null}, location: {href: '', reload() { flags.reloads++; }}, sessionStorage: {getItem: k => store[k] ?? null, setItem: (k, v) => { if (flags.blockHandoff && k === 'iw-handoff') throw new Error('bị chặn'); store[k] = String(v); }, removeItem: k => { delete store[k]; }}, localStorage: {getItem: k => { if (/^iw-v3-(chuyen|luot):/.test(k)) return disk[k] ?? null; read.push(k); return device ?? null; }, setItem: (k, v) => { if (!/^iw-v3-(chuyen|luot):[\w-]+$/.test(k)) throw new Error('v3 không được ghi vào dữ liệu của cổng: ' + k); if (flags.lockDisk) throw new Error('máy đầy'); disk[k] = String(v); }, removeItem: () => { throw new Error('v3 không được xóa dữ liệu của cổng'); }}, fetch: async (url, o = {}) => {
     sent.push({call: (o.method || 'GET') + ' ' + url, body: o.body ? JSON.parse(o.body) : undefined});
-    if (url === '/api/me') return answer(200, {user: me}); if (url === '/api/demo-login') return answer(200, demoLogin); if (url === '/api/state') { if (saved === 'offline') throw new TypeError('mất mạng'); return answer(...(saved || [200, {rev: 0, state: null}])); }
+    if (url === '/api/me') { if (flags.meOffline) throw new TypeError('mất mạng'); return answer(200, {user: me}); } if (url === '/api/demo-login') return answer(200, demoLogin); if (url === '/api/state') { const sv = flags.saved ?? saved; if (sv === 'offline') throw new TypeError('mất mạng'); return answer(...(sv || [200, {rev: 0, state: null}])); }
     const reply = url === '/api/register' ? register : login; if (reply === 'offline') throw new TypeError('mất mạng'); return answer(...reply);
   }});
   vm.runInContext(DATA.map(top).join('\n') + helper + storeJs + luotJs + block, ctx);
   const settle = () => new Promise(r => setTimeout(r, 150)), texts = n => [n.text, ...n.children.flatMap(texts)].filter(Boolean);
-  const talks = id => JSON.parse(disk['iw-v3-chuyen:' + id] || '{"talks":[],"notes":[]}'), mine = () => els['#loi'].children.filter(n => n.className === 'ban').map(n => n.text), click = async id => { await els[id].listeners.click(); await settle(); };
-  return {made, els, store, disk, talks, mine, click, sent, read, asked, ctx, settle, texts, log: () => els['#loi'], send: async t => { els['#tro-o'].value = t; els['#tro-form'].listeners.submit({preventDefault() {}}); await settle(); },
+  const talks = id => JSON.parse(disk['iw-v3-chuyen:' + id] || store['iw-v3-chuyen:' + id] || '{"talks":[],"notes":[]}'), setMe = v => { me = v; }, mine = () => els['#loi'].children.filter(n => n.className === 'ban').map(n => n.text), click = async id => { await els[id].listeners.click(); await tick(); await settle(); };
+  return {made, els, store, disk, win, doc, flags, setMe, talks, mine, click, sent, read, asked, ctx, settle, texts, log: () => els['#loi'], send: async t => { els['#tro-o'].value = t; els['#tro-form'].listeners.submit({preventDefault() {}}); await settle(); },
     submit: async (id, values) => { for (const [k, v] of Object.entries(values)) Object.assign(els[id].elements[k], typeof v === 'boolean' ? {checked: v} : {value: v}); await els[id].listeners.submit({preventDefault() {}}); await settle(); }};
 }
 test('giao diện v3 đưa chữ của người dùng vào trang bằng textContent và chỉ gửi bản nháp qua sessionStorage', async () => {
@@ -147,9 +147,9 @@ test('giao diện v3 đưa chữ của người dùng vào trang bằng textCont
   const sourceLists = made.filter(n => n.className === 'nguon'); assert.ok(sourceLists.length >= 2); assert.ok(!texts({children: sourceLists}).includes('Design Thinking'), 'Design Thinking không nằm trong danh sách nguồn'); assert.ok(made.some(n => n.className === 'doc-them'));
   const other = made.find(n => n.className === 'nhap-khac'), actions = made.find(n => n.className === 'nhap-viec'); assert.ok(other.children.some(n => n.href === '/#submit')); assert.deepEqual(actions.children.map(n => n.text), ['Mở bản nháp để viết tiếp'], 'nộp hồ sơ có sẵn tách khỏi nút của bản nháp; không còn nút làm lại');
   assert.ok(!made.some(n => n.className === 'nhap-moi'));
-  const keep = made.find(n => n.tag === 'button' && n.text === 'Mở bản nháp để viết tiếp'); assert.ok(keep); keep.listeners.click(); assert.equal(keep.disabled, true, 'bấm một lần là tắt nút');
+  const keep = made.find(n => n.tag === 'button' && n.text === 'Mở bản nháp để viết tiếp'); assert.ok(keep); keep.listeners.click(); await tick(); assert.equal(keep.disabled, true, 'bấm một lần là tắt nút');
   assert.deepEqual(Object.keys(store).sort(), ['iw-handoff', 'iw-v3-dang']); const sentOver = JSON.parse(store['iw-handoff']); assert.deepEqual(Object.keys(sentOver).sort(), ['challenge', 'id', 'problem', 'solution', 'stage', 'title', 'users']); assert.match(sentOver.id, /^v3-[a-z0-9]{12}$/); assert.equal(ctx.location.href, '/#brainstorm');
-  els['#tro-o'].focus = () => { focused++; }; els['#moi'].listeners.click(); assert.equal(focused, 1, 'chuyện mới: con trỏ về ô nhập'); await settle(); assert.equal(log.children.length, 1, 'chuyện mới: chỉ có lời chào'); assert.equal(els['#tro-ten'].text, 'Chuyện mới'); assert.ok(els['#tro'].classes.has('chao'));
+  els['#tro-o'].focus = () => { focused++; }; els['#moi'].listeners.click(); await tick(); assert.equal(focused, 1, 'chuyện mới: con trỏ về ô nhập'); await settle(); assert.equal(log.children.length, 1, 'chuyện mới: chỉ có lời chào'); assert.equal(els['#tro-ten'].text, 'Chuyện mới'); assert.ok(els['#tro'].classes.has('chao'));
 });
 test('thẻ bản nháp khi chưa có bài toán nào gần: ghi rõ là bài toán do người dùng nêu, một nút lưu vào không gian làm việc', async () => {
   const u = ui({me: {name: 'Lam'}}); await u.settle(); for (const t of ['Khu tôi ở gần như không có sân chơi cho trẻ nhỏ', 'Ngõ 5', 'Trẻ nhỏ', 'Hằng ngày', 'Chưa', 'Mượn sân trường']) await u.send(t);
@@ -157,27 +157,27 @@ test('thẻ bản nháp khi chưa có bài toán nào gần: ghi rõ là bài to
   assert.equal(find('nhap-moi').text, 'Chuyện do chính bạn nêu'); assert.deepEqual(find('nhap-viec').children.map(n => n.text), ['Mở bản nháp để viết tiếp']);
   assert.deepEqual(u.made.filter(n => n.tag === 'dt').map(n => n.text), ['Chuyện gì đang xảy ra', 'Ở đâu', 'Ai hay gặp', 'Có hay xảy ra không', 'Lâu nay xoay xở', 'Bạn muốn thử gì']); assert.ok(!u.made.some(n => n.className === 'nguon'), 'không có thẻ nguồn nào');
   assert.ok(!u.made.some(n => /[Đđ]ề xuất/.test(n.text || '')), 'không có nút hay lời nào về đề xuất bài toán mới'); assert.doesNotMatch(page + helper + html, /Đề xuất thành bài toán mới|kind: 'challenge'|proposal/);
-  u.made.find(n => n.tag === 'button' && n.text === 'Mở bản nháp để viết tiếp').listeners.click(); const idea = JSON.parse(u.store['iw-handoff']);
+  u.made.find(n => n.tag === 'button' && n.text === 'Mở bản nháp để viết tiếp').listeners.click(); await tick(); const idea = JSON.parse(u.store['iw-handoff']);
   assert.deepEqual(Object.keys(idea).sort(), ['challenge', 'id', 'problem', 'solution', 'stage', 'title', 'users']); assert.equal(idea.challenge, '', 'ý tưởng tự do, không gắn bài toán'); assert.equal(idea.problem, 'Khu tôi ở gần như không có sân chơi cho trẻ nhỏ\nỞ đâu: Ngõ 5\nCó hay xảy ra không: Hằng ngày\nLâu nay xoay xở: Chưa'); assert.equal(u.ctx.location.href, '/#brainstorm');
 });
 test('đăng ký ngay trên v3: mở trang là mẫu đăng ký; gửi đúng những gì máy chủ cần; lỗi báo như cổng', async () => {
   const good = {name: ' Lam ', email: ' lam@example.test ', password: 'mot cum tu dai', consent: true};
   const ok = ui({register: [200, {user: {id: 'u9', name: 'Lam'}}], demoLogin: {email: 'xem@example.test', password: 'cong-khai'}}); await ok.settle();
   assert.equal(ok.els['#ky'].hidden, false, 'chưa đăng nhập: thấy mẫu đăng ký trước'); assert.equal(ok.els['#vao'].hidden, true); assert.equal(ok.els['#ung'].hidden, true); assert.equal(ok.els['#thu'].hidden, false);
-  ok.els['#sang-vao'].listeners.click(); assert.equal(ok.els['#vao'].hidden, false); assert.equal(ok.els['#ky'].hidden, true); ok.els['#sang-ky'].listeners.click(); assert.equal(ok.els['#ky'].hidden, false);
-  ok.els['#dau-vao'].listeners.click(); assert.equal(ok.els['#vao'].hidden, false); ok.els['#dau-ky'].listeners.click(); assert.equal(ok.els['#ky'].hidden, false, 'Đăng ký trên đầu trang mở mẫu đăng ký tại chỗ');
+  ok.els['#sang-vao'].listeners.click(); await tick(); assert.equal(ok.els['#vao'].hidden, false); assert.equal(ok.els['#ky'].hidden, true); ok.els['#sang-ky'].listeners.click(); await tick(); assert.equal(ok.els['#ky'].hidden, false);
+  ok.els['#dau-vao'].listeners.click(); await tick(); assert.equal(ok.els['#vao'].hidden, false); ok.els['#dau-ky'].listeners.click(); await tick(); assert.equal(ok.els['#ky'].hidden, false, 'Đăng ký trên đầu trang mở mẫu đăng ký tại chỗ');
   for (const [values, message] of [[{...good, name: 'L'}, /họ và tên/], [{...good, email: ''}, /Email chưa đúng định dạng/], [{...good, password: 'ngan'}, /từ 8 ký tự/], [{...good, consent: false}, /Cần đồng ý/]]) { await ok.submit('#ky-form', values); assert.match(ok.els['#ky-loi'].text, message); assert.equal(ok.els['#ky-loi'].hidden, false); }
   assert.ok(!ok.sent.some(x => x.call === 'POST /api/register'), 'thiếu thông tin thì chưa gọi máy chủ');
   await ok.submit('#ky-form', good); const call = ok.sent.find(x => x.call === 'POST /api/register');
   assert.deepEqual(call.body, {name: 'Lam', email: 'lam@example.test', password: 'mot cum tu dai', role: 'Nhà sáng tạo', org: '', consent: true, lang: 'vi'}, 'không có số điện thoại; vai trò là giá trị mặc định của mẫu đăng ký ở cổng');
   assert.match(top('../server/accounts.js'), /const ROLES = \['Nhà sáng tạo',/, 'giá trị mặc định phải là vai trò máy chủ nhận'); assert.match(top('account.js'), /roleSelect\(ROLES\[0\]\)/);
   assert.equal(ok.els['#ung'].hidden, false, 'đăng ký xong là vào trò chuyện'); assert.equal(ok.els['#ky'].hidden, true); assert.equal(ok.els['#ky-form'].wasReset, true); assert.ok(ok.texts(ok.log()).some(t => t.startsWith('Chào Lam.')));
-  ok.els['#dau-ky'].listeners.click(); assert.equal(ok.els['#ky'].hidden, true, 'đã vào rồi thì liên kết không mở lại mẫu');
+  ok.els['#dau-ky'].listeners.click(); await tick(); assert.equal(ok.els['#ky'].hidden, true, 'đã vào rồi thì liên kết không mở lại mẫu');
   for (const [register, message] of [[[409, {error: 'email_taken'}], /Email này đã có tài khoản/], [[400, {error: 'password_weak'}], /quá dễ đoán/], [[400, {error: 'email'}], /Email chưa đúng định dạng/], [[429, {error: 'too_many'}, {'Retry-After': '600'}], /khoảng 10 phút/], [[429, {error: 'too_many'}], /Hãy đợi ít phút/], ['offline', /Chưa kết nối được máy chủ/], [[500, {error: 'server'}], /Có lỗi ở máy chủ/]]) {
     const bad = ui({register}); await bad.settle(); await bad.submit('#ky-form', good);
     assert.match(bad.els['#ky-loi'].text, message); assert.equal(bad.els['#ky-loi'].hidden, false); assert.equal(bad.els['#ung'].hidden, true, 'lỗi thì vẫn ở mẫu đăng ký'); assert.equal(bad.els['#ky'].hidden, false); assert.notEqual(bad.els['#ky-form'].wasReset, true, 'giữ nội dung đã nhập'); assert.equal(bad.els['#ky-form'].button.disabled, false);
   }
-  const back = ui({login: [200, {user: {id: 'u1', name: 'Mai'}}]}); await back.settle(); back.els['#sang-vao'].listeners.click(); await back.submit('#vao-form', {email: 'mai@example.test', password: 'mat khau cu'}); assert.equal(back.els['#ung'].hidden, false, 'đăng nhập vẫn chạy như trước');
+  const back = ui({login: [200, {user: {id: 'u1', name: 'Mai'}}]}); await back.settle(); back.els['#sang-vao'].listeners.click(); await tick(); await back.submit('#vao-form', {email: 'mai@example.test', password: 'mat khau cu'}); assert.equal(back.els['#ung'].hidden, false, 'đăng nhập vẫn chạy như trước');
 });
 test('cổng nhận bản nháp của trợ lý một lần: lấy ô chữ đã biết, cắt độ dài, bỏ thứ lạ', () => {
   const line = name => { const m = new RegExp('^(?:const|let|function) ' + name + '\\b.*$', 'm').exec(app); assert.ok(m, 'thiếu ' + name); return m[0]; };
@@ -311,7 +311,7 @@ test('lời trợ lý và chữ trên trang v3 không dùng chữ của báo cá
 
 test('v3 không còn lối "Vào không gian làm việc" và không còn lời nhắc "N ý tưởng": các chuyện đã kể nằm ở thanh bên', async () => {
   assert.doesNotMatch(html + page + helper, /không gian làm việc/i); assert.doesNotMatch(html, /id="dau-viec"|id="dau-ten"/);
-  assert.match(html, /<h1 id="tro-ten">Chuyện mới<\/h1>/); assert.match(html, /<button type="button" class="chu-nut" id="luu" hidden>Dừng ở đây và lưu lại<\/button>/); assert.match(html, /<button type="button" class="ben-moi" id="moi">＋ Chuyện mới<\/button>/); assert.match(html, /<a class="ben-ten" id="ben-ten" href="\/#account"/);
+  assert.match(html, /<h1 id="tro-ten">Chuyện mới<\/h1>/); assert.match(html, /<button type="button" class="chu-nut" id="luu" hidden>Dừng ở đây, viết tiếp trong hồ sơ<\/button>/); assert.match(html, /<button type="button" class="ben-moi" id="moi">＋ Chuyện mới<\/button>/); assert.match(html, /<a class="ben-ten" id="ben-ten" href="\/#account"/);
   // Trợ lý vẫn biết nhắc nếu được cho biết số ý tưởng, nhưng trang không dùng tới nữa.
   const {A} = assistant(), fresh = await A.reply([], {name: 'Lam'}), back = await A.reply([], {name: 'Lam', ideas: 3});
   assert.equal(fresh.link, undefined); assert.doesNotMatch(fresh.text, /ý tưởng đã lưu/); assert.deepEqual(plain(back.link), {text: 'Xem ý tưởng của tôi (3)', href: '/#ideas'});
@@ -415,7 +415,7 @@ test('giao diện các chặng sau: dòng tiến độ, dừng và lưu ở bấ
   assert.deepEqual(legs().map(x => x[1]), ['qua', 'day', '', '', '']); assert.equal(u.els['#chang'].children[1].attrs['aria-current'], 'step'); assert.equal(stop.hidden, false);
   assert.deepEqual(Object.keys(u.disk).sort(), ['iw-v3-chuyen:u1', 'iw-v3-luot:u1'], 'kho gắn với mã tài khoản'); assert.equal(u.talks('u1').talks.length, 1); assert.deepEqual(u.talks('u1').talks[0].said, [story, 'Ngõ 5', 'Trẻ nhỏ', 'Hằng ngày', 'Chưa', 'Mượn sân trường', 'Đi tiếp với mình', '<i>Tôi thấy</i>', 'Để sau'], 'chỉ giữ lời người dùng'); assert.equal(u.talks('u1').talks[0].at, 1);
   // Dừng giữa chừng: mang theo mọi ô đã có, mở bước đang làm.
-  stop.listeners.click(); const mid = JSON.parse(u.store['iw-handoff']); assert.deepEqual(Object.keys(mid).sort(), ['challenge', 'evidence', 'id', 'problem', 'solution', 'stage', 'title', 'users']); assert.equal(mid.stage, 1); assert.equal(mid.evidence, '<i>Tôi thấy</i>'); assert.equal(u.ctx.location.href, '/#research'); assert.equal(stop.disabled, true); assert.equal(u.talks('u1').talks[0].ideaId, mid.id, 'chuyển sang cổng xong chuyện vẫn còn, và nhớ mã ý tưởng của nó'); assert.equal(u.talks('u1').talks[0].said.length, 9);
+  stop.listeners.click(); await tick(); const mid = JSON.parse(u.store['iw-handoff']); assert.deepEqual(Object.keys(mid).sort(), ['challenge', 'evidence', 'id', 'problem', 'solution', 'stage', 'title', 'users']); assert.equal(mid.stage, 1); assert.equal(mid.evidence, '<i>Tôi thấy</i>'); assert.equal(u.ctx.location.href, '/#research'); assert.equal(stop.disabled, true); assert.equal(u.talks('u1').talks[0].ideaId, mid.id, 'chuyển sang cổng xong chuyện vẫn còn, và nhớ mã ý tưởng của nó'); assert.equal(u.talks('u1').talks[0].said.length, 9);
   // Đi tới cuối trên một trang khác.
   const v = ui({me: {id: 'u1', name: 'Lam'}}); await v.settle();
   for (const t of [story, 'Ngõ 5', 'Trẻ nhỏ', 'Hằng ngày', 'Chưa', 'Mượn sân trường', 'Đi tiếp với mình', 'a', 'b', 'c', 'Để sau', 'e', 'f', 'g', 'h']) await v.send(t);
@@ -425,7 +425,7 @@ test('giao diện các chặng sau: dòng tiến độ, dừng và lưu ở bấ
   assert.deepEqual(v.els['#goi-y'].children.map(n => n.text), ['Trả lời nốt bây giờ']);
   for (const t of ['Trả lời nốt bây giờ', 'Trẻ có chỗ chơi']) await v.send(t);
   const cards = v.made.filter(n => n.className === 'nhap ho-so'); assert.equal(cards.length, 2); assert.ok(v.texts(cards[1]).includes('Đã đủ các mục cần để gửi.'));
-  const open = v.made.filter(n => n.tag === 'button' && n.text === 'Mở hồ sơ để xem lại và gửi').at(-1); open.listeners.click();
+  const open = v.made.filter(n => n.tag === 'button' && n.text === 'Mở hồ sơ để xem lại và gửi').at(-1); open.listeners.click(); await tick();
   const sent = JSON.parse(v.store['iw-handoff']); assert.equal(sent.stage, 3); assert.equal(sent.outcome, 'Trẻ có chỗ chơi'); assert.equal(sent.deliverables, 'g'); assert.equal(v.ctx.location.href, '/#production'); assert.equal(open.disabled, true);
   assert.deepEqual(Object.keys(sent).sort(), ['assumptions', 'challenge', 'deliverables', 'evidence', 'id', 'milestones', 'outcome', 'problem', 'resources', 'risks', 'solution', 'stage', 'tests', 'title', 'users']);
   for (const n of [...u.made, ...v.made]) assert.equal(typeof n.innerHTML, 'undefined');
@@ -444,7 +444,7 @@ test('tải lại giữa chừng: về đúng chuyện đang kể; cuộc trò c
   // Tải lại: tab nhớ chuyện đang mở, kho trên máy giữ nội dung.
   const again = ui({me: {id: 'u1', name: 'Lam'}, local: u.disk, kept: {'iw-v3-dang': u.store['iw-v3-dang']}}); await again.settle();
   assert.deepEqual(again.mine(), [...said, 'Để sau']); assert.equal(again.els['#tro-ten'].text, u.talks('u1').talks[0].title); assert.equal(again.els['#ds'].children.length, 1);
-  again.els['#luu'].listeners.click(); assert.equal(JSON.parse(again.store['iw-handoff']).users, '<img src=x onerror=alert(1)>');
+  again.els['#luu'].listeners.click(); await tick(); assert.equal(JSON.parse(again.store['iw-handoff']).users, '<img src=x onerror=alert(1)>');
   // Không có gì để về (tab mới): chào như mới, chuyện cũ vẫn nằm ở thanh bên.
   const tab = ui({me: {id: 'u1', name: 'Lam'}, local: u.disk}); await tab.settle(); assert.deepEqual(tab.mine(), []); assert.equal(tab.els['#ds'].children.length, 1); assert.equal(tab.els['#tro-ten'].text, 'Chuyện mới');
   // Bản cũ không hợp lệ, hoặc của tài khoản khác: bỏ, chào như mới, không ghi gì vào kho.
@@ -499,23 +499,23 @@ test('mỗi chuyện một mã ý tưởng: bấm mấy lần cũng cùng mã; c
   const story = 'Khu tôi ở gần như không có sân chơi cho trẻ nhỏ', me = {id: 'u1', name: 'Lam'}, idea = [story, 'Ngõ 5', 'Trẻ nhỏ', 'Hằng ngày', 'Chưa', 'Mượn sân trường'];
   const button = (x, text) => x.made.filter(n => n.tag === 'button' && n.text === text);
   // Nút mở bản nháp: trước khi đi tiếp thì bốn ô ở bước 1; sau đó thì mọi thứ đã có ở bước đang làm.
-  let u = ui({me}); await u.settle(); for (const t of idea) await u.send(t); button(u, 'Mở bản nháp để viết tiếp')[0].listeners.click();
+  let u = ui({me}); await u.settle(); for (const t of idea) await u.send(t); button(u, 'Mở bản nháp để viết tiếp')[0].listeners.click(); await tick();
   assert.deepEqual(Object.keys(JSON.parse(u.store['iw-handoff'])).sort(), ['challenge', 'id', 'problem', 'solution', 'stage', 'title', 'users']); assert.equal(u.ctx.location.href, '/#brainstorm');
   u = ui({me}); await u.settle(); for (const t of [...idea, 'Đi tiếp với mình', 'Tôi thấy', 'Để sau', 'Sợ bỏ dở', 'Trẻ có chỗ chơi']) await u.send(t);
-  const keep = button(u, 'Mở bản nháp để viết tiếp')[0]; keep.listeners.click(); const sent = JSON.parse(u.store['iw-handoff']);
+  const keep = button(u, 'Mở bản nháp để viết tiếp')[0]; keep.listeners.click(); await tick(); const sent = JSON.parse(u.store['iw-handoff']);
   assert.equal(sent.stage, 2); assert.equal(sent.evidence, 'Tôi thấy'); assert.equal(sent.risks, 'Sợ bỏ dở'); assert.equal(sent.outcome, 'Trẻ có chỗ chơi'); assert.equal(u.ctx.location.href, '/#plan'); assert.equal(keep.disabled, true);
   // Trang được khôi phục khi bấm Quay lại: nút khác của cùng chuyện gửi cùng mã, nên cổng mở lại ý tưởng cũ chứ không tạo bản thứ hai.
-  delete u.store['iw-handoff']; u.els['#luu'].listeners.click(); assert.equal(JSON.parse(u.store['iw-handoff']).id, sent.id); assert.equal(u.talks('u1').talks[0].ideaId, sent.id); assert.match(sent.id, new RegExp(/HANDOFF_ID=\/(.+?)\/;/.exec(app)[1]), 'đúng dạng mã cổng nhận');
+  delete u.store['iw-handoff']; u.els['#luu'].listeners.click(); await tick(); assert.equal(JSON.parse(u.store['iw-handoff']).id, sent.id); assert.equal(u.talks('u1').talks[0].ideaId, sent.id); assert.match(sent.id, new RegExp(/HANDOFF_ID=\/(.+?)\/;/.exec(app)[1]), 'đúng dạng mã cổng nhận');
   // Chuyện mới: không hỏi lại gì, mã khác, chuyện cũ còn nguyên.
   await u.click('#moi'); assert.equal(u.asked.length, 0); assert.deepEqual(u.mine(), []); assert.equal(u.els['#luu'].disabled, false);
-  for (const t of idea) await u.send(t); button(u, 'Mở bản nháp để viết tiếp').at(-1).listeners.click(); const second = JSON.parse(u.store['iw-handoff']); assert.equal(second.stage, 0); assert.notEqual(second.id, sent.id);
+  for (const t of idea) await u.send(t); button(u, 'Mở bản nháp để viết tiếp').at(-1).listeners.click(); await tick(); const second = JSON.parse(u.store['iw-handoff']); assert.equal(second.stage, 0); assert.notEqual(second.id, sent.id);
   assert.deepEqual(u.talks('u1').talks.map(t => [t.said.length, t.ideaId]), [[11, sent.id], [6, second.id]]);
   // Thẻ hồ sơ cũ: khi có thẻ mới thì nút của thẻ cũ tắt.
   const w = ui({me}); await w.settle(); for (const t of [...idea, 'Đi tiếp với mình', '1', '2', '3', 'Để sau', '5', '6', '7', '8']) await w.send(t);
   const old = button(w, 'Mở hồ sơ để xem lại và gửi'); assert.equal(old.length, 1); assert.ok(!old[0].disabled);
   for (const t of ['Trả lời nốt bây giờ', 'Trẻ có chỗ chơi']) await w.send(t); const cards = button(w, 'Mở hồ sơ để xem lại và gửi'); assert.equal(cards.length, 2); assert.equal(cards[0].disabled, true); assert.ok(!cards[1].disabled);
   assert.equal(button(w, 'Làm lại').length, 0);
-  cards[1].listeners.click(); assert.equal(JSON.parse(w.store['iw-handoff']).outcome, 'Trẻ có chỗ chơi'); assert.equal(w.ctx.location.href, '/#production');
+  cards[1].listeners.click(); await tick(); assert.equal(JSON.parse(w.store['iw-handoff']).outcome, 'Trẻ có chỗ chơi'); assert.equal(w.ctx.location.href, '/#production');
   // Chặng đã xong được đánh dấu bằng chữ, không chỉ bằng màu.
   assert.deepEqual(w.els['#chang'].children.map(li => li.children.map(c => c.className + ':' + c.text).join()), ['an: (đã xong)', 'an: (đã xong)', 'an: (đã xong)', 'an: (đã xong)', '']); assert.match(top('version3/v3.css'), /\.chang \.qua::after\{content:"✓"/);
   // Tài khoản xem thử: nút không hứa gửi được.
@@ -565,7 +565,7 @@ test('kho các chuyện: mở, nói tiếp, xếp theo lúc mới nhất, cất,
   assert.deepEqual(s.list().map(t => t.id), [b.id, a.id], 'mới nhất đứng trên'); assert.equal(s.say(a.id, 'x'.repeat(400), 30), true); assert.equal(s.get(a.id).said[1].length, 300, 'cắt độ dài một lời'); assert.deepEqual(s.list().map(t => t.id), [a.id, b.id]);
   assert.equal(s.say('v3-khongcochuyen', 'a', 1), false); assert.equal(s.say(a.id, '  ', 1), false);
   s.leg(a.id, 2); s.leg(a.id, 9); s.leg(a.id, -1); assert.equal(s.get(a.id).at, 2);
-  const idea = s.idea(a.id); assert.match(idea, S.ID); assert.equal(s.idea(a.id), idea, 'mã ý tưởng đặt một lần'); assert.equal(s.idea('v3-khongcochuyen'), ''); assert.match(idea, new RegExp(/HANDOFF_ID=\/(.+?)\/;/.exec(app)[1]));
+  const idea = S.newId(); assert.match(idea, S.ID); assert.notEqual(S.newId(), idea); assert.equal(s.setIdea(a.id, 'ke-gian'), false); assert.equal(s.setIdea(a.id, idea), true); assert.equal(s.setIdea(a.id, S.newId()), false, 'mã ý tưởng đặt một lần'); assert.equal(s.get(a.id).ideaId, idea); assert.equal(s.setIdea('v3-khongcochuyen', idea), false); assert.match(idea, new RegExp(/HANDOFF_ID=\/(.+?)\/;/.exec(app)[1]));
   // Cất và xoá: chỉ xoá được chuyện đã cất, và không xoá chuyện có hồ sơ đã gửi.
   assert.equal(s.remove(a.id, false), false, 'chưa cất thì chưa xoá được'); assert.equal(s.putAway(a.id, true), true); assert.deepEqual(s.list().map(t => t.id), [b.id]); assert.deepEqual(s.away().map(t => t.id), [a.id]);
   assert.equal(s.remove(a.id, true), false, 'hồ sơ đã gửi: chỉ cất, không xoá'); assert.equal(s.putAway(a.id, false), true); assert.deepEqual(s.away(), []); s.putAway(a.id, true); assert.equal(s.remove(a.id, false), true); assert.equal(s.get(a.id), null);
@@ -638,19 +638,19 @@ test('hai chuyện xen kẽ: mỗi chuyện đứng đúng câu đang hỏi khi 
   assert.equal(u.els['#ghi-form'].hidden, true); assert.equal(u.els['#ghi'].hidden, false); assert.equal(asked(), 'Ghi rồi. Mình quay lại chuyện “' + STORY + '” nhé.'); assert.equal(u.log().children.length, before.lines + 1);
   assert.deepEqual(u.talks('u1').notes, ['<b>Làm thư viện</b> cho xóm']); assert.deepEqual(u.talks('u1').talks[0].said, before.said, 'ý để dành không phải một lời của chuyện này'); assert.equal(used(), 2, 'ghi ý không tốn lượt'); assert.deepEqual(u.els['#goi-y'].children.map(n => n.text), before.chips);
   assert.deepEqual(u.els['#de-danh'].children.map(li => li.children[0].text), ['<b>Làm thư viện</b> cho xóm']); assert.equal(u.els['#de-danh-trong'].hidden, true); for (const n of u.made) assert.equal(typeof n.innerHTML, 'undefined');
-  u.els['#ghi'].listeners.click(); u.els['#ghi-o'].value = '   '; u.els['#ghi-form'].listeners.submit({preventDefault() {}}); assert.equal(u.talks('u1').notes.length, 1, 'dòng trống thì không ghi'); u.els['#ghi-thoi'].listeners.click(); assert.equal(u.els['#ghi-form'].hidden, true);
+  u.els['#ghi'].listeners.click(); await tick(); u.els['#ghi-o'].value = '   '; u.els['#ghi-form'].listeners.submit({preventDefault() {}}); assert.equal(u.talks('u1').notes.length, 1, 'dòng trống thì không ghi'); u.els['#ghi-thoi'].listeners.click(); await tick(); assert.equal(u.els['#ghi-form'].hidden, true);
   await u.send('Trẻ nhỏ'); const solo = ui({me: {id: 'u9', name: 'Lam'}}); await solo.settle(); for (const t of [STORY, 'Ngõ 5', 'Trẻ nhỏ']) await solo.send(t);
   assert.equal(u.texts(u.log().children.at(-1)).at(-1), solo.texts(solo.log().children.at(-1)).at(-1), 'trợ lý hỏi đúng câu kế tiếp, như khi không ghi ý nào');
   // Chuyện thứ hai, rồi quay lại chuyện thứ nhất.
   await u.click('#moi'); assert.equal(u.els['#tro-ten'].text, 'Chuyện mới'); assert.deepEqual(u.mine(), []); assert.equal(rows(u).length, 1, 'chưa nói gì thì chưa thành một chuyện'); assert.equal(used(), 3, 'mở chuyện mới không tốn lượt');
   await u.send('Rác thải sinh hoạt dồn ứ ở khu tôi ở'); assert.deepEqual(rows(u).map(r => [r.title, r.here]), [['Rác thải sinh hoạt dồn ứ ở khu tôi ở', true], [STORY, false]]); assert.equal(used(), 4);
-  await rows(u)[1].pick.listeners.click(); await u.settle(); assert.deepEqual(u.mine(), [STORY, 'Ngõ 5', 'Trẻ nhỏ']); assert.equal(u.els['#tro-ten'].text, STORY); assert.equal(used(), 4, 'đổi chuyện và dựng lại không tốn lượt');
+  await rows(u)[1].pick.listeners.click(); await tick(); await u.settle(); assert.deepEqual(u.mine(), [STORY, 'Ngõ 5', 'Trẻ nhỏ']); assert.equal(u.els['#tro-ten'].text, STORY); assert.equal(used(), 4, 'đổi chuyện và dựng lại không tốn lượt');
   assert.equal(u.texts(u.log().children.at(-1)).at(-1), solo.texts(solo.log().children.at(-1)).at(-1), 'quay lại đúng câu đang hỏi'); assert.ok(!u.texts(u.log()).some(t => t.startsWith('Ghi rồi.')), 'lời báo đã ghi chỉ là lời của trang');
   await u.send('Hằng ngày'); assert.deepEqual(u.talks('u1').talks.map(t => t.said.length).sort(), [1, 4]); assert.deepEqual(rows(u).map(r => r.here), [true, false], 'chuyện vừa nói lên đầu');
   // Tải lại: cả hai còn, về đúng chuyện đang mở.
   const r = ui({me: ME, local: u.disk, kept: {'iw-v3-dang': u.store['iw-v3-dang']}}); await r.settle(); assert.deepEqual(r.mine(), [STORY, 'Ngõ 5', 'Trẻ nhỏ', 'Hằng ngày']); assert.equal(rows(r).length, 2); assert.equal(r.els['#de-danh'].children.length, 1);
   // Bấm vào ý để dành: thành câu đầu của một chuyện mới, ý rời khỏi danh sách.
-  await r.els['#de-danh'].children[0].children[0].listeners.click(); await r.settle(); assert.deepEqual(r.mine(), ['<b>Làm thư viện</b> cho xóm']); assert.equal(r.els['#tro-ten'].text, '<b>Làm thư viện</b> cho xóm'); assert.deepEqual(r.talks('u1').notes, []); assert.equal(rows(r).length, 3); assert.equal(JSON.parse(r.disk['iw-v3-luot:u1']).used, 6, 'kể ý để dành là một lượt như mọi câu khác');
+  await r.els['#de-danh'].children[0].children[0].listeners.click(); await tick(); await r.settle(); assert.deepEqual(r.mine(), ['<b>Làm thư viện</b> cho xóm']); assert.equal(r.els['#tro-ten'].text, '<b>Làm thư viện</b> cho xóm'); assert.deepEqual(r.talks('u1').notes, []); assert.equal(rows(r).length, 3); assert.equal(JSON.parse(r.disk['iw-v3-luot:u1']).used, 6, 'kể ý để dành là một lượt như mọi câu khác');
   // Tài khoản khác trên cùng máy: không thấy gì của người trước.
   const o = ui({me: {id: 'u2', name: 'An'}, local: r.disk, kept: {'iw-v3-dang': r.store['iw-v3-dang']}}); await o.settle(); assert.deepEqual(rows(o), []); assert.equal(o.els['#de-danh'].children.length, 0); assert.deepEqual(o.mine(), []); assert.equal(o.els['#ben-luot'].text, 'Còn 20 lượt'); assert.ok(!o.made.some(n => /Ngõ 5|Trẻ nhỏ|Hằng ngày|thư viện|Rác thải sinh hoạt dồn ứ ở khu tôi ở./.test(n.text || '')), 'không có chữ nào của người trước');
   assert.equal(o.made.filter(n => n.text === STORY).length, 1, 'chỉ còn gợi ý mở đầu có sẵn của trang');
@@ -664,20 +664,20 @@ test('lượt hỏi trên trang: báo trước khi sắp hết; hết thì lư�
   u.talks('u1').notes.length; await u.click('#ghi'); u.els['#ghi-o'].value = 'Ý khác'; u.els['#ghi-form'].listeners.submit({preventDefault() {}}); await u.settle(); assert.equal(state().used, 19);
   const lines = u.log().children.length; await u.send('Hằng ngày');
   assert.equal(u.log().children.length, lines + 2, 'lượt cuối vẫn được trả lời đủ'); assert.equal(state().used, 20); assert.match(pill(), /^Còn 0 lượt · có lại lúc \d\d:\d\d$/);
-  assert.equal(u.els['#nghi'].hidden, false); assert.match(u.els['#nghi-loi'].text, /^Mình nghỉ đến \d\d:\d\d rồi giúp tiếp\. Bạn vẫn tự viết tiếp được\.$/); for (const id of ['#tro-form', '#goi-y', '#ghi']) assert.equal(u.els[id].hidden, true, id);
+  assert.equal(u.els['#nghi'].hidden, false); assert.match(u.els['#nghi-loi'].text, /^Mình nghỉ đến \d\d:\d\d rồi giúp tiếp, lúc đó bạn quay lại kể tiếp ở đây\. Muốn viết ngay thì mở hồ sơ ra tự viết; khi đó chuyện này dừng ở đây, mình không hỏi tiếp nữa\.$/, 'nói rõ: chờ thì kể tiếp được ở đây, mở hồ sơ thì chuyện này dừng'); assert.match(html, /id="nghi-viet">Mở hồ sơ, tự viết tiếp</); for (const id of ['#tro-form', '#goi-y', '#ghi']) assert.equal(u.els[id].hidden, true, id);
   assert.equal(u.els['#to'].hidden, true, 'không bật hộp thoại chặn nào'); assert.equal(u.asked.length, 0);
   await u.send('Chưa'); assert.equal(u.mine().length, 4, 'hết lượt thì không gửi thêm được'); assert.equal(u.talks('u1').talks[0].said.length, 4);
   // Bấm ý để dành lúc hết lượt: ý vẫn nằm đó.
-  await u.els['#de-danh'].children[0].children[0].listeners.click(); await u.settle(); assert.deepEqual(u.talks('u1').notes, ['Ý khác']); assert.equal(u.els['#nghi'].hidden, false);
+  await u.els['#de-danh'].children[0].children[0].listeners.click(); await tick(); await u.settle(); assert.deepEqual(u.talks('u1').notes, ['Ý khác']); assert.equal(u.els['#nghi'].hidden, false);
   // Đổi chuyện, đọc lại thì vẫn được.
-  await rows(u)[0].pick.listeners.click(); await u.settle(); assert.equal(u.mine().length, 4); assert.equal(u.els['#nghi'].hidden, false);
+  await rows(u)[0].pick.listeners.click(); await tick(); await u.settle(); assert.equal(u.mine().length, 4); assert.equal(u.els['#nghi'].hidden, false);
   // Tự viết tiếp: mở ý tưởng trong cổng với những gì đã có, không tốn lượt.
   await u.click('#nghi-viet'); const sent = JSON.parse(u.store['iw-handoff']); assert.match(sent.id, /^v3-[a-z0-9]{12}$/); assert.equal(sent.title, STORY); assert.equal(sent.problem, STORY); assert.equal(sent.stage, 0); assert.equal(u.ctx.location.href, '/#brainstorm'); assert.equal(u.talks('u1').talks[0].ideaId, sent.id); assert.equal(state().used, 20);
   // Thêm lượt: tờ có ba mức, bấm là có ngay.
   const v = ui({me: ME, local: {'iw-v3-luot:u1': JSON.stringify({start, used: 20, paid: 0})}}); await v.settle(); assert.equal(v.els['#nghi'].hidden, false, 'vào lại lúc đang hết lượt: thấy ngay thẻ nghỉ'); assert.equal(v.els['#tro-form'].hidden, true);
   await v.click('#nghi-them'); assert.equal(v.els['#to'].hidden, false); assert.equal(v.els['#man'].hidden, false); const tiers = v.els['#to-muc'].children.map(li => li.children[0]); assert.deepEqual(tiers.map(b => b.text), ['9.000đ · thêm 30 lượt', '19.000đ · thêm 70 lượt', '49.000đ · thêm 200 lượt']);
   await v.click('#to-dong'); assert.equal(v.els['#to'].hidden, true); assert.equal(v.els['#man'].hidden, true); assert.equal(v.els['#nghi'].hidden, false);
-  await v.click('#luot'); tiers[0].listeners.click(); await v.settle(); assert.equal(v.els['#to'].hidden, true); assert.equal(v.els['#nghi'].hidden, true); assert.equal(v.els['#tro-form'].hidden, false); assert.equal(v.els['#goi-y'].hidden, false);
+  await v.click('#luot'); tiers[0].listeners.click(); await tick(); await v.settle(); assert.equal(v.els['#to'].hidden, true); assert.equal(v.els['#nghi'].hidden, true); assert.equal(v.els['#tro-form'].hidden, false); assert.equal(v.els['#goi-y'].hidden, false);
   assert.deepEqual(JSON.parse(v.disk['iw-v3-luot:u1']), {start, used: 20, paid: 30}); assert.equal(v.texts(v.log()).at(-1), 'Đã thêm 30 lượt. Mình giúp tiếp nhé.'); assert.match(v.els['#ben-luot'].text, /^Còn 30 lượt · có lại lúc/);
   await v.send(STORY); assert.deepEqual(v.mine(), [STORY]); assert.equal(JSON.parse(v.disk['iw-v3-luot:u1']).paid, 29);
   assert.equal(v.sent.filter(x => !/^GET \/api\/(me|state)$/.test(x.call)).length, 0, 'thêm lượt không gọi máy chủ, không có bước trả tiền'); assert.doesNotMatch(page + luotJs, /wallet|thẻ ngân hàng|số thẻ|\/api\/(pay|topup|wallet)/i);
@@ -690,22 +690,22 @@ test('cất, mở lại, xoá hẳn; chuyện đã mở trong hồ sơ thì đó
   assert.deepEqual(rows(u).map(r => [r.title, r.status, r.here]), [[STORY, 'Đã mở trong hồ sơ', false], ['Rác thải sinh hoạt dồn ứ ở khu tôi ở', 'Đang kể', true], ['Nghề dệt thổ cẩm ít người trẻ theo', 'Đã gửi', false]]); assert.equal(u.els['#cat'].hidden, true);
   for (const r of rows(u)) assert.deepEqual(r.acts.map(b => b.text), ['Cất đi']);
   // Cất chuyện đang mở: về chuyện mới, có lời báo kèm nút lấy lại.
-  rows(u)[1].acts[0].listeners.click(); await u.settle(); assert.equal(u.els['#tro-ten'].text, 'Chuyện mới'); assert.equal(rows(u).length, 2); assert.deepEqual(rows(u, '#cat-ds').map(r => r.title), ['Rác thải sinh hoạt dồn ứ ở khu tôi ở']); assert.equal(u.els['#cat'].hidden, false); assert.equal(u.els['#cat-so'].text, '(1)');
-  assert.equal(u.els['#bao'].hidden, false); assert.equal(u.els['#bao-loi'].text, 'Đã cất “Rác thải sinh hoạt dồn ứ ở khu tôi ở”.'); u.els['#bao-lai'].listeners.click(); assert.equal(rows(u).length, 3); assert.equal(u.els['#cat'].hidden, true); assert.equal(u.els['#bao'].hidden, true);
+  rows(u)[1].acts[0].listeners.click(); await tick(); await u.settle(); assert.equal(u.els['#tro-ten'].text, 'Chuyện mới'); assert.equal(rows(u).length, 2); assert.deepEqual(rows(u, '#cat-ds').map(r => r.title), ['Rác thải sinh hoạt dồn ứ ở khu tôi ở']); assert.equal(u.els['#cat'].hidden, false); assert.equal(u.els['#cat-so'].text, '(1)');
+  assert.equal(u.els['#bao'].hidden, false); assert.equal(u.els['#bao-loi'].text, 'Đã cất “Rác thải sinh hoạt dồn ứ ở khu tôi ở”.'); u.els['#bao-lai'].listeners.click(); await tick(); assert.equal(rows(u).length, 3); assert.equal(u.els['#cat'].hidden, true); assert.equal(u.els['#bao'].hidden, true);
   // Đã cất: mở lại hoặc xoá hẳn (hỏi một lần).
-  rows(u)[1].acts[0].listeners.click(); await u.settle(); let away = rows(u, '#cat-ds'); assert.deepEqual(away[0].acts.map(b => b.text), ['Mở lại', 'Xoá hẳn']);
-  const no = ui({me: ME, local: u.disk, saved, agree: false}); await no.settle(); rows(no, '#cat-ds')[0].acts[1].listeners.click(); assert.equal(no.asked.length, 1); assert.match(no.asked[0], /^Xoá hẳn chuyện “Rác thải sinh hoạt dồn ứ ở khu tôi ở”\? Xoá rồi không lấy lại được\.$/); assert.equal(rows(no, '#cat-ds').length, 1, 'không đồng ý thì còn nguyên');
-  away[0].acts[0].listeners.click(); await u.settle(); assert.equal(u.els['#tro-ten'].text, 'Rác thải sinh hoạt dồn ứ ở khu tôi ở'); assert.equal(rows(u).length, 3); assert.equal(u.els['#cat'].hidden, true);
-  rows(u).find(r => r.here).acts[0].listeners.click(); await u.settle(); rows(u, '#cat-ds')[0].acts[1].listeners.click(); assert.equal(u.asked.length, 1); assert.deepEqual(u.talks('u1').talks.map(t => t.id).sort(), [A, C]); assert.equal(u.els['#cat'].hidden, true); assert.equal(u.els['#bao-lai'].hidden, true, 'xoá hẳn thì không có nút lấy lại');
+  rows(u)[1].acts[0].listeners.click(); await tick(); await u.settle(); let away = rows(u, '#cat-ds'); assert.deepEqual(away[0].acts.map(b => b.text), ['Mở lại', 'Xoá hẳn']);
+  const no = ui({me: ME, local: u.disk, saved, agree: false}); await no.settle(); rows(no, '#cat-ds')[0].acts[1].listeners.click(); await tick(); assert.equal(no.asked.length, 1); assert.match(no.asked[0], /^Xoá hẳn chuyện “Rác thải sinh hoạt dồn ứ ở khu tôi ở”\? Xoá rồi không lấy lại được\.$/); assert.equal(rows(no, '#cat-ds').length, 1, 'không đồng ý thì còn nguyên');
+  away[0].acts[0].listeners.click(); await tick(); await u.settle(); assert.equal(u.els['#tro-ten'].text, 'Rác thải sinh hoạt dồn ứ ở khu tôi ở'); assert.equal(rows(u).length, 3); assert.equal(u.els['#cat'].hidden, true);
+  rows(u).find(r => r.here).acts[0].listeners.click(); await tick(); await u.settle(); rows(u, '#cat-ds')[0].acts[1].listeners.click(); await tick(); assert.equal(u.asked.length, 1); assert.deepEqual(u.talks('u1').talks.map(t => t.id).sort(), [A, C]); assert.equal(u.els['#cat'].hidden, true); assert.equal(u.els['#bao-lai'].hidden, true, 'xoá hẳn thì không có nút lấy lại');
   // Chuyện có hồ sơ đã gửi: cất được, không có nút xoá.
-  rows(u)[1].acts[0].listeners.click(); await u.settle(); assert.deepEqual(rows(u, '#cat-ds')[0].acts.map(b => b.text), ['Mở lại']); assert.equal(u.talks('u1').talks.find(t => t.id === C).away, true);
+  rows(u)[1].acts[0].listeners.click(); await tick(); await u.settle(); assert.deepEqual(rows(u, '#cat-ds')[0].acts.map(b => b.text), ['Mở lại']); assert.equal(u.talks('u1').talks.find(t => t.id === C).away, true);
   // Chuyện đã mở trong hồ sơ: xem lại được, ô nhập nhường chỗ cho thẻ dẫn về hồ sơ; bấm là mở đúng ý tưởng đó.
-  await rows(u)[0].pick.listeners.click(); await u.settle(); assert.equal(u.mine().length, 6); assert.equal(u.els['#dong'].hidden, false); for (const id of ['#tro-form', '#goi-y', '#ghi']) assert.equal(u.els[id].hidden, true, id); assert.equal(u.els['#luu'].hidden, true); assert.ok(u.log().classes.has('da-mo'));
+  await rows(u)[0].pick.listeners.click(); await tick(); await u.settle(); assert.equal(u.mine().length, 6); assert.equal(u.els['#dong'].hidden, false); for (const id of ['#tro-form', '#goi-y', '#ghi']) assert.equal(u.els[id].hidden, true, id); assert.equal(u.els['#luu'].hidden, true); assert.ok(u.log().classes.has('da-mo'));
   assert.match(u.els['#dong-loi'].text, /^Chuyện này đã nằm trong hồ sơ của bạn\./); await u.send('thêm một câu'); assert.equal(u.mine().length, 6, 'viết tiếp thì ở cổng'); assert.equal(u.disk['iw-v3-luot:u1'], undefined, 'xem lại không tốn lượt');
   await u.click('#dong-mo'); const sent = JSON.parse(u.store['iw-handoff']); assert.equal(sent.id, IA); assert.equal(sent.title, STORY); assert.equal(u.ctx.location.href, '/#brainstorm');
   await u.click('#dong-moi'); assert.equal(u.els['#dong'].hidden, true); assert.equal(u.els['#tro-form'].hidden, false); assert.equal(u.els['#tro-ten'].text, 'Chuyện mới'); assert.ok(!u.log().classes.has('da-mo'));
   // Hồ sơ đã gửi: lời trên thẻ nói đúng tình trạng.
-  await rows(u, '#cat-ds')[0].pick.listeners.click(); await u.settle(); assert.match(u.els['#dong-loi'].text, /^Hồ sơ của chuyện này đã gửi đi rồi\./);
+  await rows(u, '#cat-ds')[0].pick.listeners.click(); await tick(); await u.settle(); assert.match(u.els['#dong-loi'].text, /^Hồ sơ của chuyện này đã gửi đi rồi\./);
   // Đủ 40 chuyện: nói rõ, không mở thêm, không tự xoá.
   const many = {'iw-v3-chuyen:u1': JSON.stringify({talks: Array.from({length: 40}, (_, k) => mk('v3-' + String(k).padStart(8, '0'), ['chuyện ' + k])), notes: []})}, f = ui({me: ME, local: many}); await f.settle(); await f.send('chuyện thứ 41');
   assert.deepEqual(f.mine(), []); assert.match(f.texts(f.log()).at(-1), /^Bạn đang có 40 chuyện, mình chưa mở thêm được\./); assert.equal(f.talks('u1').talks.length, 40); assert.equal(f.disk['iw-v3-luot:u1'], undefined, 'không mất lượt cho câu không gửi được');
@@ -733,4 +733,110 @@ test('cổng mở lại đúng ý tưởng của chuyện: không tạo bản th
   for (const id of ['cu', 'v3-ngan', 'V3-ABCDEFGH1234', 'v3-abcdefgh1234 ', 5, null, ['v3-abcdefgh1234'], {}, 'v3-' + 'a'.repeat(33), '__proto__']) { const before = ctx.peek().state.ideas.length, s = take({id, title: 'Mã lạ', problem: 'p'}); assert.equal(s.state.ideas.length, before + 1, String(id)); assert.match(s.state.ideas[0].id, /^moi-/, String(id)); }
   assert.equal(ctx.peek().state.ideas.find(i => i.id === 'cu').problem, 'từ trước');
   assert.match(app, /HANDOFF_ID=\/\^v3-\[a-z0-9\]\{8,32\}\$\//);
+});
+
+/* ---------- Sau lượt rà soát các chuyện và lượt hỏi ---------- */
+const IDEA = [STORY, 'Ngõ 5', 'Trẻ nhỏ', 'Hằng ngày', 'Chưa', 'Mượn sân trường'];
+test('lượt cuối cùng: đang trả lời thì thẻ nghỉ chưa hiện và chưa bấm được; trả lời xong, mở hồ sơ mang theo cả câu vừa nói', async () => {
+  const u = ui({me: ME, local: {'iw-v3-luot:u1': JSON.stringify({start: Date.now(), used: 12, paid: 0})}}); await u.settle();
+  for (const t of [...IDEA, 'Đi tiếp với mình']) await u.send(t); assert.equal(u.els['#nghi'].hidden, true);
+  u.els['#tro-o'].value = 'Tôi thấy tận mắt'; u.els['#tro-form'].listeners.submit({preventDefault() {}});
+  assert.equal(JSON.parse(u.disk['iw-v3-luot:u1']).used, 20); assert.equal(u.els['#nghi'].hidden, true, 'lượt đang dở: thẻ nghỉ chưa hiện'); assert.equal(u.els['#tro-form'].hidden, false);
+  for (const id of ['#nghi-viet', '#dong-mo', '#luu']) u.els[id].listeners.click(); // bấm ngay trong lúc trợ lý đang trả lời
+  await u.settle(); assert.equal('iw-handoff' in u.store, false, 'đang trả lời thì chưa nút nào chuyển sang cổng'); assert.equal(u.ctx.location.href, ''); assert.equal(u.els['#nghi'].hidden, false); assert.equal(u.els['#tro-form'].hidden, true);
+  await u.click('#nghi-viet'); const sent = JSON.parse(u.store['iw-handoff']); assert.equal(sent.evidence, 'Tôi thấy tận mắt', 'câu trả lời cuối không bị rơi'); assert.equal(sent.stage, 1); assert.equal(u.ctx.location.href, '/#research'); assert.equal(u.talks('u1').talks[0].ideaId, sent.id);
+  assert.match(page, /ready\(false\); \/\/ bận trước khi vẽ lại/); assert.match(html, /id="luu" hidden>Dừng ở đây, viết tiếp trong hồ sơ</, 'nút dừng nói rõ viết tiếp ở đâu');
+});
+test('máy không lưu được: trang nói rõ một dòng và không câu nào bảo là đã lưu; lưu lại được thì dòng đó mất', async () => {
+  const S = mod(storeJs, 'V3Store'), L = mod(luotJs, 'V3Allowance'), d = {}, box = {full: true, getItem: k => d[k] ?? null, setItem(k, v) { if (this.full) throw new Error('đầy'); d[k] = String(v); }};
+  const s = S.open(box, 'u1'); assert.equal(s.ok(), true, 'chưa ghi gì thì chưa có gì sai'); const t = s.start('Chuyện một', 1); assert.equal(s.ok(), false); assert.equal(s.addNote('ý'), true); assert.equal(s.say(t.id, 'lời hai', 2), true); assert.deepEqual(Object.keys(d), []);
+  assert.equal(s.list().length, 1, 'trong lúc trang còn mở thì vẫn giữ'); assert.equal(s.get(t.id).said.length, 2); box.full = false; s.leg(t.id, 1); assert.equal(s.ok(), true); assert.deepEqual(JSON.parse(d['iw-v3-chuyen:u1']).talks[0].said, ['Chuyện một', 'lời hai'], 'ghi lại được thì ghi đủ'); assert.deepEqual(JSON.parse(d['iw-v3-chuyen:u1']).notes, ['ý']);
+  box.full = true; const a = L.open(box, 'u1'); assert.equal(a.ok(), true); a.spend(5); assert.equal(a.ok(), false); assert.equal(a.look(6).left, 19); box.full = false; a.spend(7); assert.equal(a.ok(), true); assert.equal(JSON.parse(d['iw-v3-luot:u1']).used, 2);
+  assert.equal(S.open(disk(), undefined).ok(), false, 'không có mã tài khoản thì không lưu được gì');
+  // Trên trang.
+  const u = ui({me: ME, lockDisk: true, local: {'iw-v3-luot:u1': JSON.stringify({start: Date.now(), used: 16, paid: 0})}}); await u.settle(); assert.equal(u.els['#chua-luu'].hidden, true);
+  await u.send(STORY); assert.equal(u.els['#chua-luu'].hidden, false); assert.match(html, /id="chua-luu" role="status" hidden>Máy này chưa lưu được chuyện của bạn, đóng trang là mất\./);
+  assert.ok(u.texts(u.log()).includes('Mình sắp hết lượt giúp.')); assert.ok(!u.texts(u.log()).some(t => /đã lưu/.test(t)), 'không bảo là đã lưu');
+  await u.click('#ghi'); u.els['#ghi-o'].value = 'Ý khác'; u.els['#ghi-form'].listeners.submit({preventDefault() {}}); await u.settle();
+  assert.ok(!u.texts(u.log()).some(t => t.startsWith('Ghi rồi'))); assert.equal(u.texts(u.log()).at(-1), 'Mình nhớ ý này trong lúc trang còn mở, nhưng máy này chưa lưu được. Mình quay lại chuyện “' + STORY + '” nhé.'); assert.equal(u.els['#de-danh'].children.length, 1);
+  assert.equal(u.disk['iw-v3-chuyen:u1'], undefined); u.flags.lockDisk = false; await u.send('Ngõ 5'); assert.equal(u.els['#chua-luu'].hidden, true); assert.deepEqual(u.talks('u1').talks[0].said, [STORY, 'Ngõ 5']); assert.deepEqual(u.talks('u1').notes, ['Ý khác']);
+  const none = ui({me: {name: 'Không mã'}}); await none.settle(); await none.send(STORY); assert.equal(none.els['#chua-luu'].hidden, false);
+});
+test('hai tab cùng tài khoản: tab này không ghi đè chuyện, ý và lượt của tab kia; thanh bên và số lượt được làm mới', async () => {
+  const S = mod(storeJs, 'V3Store'), L = mod(luotJs, 'V3Allowance'), box = disk(), a = S.open(box, 'u1'), b = S.open(box, 'u1');
+  const ta = a.start('Chuyện ở tab một', 1), tb = b.start('Chuyện ở tab hai', 2); a.addNote('ý tab một'); b.addNote('ý tab hai'); a.say(ta.id, 'nói tiếp', 3); b.putAway(tb.id, true);
+  const both = S.open(box, 'u1'); assert.deepEqual(both.list().map(t => t.said), [['Chuyện ở tab một', 'nói tiếp']]); assert.deepEqual(both.away().map(t => t.title), ['Chuyện ở tab hai']); assert.deepEqual(both.notes(), ['ý tab hai', 'ý tab một']);
+  assert.equal(a.away().length, 0, 'chưa đọc lại thì chưa thấy'); a.refresh(); assert.equal(a.away().length, 1); assert.equal(a.say(tb.id, 'tab một nói vào chuyện của tab hai', 4), true); assert.equal(S.open(box, 'u1').get(tb.id).said.length, 2);
+  const x = L.open(box, 'u1'), y = L.open(box, 'u1'); x.spend(10); y.spend(11); x.spend(12); y.topUp(0); assert.deepEqual(plain(x.look(13)), {left: 47, free: 17, paid: 30, back: 10 + 5 * 3600e3, low: false}); assert.deepEqual(plain(y.look(13)), plain(x.look(13)));
+  // Trên trang: hai tab dùng chung một kho.
+  const shared = {}, one = ui({me: ME, share: shared}), two = ui({me: ME, share: shared}); await one.settle(); await two.settle();
+  await one.send(STORY); await two.send('Rác thải sinh hoạt dồn ứ ở khu tôi ở'); assert.equal(one.talks('u1').talks.length, 2, 'cả hai chuyện đều còn'); assert.equal(JSON.parse(shared['iw-v3-luot:u1']).used, 2);
+  assert.equal(rows(one).length, 1); assert.equal(typeof one.win.storage, 'function'); one.win.storage({key: 'iw-v3-chuyen:u1'}); one.win.storage({key: 'iw-v3-luot:u1'});
+  assert.deepEqual(rows(one).map(r => [r.title, r.here]), [['Rác thải sinh hoạt dồn ứ ở khu tôi ở', false], [STORY, true]]); assert.match(one.els['#ben-luot'].text, /^Còn 18 lượt/); assert.deepEqual(one.mine(), [STORY], 'chuyện đang mở không bị đụng tới');
+  one.win.storage({key: 'khoa-khac'}); one.win.storage({key: null}); assert.equal(rows(one).length, 2);
+  // Tab kia nói thêm vào chính chuyện đang mở ở đây: dựng lại; tab kia xoá nó: về chuyện mới.
+  const id = one.store['iw-v3-dang'], s2 = S.open({getItem: k => shared[k] ?? null, setItem: (k, v) => { shared[k] = v; }}, 'u1'); s2.say(id, 'Ngõ 5', Date.now()); one.win.storage({key: 'iw-v3-chuyen:u1'}); await one.settle(); assert.deepEqual(one.mine(), [STORY, 'Ngõ 5']);
+  s2.putAway(id, true); s2.remove(id, false); one.win.storage({key: 'iw-v3-chuyen:u1'}); await one.settle(); assert.equal(one.els['#tro-ten'].text, 'Chuyện mới'); assert.deepEqual(one.mine(), []); assert.equal(rows(one).length, 1);
+});
+test('tài khoản xem thử: chuyện, ý và lượt nằm trong kho riêng của tab; tab mới bắt đầu trống với đủ lượt', async () => {
+  const demo = {id: 'd', name: 'Khách', demo: true}, d = ui({me: demo}); await d.settle(); await d.send(STORY); await d.click('#ghi'); d.els['#ghi-o'].value = 'Ý của người trình bày trước'; d.els['#ghi-form'].listeners.submit({preventDefault() {}}); await d.settle();
+  assert.deepEqual(Object.keys(d.disk), [], 'không ghi gì vào kho dùng chung của máy'); assert.deepEqual(Object.keys(d.store).sort(), ['iw-v3-chuyen:d', 'iw-v3-dang', 'iw-v3-luot:d']); assert.equal(JSON.parse(d.store['iw-v3-luot:d']).used, 1); assert.equal(d.els['#chua-luu'].hidden, true);
+  const same = ui({me: demo, kept: d.store}); await same.settle(); assert.deepEqual(same.mine(), [STORY], 'tải lại trong cùng tab thì còn'); assert.equal(same.els['#de-danh'].children.length, 1);
+  const next = ui({me: demo, local: d.disk}); await next.settle(); assert.deepEqual(rows(next), []); assert.equal(next.els['#de-danh'].children.length, 0); assert.equal(next.els['#ben-luot'].text, 'Còn 20 lượt'); assert.deepEqual(next.mine(), []);
+  assert.equal(typeof d.win.storage, 'function'); d.win.storage({key: 'iw-v3-chuyen:d'}); assert.equal(rows(d).length, 1, 'tin từ tab khác không áp vào tài khoản xem thử');
+  const real = ui({me: ME}); await real.settle(); await real.send(STORY); assert.deepEqual(Object.keys(real.disk).sort(), ['iw-v3-chuyen:u1', 'iw-v3-luot:u1'], 'tài khoản thường vẫn lưu lâu dài trên máy'); assert.deepEqual(Object.keys(real.store), ['iw-v3-dang']);
+});
+test('chuyển sang cổng không thành: chuyện vẫn mở và nói rõ; tài khoản đã đổi thì tải lại chứ không chuyển; mất mạng lúc hỏi lại thì vẫn đi', async () => {
+  const button = (x, text) => x.made.filter(n => n.tag === 'button' && n.text === text).at(-1);
+  // Trình duyệt chặn kho tạm.
+  let u = ui({me: ME, blockHandoff: true}); await u.settle(); for (const t of IDEA) await u.send(t); let keep = button(u, 'Mở bản nháp để viết tiếp'); await keep.listeners.click(); await tick();
+  assert.equal('iw-handoff' in u.store, false); assert.equal(u.ctx.location.href, ''); assert.equal(keep.disabled, false); assert.equal(u.talks('u1').talks[0].ideaId, '', 'chưa chuyển được thì chưa ghi mã ý tưởng'); assert.match(u.texts(u.log()).at(-1), /^Trình duyệt đang chặn lưu tạm nên chưa mở được hồ sơ\. Chuyện này vẫn mở, bạn kể tiếp được/);
+  assert.equal(u.els['#dong'].hidden, true); assert.deepEqual(rows(u).map(r => r.status), ['Đang kể']); await u.send('Đi tiếp với mình'); assert.equal(u.mine().length, 7, 'kể tiếp được');
+  u.flags.blockHandoff = false; await u.click('#luu'); const sent = JSON.parse(u.store['iw-handoff']); assert.equal(u.talks('u1').talks[0].ideaId, sent.id); assert.equal(u.ctx.location.href, '/#research');
+  // Tab đã bị đăng nhập sang tài khoản khác, hoặc đã đăng xuất.
+  for (const now of [{id: 'u2', name: 'An'}, null, {name: 'Không mã'}]) {
+    u = ui({me: ME}); await u.settle(); for (const t of IDEA) await u.send(t); u.setMe(now); keep = button(u, 'Mở bản nháp để viết tiếp'); await keep.listeners.click(); await tick();
+    assert.equal('iw-handoff' in u.store, false, JSON.stringify(now)); assert.equal(u.ctx.location.href, ''); assert.equal(u.flags.reloads, 1); assert.equal(u.talks('u1').talks[0].ideaId, '');
+  }
+  // Không hỏi lại được (mất mạng): vẫn chuyển, cổng tự kiểm lần nữa.
+  u = ui({me: ME}); await u.settle(); for (const t of IDEA) await u.send(t); u.flags.meOffline = true; await button(u, 'Mở bản nháp để viết tiếp').listeners.click(); await tick(); assert.equal(JSON.parse(u.store['iw-handoff']).title.length > 0, true); assert.equal(u.flags.reloads, 0);
+  assert.match(app, /if\(!ownsState\(\)\)\{location\.reload\(\);return\}/);
+  // Bấm hai nút liền nhau: chỉ một lần chuyển.
+  u = ui({me: ME}); await u.settle(); for (const t of [...IDEA, 'Đi tiếp với mình', 'a']) await u.send(t); const calls = () => u.sent.filter(x => x.call === 'GET /api/me').length, before = calls(); u.els['#luu'].listeners.click(); button(u, 'Mở bản nháp để viết tiếp').listeners.click(); await tick(); assert.equal(calls(), before + 1);
+});
+test('chưa tra được hồ sơ nào đã gửi thì chuyện đã có hồ sơ chưa xoá được; quay lại tab thì tra lại', async () => {
+  const mk = (id, title, more = {}) => ({id, title, said: [title], at: 0, made: 1, touched: 1, away: true, ideaId: '', ...more}), I = 'v3-dddddddd4444';
+  const local = {'iw-v3-chuyen:u1': JSON.stringify({talks: [mk('v3-aaaaaaaa1111', 'Đã có hồ sơ', {ideaId: I, touched: 2}), mk('v3-bbbbbbbb2222', 'Chưa có hồ sơ')], notes: []})};
+  const u = ui({me: ME, local, saved: 'offline'}); await u.settle(); assert.deepEqual(rows(u, '#cat-ds').map(r => [r.title, r.acts.map(b => b.text)]), [['Đã có hồ sơ', ['Mở lại']], ['Chưa có hồ sơ', ['Mở lại', 'Xoá hẳn']]]);
+  const S = mod(storeJs, 'V3Store'); assert.match(page, /talks\.remove\(t\.id, !!t\.ideaId && \(!sentKnown \|\| sent\.has\(t\.ideaId\)\)\)/, 'lúc xoá cũng kiểm lại');
+  // Có mạng lại, người dùng quay lại tab: hồ sơ chưa gửi thì xoá được.
+  u.flags.saved = [200, {rev: 2, state: {ideas: [{id: I, title: 'x'}]}}]; assert.equal(typeof u.doc.visibilitychange, 'function'); await u.doc.visibilitychange(); await u.settle(); assert.deepEqual(rows(u, '#cat-ds')[0].acts.map(b => b.text), ['Mở lại', 'Xoá hẳn']); assert.equal(rows(u, '#cat-ds')[0].status, 'Đã mở trong hồ sơ');
+  u.flags.saved = [200, {rev: 3, state: {ideas: [{id: I, title: 'x', submitted: '25/12/2026'}]}}]; await u.doc.visibilitychange(); await u.settle(); assert.deepEqual(rows(u, '#cat-ds')[0].acts.map(b => b.text), ['Mở lại']); assert.equal(rows(u, '#cat-ds')[0].status, 'Đã gửi');
+  u.ctx.document.visibilityState = 'hidden'; const calls = u.sent.length; await u.doc.visibilitychange(); assert.equal(u.sent.length, calls, 'tab đang ẩn thì không tra');
+});
+test('thêm lượt chỉ nhận đúng ba mức; dòng chỉ có ký tự lạ không tốn lượt; bấm ý để dành lúc đã đủ 40 chuyện thì nói rõ', async () => {
+  const L = mod(luotJs, 'V3Allowance'), a = L.open(disk(), 'u1');
+  for (const k of ['length', 'constructor', '__proto__', '0', 1.5, -1, 3, null, undefined, NaN, Infinity, [0], {}]) { assert.equal(a.topUp(k), 0, String(k)); assert.deepEqual(plain(a.look(1)), {left: 20, free: 20, paid: 0, back: 0, low: false}, String(k)); }
+  assert.equal(a.topUp(2), 200); assert.equal(a.look(1).paid, 200);
+  const u = ui({me: ME}); await u.settle(); for (const junk of ['\u0000\u0007', '   ', '\u001f \u007f']) await u.send(junk); assert.deepEqual(u.mine(), []); assert.deepEqual(Object.keys(u.disk), [], 'không tốn lượt, không thành chuyện');
+  await u.send('a\u0000b'); assert.deepEqual(u.mine(), ['a b']); assert.equal(JSON.parse(u.disk['iw-v3-luot:u1']).used, 1);
+  const mk = k => ({id: 'v3-' + String(k).padStart(8, '0'), title: 'chuyện ' + k, said: ['chuyện ' + k], at: 0, made: 1, touched: 1, away: false, ideaId: ''});
+  const f = ui({me: ME, local: {'iw-v3-chuyen:u1': JSON.stringify({talks: Array.from({length: 40}, (_, k) => mk(k)), notes: ['Ý để dành']})}}); await f.settle();
+  await f.els['#de-danh'].children[0].children[0].listeners.click(); await f.settle(); assert.match(f.texts(f.log()).at(-1), /^Bạn đang có 40 chuyện, mình chưa mở thêm được\./); assert.deepEqual(f.talks('u1').notes, ['Ý để dành'], 'ý vẫn nằm đó'); assert.equal(f.disk['iw-v3-luot:u1'], undefined);
+});
+test('màn trò chuyện cho người dùng bàn phím và trình đọc màn hình: vùng chính, ngăn kéo che phần sau, dựng lại không đọc lại, vẽ lại không mất thực đơn đang mở', async () => {
+  assert.match(html, /<main class="tro" id="tro" aria-labelledby="tro-ten">/); assert.equal(html.match(/<main\b/g).length, 2, 'hai vùng chính, mỗi lúc chỉ một vùng hiện'); assert.match(html, /<div class="ung" id="ung" hidden>/);
+  assert.doesNotMatch(html, /phiên đăng nhập/); assert.match(html, /id="cho" role="status" hidden>Đang xem bạn đã đăng nhập chưa…</);
+  assert.match(html, /name="viewport" content="width=device-width, initial-scale=1"/, 'trang giới thiệu giữ nguyên cách co theo bàn phím'); assert.match(page, /visualViewport\.addEventListener\('resize', fit\)/); assert.match(css, /\.ung\{[^}]*height:var\(--cao,100dvh\)/);
+  const u = ui({me: ME}); await u.settle(); await u.send(STORY); await u.click('#moi'); await u.send('Rác thải sinh hoạt dồn ứ ở khu tôi ở');
+  // Ngăn kéo và tờ thêm lượt: phần phía sau không bấm, không đọc được.
+  await u.click('#mo-ben'); assert.equal(u.els['#tro'].inert, true); assert.equal(u.els['#ben'].inert, false); assert.equal(u.els['#man'].hidden, false); await u.click('#man'); assert.equal(u.els['#tro'].inert, false); assert.equal(u.els['#man'].hidden, true);
+  await u.click('#luot'); assert.equal(u.els['#tro'].inert, true); assert.equal(u.els['#ben'].inert, true); let focused = ''; u.els['#tro-o'].focus = () => { focused = 'tro-o'; }; u.els['#nghi'].hidden = true; u.els['#luot'].focus = () => { focused = 'luot'; };
+  await u.click('#to-dong'); assert.equal(u.els['#tro'].inert, false); assert.equal(u.els['#ben'].inert, false); assert.equal(focused, 'luot', 'con trỏ về nút đã mở tờ');
+  // Dựng lại một chuyện: vùng đọc tự động tắt trong lúc dựng.
+  const live = []; u.els['#loi-khung'].setAttribute = (k, v) => { if (k === 'aria-live') live.push(v); }; await rows(u)[1].pick.listeners.click(); await u.settle(); assert.deepEqual(live, ['off', 'polite']);
+  // Vẽ lại thanh bên (ví dụ sau một câu trả lời): thực đơn đang mở vẫn mở, con trỏ vẫn ở nút đó.
+  const second = rows(u)[1]; await u.els['#ds'].children[1].children[1].listeners.click(); assert.equal(u.els['#ds'].children[1].children[2].hidden, false); u.ctx.document.activeElement = u.els['#ds'].children[1].children[1];
+  await u.send('Ngõ 5'); const moved = u.els['#ds'].children.find(li => li.children[0].children[0].text === second.title); assert.equal(moved.children[2].hidden, false, 'thực đơn còn mở sau khi vẽ lại'); assert.equal(moved.children[1].attrs['aria-expanded'], 'true');
+  assert.match(page, /if \(w\.focus\) p\[w\.focus\]\.focus\(\{preventScroll: true\}\)/);
 });

@@ -173,7 +173,7 @@ html.dong .dem{display:block;position:absolute;inset:0;background:#070d2b}
 
 /* ---------- Sau khi đăng nhập: một ứng dụng trò chuyện lặng. Thanh bên giữ các chuyện, cuộc trò chuyện chiếm phần còn lại. ---------- */
 html.trong,html.trong body{height:100%;overflow:hidden}html.trong body{background:#fffaf0;font-size:16px;line-height:1.55}
-.ung{display:grid;grid-template-columns:280px minmax(0,1fr);height:100vh;height:100dvh}
+.ung{display:grid;grid-template-columns:280px minmax(0,1fr);height:100vh;height:var(--cao,100dvh)}
 .ung h1,.ung h2{font-family:var(--chu-lon);font-weight:650;letter-spacing:0;line-height:1.25}
 .ben{display:flex;flex-direction:column;gap:14px;min-height:0;padding:18px 12px 12px;background:var(--cham);color:#fff;font-size:15px}
 .ben .ten{padding:0 6px}.ben .hoa i:nth-child(4){background:var(--nghe)}
@@ -203,6 +203,7 @@ html.trong,html.trong body{height:100%;overflow:hidden}html.trong body{backgroun
 /* Chuyện mới: lời chào đứng giữa màn hình, gợi ý mở đầu ngay bên dưới. */
 .tro.chao .loi-khung{flex:0 1 auto;margin-top:auto}.tro.chao .tro-duoi{margin-bottom:auto}.tro.chao .loi li{max-width:none}.tro.chao .loi .may-noi>p{background:none;padding:0;font-size:clamp(18px,1.7vw,23px);line-height:1.5;font-weight:500}
 .ghi{margin-top:8px;padding:4px 2px;border:0;background:none;font-size:14px;color:#3e4672;text-decoration:underline;text-underline-offset:.2em;cursor:pointer}.ghi-nhap .chu-nut{padding:8px 6px;font-size:15px}
+.chua-luu{margin-top:10px;padding:8px 12px;border-radius:8px;background:#fbe3e3;font-size:14px;line-height:1.45}
 .the-duoi{margin-top:10px;padding:14px 16px;border-radius:22px 7px;background:#fff;box-shadow:0 0 0 2px var(--cham)}.the-duoi .nhap-viec{margin-top:10px}
 .loi.da-mo .nhap-viec,.loi.da-mo .nhap-khac{display:none}
 .man{position:fixed;inset:0;z-index:20;background:#141940a6}
