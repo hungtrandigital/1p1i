@@ -130,3 +130,4 @@ body[data-account=in] .sign-in,body[data-account=in] .sign-up,body:not([data-acc
 @media(min-width:731px) and (max-width:1199px){.heritage-list li{grid-template-columns:minmax(180px,.42fr) minmax(0,1fr)}.heritage-when{grid-column:1}.heritage-name{grid-column:1}.heritage-list li>p{grid-column:2;grid-row:1/span 2}.heritage-by{grid-column:2}}
 @media(min-width:960px){.heritage>.section-head>div{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:clamp(28px,4vw,72px);align-items:start}.heritage>.section-head p{font-size:clamp(17px,1.05vw,20px);margin-top:0}}
 @media(min-width:1200px){.heritage-list li{grid-template-columns:minmax(150px,.55fr) minmax(190px,.8fr) minmax(0,2fr) minmax(220px,1fr)}}
+.phone-shown{font-size:30px;font-weight:600;letter-spacing:.04em;margin:6px 0 14px;font-variant-numeric:tabular-nums}

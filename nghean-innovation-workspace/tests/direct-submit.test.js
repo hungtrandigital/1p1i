@@ -6,13 +6,13 @@ const MB = 1024 * 1024, long = 'Nội dung đủ dài để hợp lệ';
 
 /* ---------- Cổng: các hàm của app.js chạy với phần còn lại của trang được thay bằng hàm giả ---------- */
 const line = name => { const m = new RegExp('^(?:const|let|function) ' + name + '\\b.*$', 'm').exec(app); assert.ok(m, 'thiếu ' + name); return m[0]; };
-const LOGIC = ['xpInfo', 'FILE_TYPES', 'FILE_JUNK', 'ideaFiles', 'pickFiles', 'canSend', 'fileSize', 'fileWhy', 'filesList', 'filesBox', 'freshDirect', 'direct', 'clearDirect', 'filesNow', 'setFiles', 'showFiles', 'addFiles', 'dropFile', 'maySend', 'sendIdea', 'sendDirect', 'fieldConfig'];
-function portal({account = {id: 'u1'}, demo = '', route = 'submit', ideas = []} = {}) {
+const LOGIC = ['xpInfo', 'FILE_TYPES', 'FILE_JUNK', 'ideaFiles', 'pickFiles', 'canSend', 'fileSize', 'fileWhy', 'filesList', 'filesBox', 'freshDirect', 'direct', 'clearDirect', 'filesNow', 'setFiles', 'showFiles', 'addFiles', 'dropFile', 'maySend', 'PHONE_RE', 'cleanPhone', 'hasPhone', 'phoneThen', 'needPhone', 'sendIdea', 'sendDirect', 'fieldConfig'];
+function portal({account = {id: 'u1'}, demo = '', route = 'submit', ideas = [], contact = {phone: '0912345678', confirmedAt: '2026-12-25T00:00:00.000Z'}} = {}) {
   const said = [], went = [], els = {}, el = id => els[id] ??= {id, textContent: '', innerHTML: '', hidden: true, focused: 0, disabled: false, focus() { this.focused++; }, querySelector: () => els.send ??= {disabled: false}};
   const start = app.indexOf('const fieldConfig={'), fields = app.slice(start, app.indexOf('\n};', start) + 3);
   const page = vm.createContext({console, said, went, T: (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]), LOCALE: 'vi-VN', fmt: n => Number(n).toLocaleString('vi-VN'), escapeHTML: s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'),
     today: () => '24/12/2026', uid: () => 'moi-1', notify: m => said.push(m), go: r => went.push(r), requireAccount: () => !!account || (went.push('login'), false), demoNote: () => demo, $: s => el(s)});
-  vm.runInContext(`var route=${JSON.stringify(route)},saves=0,state={ideas:${JSON.stringify(ideas)},selected:${JSON.stringify(ideas[0]?.id ?? null)},notifs:[],profile:{name:'Lam'}};
+  vm.runInContext(`var route=${JSON.stringify(route)},saves=0,state={ideas:${JSON.stringify(ideas)},selected:${JSON.stringify(ideas[0]?.id ?? null)},notifs:[],profile:{name:'Lam'},contact:${JSON.stringify(contact)}};var phoneAsked=0,phoneModal=()=>{phoneAsked++};
     var save=()=>{saves++},touch=i=>{i.mtime=1},getIdea=()=>state.ideas.find(x=>x.id===state.selected);` + fields + '\n' + LOGIC.filter(n => n !== 'fieldConfig').map(line).join('\n') + '\n;var peek=()=>({direct,state,saves})', page);
   return {page, said, went, els, run: js => vm.runInContext(js, page), get direct() { return vm.runInContext('direct', page); }, get state() { return vm.runInContext('state', page); }, get saves() { return vm.runInContext('saves', page); }};
 }
@@ -55,7 +55,7 @@ test('gửi hồ sơ có tài liệu: bản gửi kèm danh sách tên và dung 
   const p = portal({route: 'production', ideas: [{id: 'i1', title: 'T', links: 'https://vi-du.example', files: [{name: 'a.pdf', size: 1200, id: 'thua', data: 'thừa'}], stage: 1}]});
   assert.equal(p.run('maySend(getIdea())'), true); p.run('sendIdea(getIdea())');
   const i = plain(p.state.ideas[0]);
-  assert.equal(i.submitted, '24/12/2026'); assert.equal(i.stage, 3); assert.equal(i.submission.version, 1); assert.deepEqual(i.submission.author, {name: 'Lam'});
+  assert.equal(i.submitted, '24/12/2026'); assert.equal(i.stage, 3); assert.equal(i.submission.version, 1); assert.deepEqual(i.submission.author, {name: 'Lam', phone: '0912345678'});
   assert.deepEqual(i.submission.data.files, [{name: 'a.pdf', size: 1200}]); assert.equal(i.submission.data.title, 'T'); assert.equal(i.submission.data.links, 'https://vi-du.example'); assert.equal(i.submission.data.problem, '');
   assert.deepEqual(p.went, ['records']); assert.equal(p.saves, 1); assert.equal(p.said.length, 1);
   assert.match(p.said[0], /^Đã gửi hồ sơ, bạn nhận 100 XP\. Bản minh họa: tài liệu đính kèm chưa được tải lên\.$/);

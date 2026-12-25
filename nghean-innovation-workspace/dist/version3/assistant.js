@@ -1,5 +1,5 @@
 /* Trợ lý của bản thử nghiệm v3: phần tra cứu và kịch bản, không đụng tới trang. Nạp sau data-province.js, data-business.js, data-heritage.js và data.js.
-   Giao diện (v3.js) chỉ gọi assistant.reply(conversation, {name}) và nhận về {text, steps[], sources[], choices[], draft?, tip?}.
+   Giao diện (v3.js) chỉ gọi assistant.reply(conversation, {name}) và nhận về {text, steps[], sources[], choices[], draft?, tip?}. draft.fresh: chuyện do người dùng tự nêu, chưa có bài toán đang mở nào gần; kèm draft.rows (các dòng để hiện).
    Bản thật thay scripted bằng một hàm gửi conversation lên máy chủ; máy chủ tra cùng ba kho (bài toán đang mở, Kho tri thức, Bảng vàng),
    đưa kết quả cho mô hình AI và trả về đúng hình dạng trên. Giao diện không phải đổi. */
 const V3Assistant = (() => {
@@ -86,44 +86,69 @@ const splitList = v => String(v || '').split(';').map(x => x.trim()).filter(Bool
 const upper = s => s.charAt(0).toUpperCase() + s.slice(1);
 const quote = d => '“' + d.title + '”';
 const card = d => ({type: d.type, title: d.title, line: d.line, href: d.href, open: d.open});
-const OPENERS = ['Rác thải sinh hoạt dồn ứ ở khu tôi ở', 'Nước ao tôm đổi bất thường mà không biết trước', 'Người lớn tuổi khó dùng dịch vụ trên điện thoại', 'Nghề dệt thổ cẩm ít người trẻ theo'];
+// Gợi ý cuối cố ý không có trong dữ liệu, để người trình bày cho thấy trợ lý làm gì khi chưa có bài toán nào gần.
+const OPENERS = ['Rác thải sinh hoạt dồn ứ ở khu tôi ở', 'Nước ao tôm đổi bất thường mà không biết trước', 'Người lớn tuổi khó dùng dịch vụ trên điện thoại', 'Nghề dệt thổ cẩm ít người trẻ theo', 'Khu tôi ở gần như không có sân chơi cho trẻ nhỏ'];
 const PEOPLE = ['Người dân quanh nơi tôi sống', 'Học sinh, sinh viên', 'Hộ sản xuất, kinh doanh nhỏ'];
 const ANGLES = ['Thử một mẫu nhỏ với vài người dùng thật', 'Gom thông tin đang rời rạc về một chỗ dễ xem', 'Sắp lại cách làm hiện nay, chưa cần công nghệ'];
+const OTHER = 'Chuyện của tôi khác các bài toán này'; // người dùng chọn câu này thì trợ lý thôi gắn với bài toán có sẵn
+/* Điều người dùng kể chưa có trong các bài toán đang mở: vẫn cùng họ phát triển thành ý tưởng. Trợ lý chỉ hỏi cho rõ và sắp lại lời của họ, không thêm dữ kiện, không dẫn nguồn. */
+const FRESH = [
+  ['where', 'Nơi xảy ra', 'Chuyện này xảy ra ở đâu?', ['Ở khu tôi sống', 'Ở trường tôi học', 'Ở nơi tôi làm việc']],
+  ['users', 'Người chịu ảnh hưởng', 'Ai là người chịu ảnh hưởng nhiều nhất?', PEOPLE],
+  ['signal', 'Dấu hiệu và mức độ', 'Bạn nhận ra chuyện này qua đâu, và nó xảy ra thường xuyên tới mức nào?', ['Tôi gặp hằng ngày', 'Mỗi tuần vài lần', 'Theo mùa hoặc theo đợt']],
+  ['tried', 'Đã thử', 'Đã có ai thử làm gì để giải quyết chưa, và kết quả ra sao?', ['Chưa thấy ai làm gì', 'Có làm nhưng chưa hiệu quả', 'Tôi chưa rõ']],
+  ['solution', 'Hướng giải quyết', 'Bạn định giải quyết theo hướng nào? Chọn một gợi ý hoặc viết cách của bạn.', ANGLES]
+];
 function titleOf(text) {
   const one = text.split(/[.!?\n]/)[0].trim() || text.trim(), short = one.length > 80 ? one.slice(0, 80).replace(/\s+\S*$/, '') + '…' : one;
   return upper(short);
 }
+function fresh(said, switched) {
+  const answers = said.slice(1), n = answers.length, tip = card(collections().knowledge.find(d => d.id === FIRST_READ));
+  if (n < FRESH.length) {
+    const [, , ask, choices] = FRESH[n];
+    if (n) return {steps: [], sources: [], text: ask, choices};
+    return switched
+      ? {steps: [], sources: [], text: 'Vậy ta đi theo chuyện của riêng bạn, không gắn với bài toán có sẵn. Tôi sẽ hỏi vài câu để làm rõ, rồi sắp lại thành bản nháp ý tưởng bằng chính lời của bạn. ' + ask, choices}
+      : {steps: ['Tra Bài toán đang mở', 'Tra Kho tri thức', 'Tra Bảng vàng'], sources: [], text: 'Tôi chưa tìm thấy bài toán đang mở nào gần với điều bạn kể, nên không gợi ý bài toán nào. Không sao: đây là bài toán do chính bạn nêu, và ta vẫn cùng phát triển nó thành ý tưởng. Tôi sẽ hỏi vài câu để làm rõ, rồi sắp lại thành bản nháp bằng chính lời của bạn. ' + ask, choices};
+  }
+  if (n > FRESH.length) return {steps: [], sources: [], text: 'Bản nháp ở trên vẫn còn nguyên. Bạn có thể lưu để soạn tiếp, hoặc bấm “Làm lại” để kể một câu chuyện khác.', choices: []};
+  const got = Object.fromEntries(FRESH.map(([key], k) => [key, answers[k]])), rows = FRESH.filter(([key]) => !['users', 'solution'].includes(key)).map(([key, label]) => [label, got[key]]);
+  return {steps: ['Sắp lại lời của bạn', 'Soạn bản nháp'], sources: [], choices: [], tip,
+    text: 'Tôi đã sắp các câu trả lời của bạn thành bản nháp dưới đây. Mọi nội dung là lời của bạn; tôi không thêm dữ kiện và không có nguồn nào để dẫn, vì chưa có bài toán đang mở nào gần với chuyện này. Lưu lại để soạn tiếp trong không gian làm việc, như mọi ý tưởng khác.',
+    draft: {fresh: true, title: titleOf(said[0]), problem: [said[0], ...rows.map(([label, value]) => label + ': ' + value)].join('\n'), users: got.users, solution: got.solution, challenge: '', challengeTitle: '', rows: [['Vấn đề', said[0]], ...rows.slice(0, 1), ['Người chịu ảnh hưởng', got.users], ...rows.slice(1), ['Hướng giải quyết', got.solution]]}};
+}
 const scripted = {
   async reply(conversation, {name = ''} = {}) {
-    const said = conversation.filter(m => m.role === 'user').map(m => String(m.text).trim()), hello = name ? 'Chào ' + name + '. ' : 'Chào bạn. ';
-    if (!said.length) return {steps: [], sources: [], text: hello + 'Điều gì ở nơi bạn sống, học tập hay làm việc khiến bạn trăn trở và muốn nó khác đi? Kể bằng lời của bạn, một hai câu là đủ.', choices: OPENERS};
-    const found = retrieve(said[0]), main = found.challenges[0];
+    const every = conversation.filter(m => m.role === 'user').map(m => String(m.text).trim()), hello = name ? 'Chào ' + name + '. ' : 'Chào bạn. ';
+    if (!every.length) return {steps: [], sources: [], text: hello + 'Điều gì ở nơi bạn sống, học tập hay làm việc khiến bạn trăn trở và muốn nó khác đi? Kể bằng lời của bạn, một hai câu là đủ. Chuyện chưa có trong các bài toán đang mở cũng được: ta vẫn cùng làm rõ và phát triển thành ý tưởng.', choices: OPENERS};
+    const found = retrieve(every[0]), main = found.challenges[0], turn = every.indexOf(OTHER, 1);
+    if (!main || turn > 0) return fresh(turn > 0 ? [every[0], ...every.slice(turn + 1)] : every, turn > 0);
+    const said = every;
     if (said.length === 1) {
       const sources = [...found.challenges, ...found.heritage, ...found.knowledge], no = d => ' [' + (sources.indexOf(d) + 1) + ']';
-      let text = found.challenges.length
-        ? 'Tôi tìm thấy ' + found.challenges.length + ' bài toán đang mở gần với điều bạn kể: ' + found.challenges.map(d => quote(d) + no(d)).join(' và ') + '.'
-        : 'Tôi chưa tìm thấy bài toán đang mở nào khớp với điều bạn kể, nên không gợi ý bài toán nào. Bạn vẫn đi tiếp được theo hướng ý tưởng tự do.';
+      let text = 'Tôi tìm thấy ' + found.challenges.length + ' bài toán đang mở gần với điều bạn kể: ' + found.challenges.map(d => quote(d) + no(d)).join(' và ') + '.';
       if (found.heritage.length) text += ' Trên Bảng vàng có một câu chuyện liên quan: ' + quote(found.heritage[0]) + no(found.heritage[0]) + '.';
       if (found.knowledge.length) text += ' Kho tri thức có ' + quote(found.knowledge[0]) + no(found.knowledge[0]) + '.';
-      return {steps: ['Tra Bài toán đang mở', 'Tra Kho tri thức', 'Tra Bảng vàng'], sources: sources.map(card), text: text + ' Để ý tưởng trúng hơn: ai là người chịu ảnh hưởng nhiều nhất?',
-        choices: main ? splitList(main.beneficiary).slice(0, 3).map(upper) : PEOPLE};
+      return {steps: ['Tra Bài toán đang mở', 'Tra Kho tri thức', 'Tra Bảng vàng'], sources: sources.map(card), text: text + ' Nếu chuyện của bạn khác, hãy chọn “' + OTHER + '”. Còn nếu gần đúng: ai là người chịu ảnh hưởng nhiều nhất?',
+        choices: [...splitList(main.beneficiary).slice(0, 3).map(upper), OTHER]};
     }
     if (said.length === 2) {
-      const starts = main ? splitList(main.start).slice(0, 3) : [];
+      const starts = splitList(main.start).slice(0, 3);
       return starts.length
-        ? {steps: ['Đọc gợi ý bắt đầu của bài toán'], sources: [card(main)], text: 'Với ' + quote(main) + ' [1], nơi đặt bài toán gợi ý bắt đầu từ những việc dưới đây. Bạn nghiêng về hướng nào, hay có cách riêng?', choices: starts}
-        : {steps: [], sources: [], text: 'Bạn định giải quyết theo hướng nào? Chọn một gợi ý hoặc viết cách của bạn.', choices: ANGLES};
+        ? {steps: ['Đọc gợi ý bắt đầu của bài toán'], sources: [card(main)], text: 'Với ' + quote(main) + ' [1], nơi đặt bài toán gợi ý bắt đầu từ những việc dưới đây. Bạn nghiêng về hướng nào, hay có cách riêng?', choices: [...starts, OTHER]}
+        : {steps: [], sources: [], text: 'Bạn định giải quyết theo hướng nào? Chọn một gợi ý hoặc viết cách của bạn.', choices: [...ANGLES, OTHER]};
     }
     if (said.length === 3) {
       const story = top(collections().heritage, said[0] + '. ' + said[2], 1, true)[0], read = collections().knowledge.find(d => d.id === FIRST_READ), sources = [main, story].filter(Boolean), no = d => ' [' + (sources.indexOf(d) + 1) + ']';
-      let text = 'Tôi đã gom ba câu trả lời của bạn thành bản nháp dưới đây, ' + (main ? 'gắn với bài toán ' + quote(main) + no(main) + '.' : 'theo hướng ý tưởng tự do.');
+      let text = 'Tôi đã gom ba câu trả lời của bạn thành bản nháp dưới đây, gắn với bài toán ' + quote(main) + no(main) + '.';
       if (story) text += ' Bạn có thể xem ' + quote(story) + no(story) + ' trên Bảng vàng để biết người đi trước đã làm thế nào.';
       text += ' Nội dung là lời của bạn, tôi chỉ sắp lại; hãy đọc và sửa cho đúng ý mình.';
       return {steps: ['Tra bài toán liên quan', 'Đối chiếu Bảng vàng', 'Soạn bản nháp'], sources: sources.map(card), text, choices: [], tip: card(read), // tip: gợi ý đọc thêm đặt sẵn theo kịch bản, không phải kết quả tra cứu
-        draft: {title: titleOf(said[0]), problem: said[0], users: said[1], solution: said[2], challenge: main ? main.id : '', challengeTitle: main ? main.title : ''}};
+        draft: {title: titleOf(said[0]), problem: said[0], users: said[1], solution: said[2], challenge: main.id, challengeTitle: main.title}};
     }
     return {steps: [], sources: [], text: 'Bản nháp ở trên vẫn còn nguyên. Bạn có thể lưu để soạn tiếp, hoặc bấm “Làm lại” để kể một câu chuyện khác.', choices: []};
   }
 };
-return {reply: scripted.reply, retrieve, fold, KNOWLEDGE, KEYWORDS};
+return {reply: scripted.reply, retrieve, fold, KNOWLEDGE, KEYWORDS, OTHER};
 })();
