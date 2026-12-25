@@ -189,10 +189,12 @@ const slimItem = ({lost, ...x}) => {
 const slim = store => ({...store, cases: store.cases.map(slimItem), problems: store.problems.map(slimItem)});
 /* Chưa cán bộ nào rà soát: bản gửi lại thay bản cũ thay vì cộng thêm phiên bản. */
 const isUnseen = c => !!c.userId && !c.evalSetup && !c.rounds.length && (c.status === 'received' || (c.status === 'closed' && !c.firstResponseAt));
+/* Tác giả từ dữ liệu trình duyệt: chỉ lấy bốn ô trang quản trị dùng, để thứ khác cổng ghi kèm (số điện thoại) không vào kho quản trị. */
+const pickAuthor = a => a && typeof a === 'object' ? Object.fromEntries(['name', 'org', 'role', 'email'].filter(k => a[k] !== undefined).map(k => [k, a[k]])) : a;
 const fromBrowser = ({customChallenges, ideas, profile}) => ({
   problems: items(customChallenges).map(p => ({id: p.id, at: pastDate(p.at), data: p})),
   ideas: items(ideas).filter(i => i.submitted).map(i => [i, i.submission || {version: 1, author: profile, data: i}]).filter(([, s]) => isData(s.data))
-    .map(([i, s]) => ({id: i.id, author: s.author, versions: [{n: Number.isInteger(s.version) && s.version > 0 ? s.version : 1, at: pastDate(s.at), data: s.data}]}))
+    .map(([i, s]) => ({id: i.id, author: pickAuthor(s.author), versions: [{n: Number.isInteger(s.version) && s.version > 0 ? s.version : 1, at: pastDate(s.at), data: s.data}]}))
 });
 /* room: số byte còn được nhận vào kho chung; bỏ trống khi đọc từ trình duyệt. */
 function importPortal({userId = '', author, problems, ideas}, room = Infinity) {

@@ -17,15 +17,15 @@
 <a class="bo-qua" href="#noi-dung">Tới nội dung chính</a>
 <header class="dau">
   <a class="ten" href="/" aria-label="InnovationWorks Nghệ An, trang chính"><span class="hoa" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span><b>InnovationWorks</b><small>Nghệ An</small></span></a>
-  <nav aria-label="Điều hướng chính"><a href="/#challenges">Bài toán</a><a href="/#records">Bảng vàng</a><a href="#tro-ly" id="dau-vao">Đăng nhập</a><a class="nut nut-cham" href="#tro-ly" id="dau-ky">Đăng ký</a><span class="dau-ten" id="dau-ten" hidden></span><a class="nut nut-cham" href="/" id="dau-viec" hidden>Vào không gian làm việc</a></nav>
+  <nav aria-label="Điều hướng chính"><a href="/#challenges">Bài toán</a><a href="/#records">Bảng vàng</a><a href="#tro-ly" id="dau-vao">Đăng nhập</a><a class="nut nut-cham" href="#tro-ly" id="dau-ky">Đăng ký</a><a class="dau-ten" href="/#ideas" id="dau-ten" title="Ý tưởng của tôi" hidden></a></nav>
 </header>
 <main id="noi-dung">
 <section class="mo" id="mo">
   <canvas class="mo-vai" aria-hidden="true"></canvas>
   <div class="mo-chu">
     <h1 aria-label="Kể điều bạn trăn trở. Cùng tìm ra ý tưởng."><span aria-hidden="true" class="hang"><span><i>Kể điều bạn</i></span></span> <span aria-hidden="true" class="hang"><span><i>trăn trở.</i></span></span> <span aria-hidden="true" class="hang"><span><i>Cùng tìm ra ý tưởng.</i></span></span></h1>
-    <p>Đăng ký trong một phút rồi trò chuyện với trợ lý. Trợ lý hỏi lại cho rõ, tra các bài toán đang mở và những sáng kiến xứ Nghệ đã có. Chuyện chưa có bài toán nào gần, trợ lý vẫn cùng bạn phát triển thành ý tưởng.</p>
-    <ul class="mo-ba"><li>Không cần biết viết hồ sơ, chỉ cần kể chuyện của mình.</li><li>Bài toán và sáng kiến trợ lý nhắc tới đều kèm nguồn để bạn mở ra xem.</li><li>Bản nháp là của bạn, sửa tiếp trong không gian làm việc.</li></ul>
+    <p>Đăng ký trong một phút rồi kể cho trợ lý nghe. Trợ lý hỏi lại vài câu cho rõ, tìm xem đã có bài toán hay sáng kiến nào gần chuyện của bạn chưa. Chưa có cũng không sao, trợ lý vẫn cùng bạn nghĩ tiếp thành ý tưởng.</p>
+    <ul class="mo-ba"><li>Không cần biết viết hồ sơ, chỉ cần kể chuyện của mình.</li><li>Bài toán và sáng kiến trợ lý nhắc tới đều kèm nguồn để bạn mở ra xem.</li><li>Bản nháp là của bạn, mở ra sửa tiếp lúc nào cũng được.</li></ul>
   </div>
   <div class="khung" id="tro-ly">
     <noscript><h2>Trợ lý cần JavaScript</h2><p class="khung-loi">Trình duyệt đang tắt JavaScript nên chưa trò chuyện được. Bạn vẫn có thể <a href="/#register">đăng ký</a>, <a href="/#login">đăng nhập</a> và <a href="/#challenges">xem các bài toán</a>.</p></noscript>
@@ -56,7 +56,7 @@
       <p class="khung-khac"><button type="button" class="chu-nut" id="sang-ky">Chưa có tài khoản? Đăng ký miễn phí</button><a href="/#forgot">Quên mật khẩu?</a></p>
     </section>
     <section class="tro" id="tro" aria-labelledby="tro-ten" hidden>
-      <div class="tro-dau"><h2 id="tro-ten">Trợ lý ý tưởng</h2><a href="/">Vào không gian làm việc</a></div>
+      <div class="tro-dau"><h2 id="tro-ten">Trợ lý ý tưởng</h2></div>
       <div class="loi-khung" id="loi-khung" role="log" aria-live="polite" aria-label="Cuộc trò chuyện với trợ lý" tabindex="0"><ol class="loi" id="loi"></ol></div>
       <div class="goi-y" id="goi-y" role="group" aria-label="Gợi ý trả lời"></div>
       <form class="tro-nhap" id="tro-form"><label class="an" for="tro-o">Câu trả lời của bạn</label><input id="tro-o" maxlength="300" autocomplete="off" placeholder="Viết câu trả lời của bạn"><button class="nut nut-cham" type="submit">Gửi</button></form>
@@ -66,11 +66,11 @@
 </section>
 
 <section class="lam" id="tro-ly-lam-gi">
-  <div class="lam-dau"><h2>Một trợ lý biết tra cứu trước khi trả lời.</h2><p>Trợ lý không đoán. Mỗi lượt, nó tìm trong dữ liệu của chương trình rồi mới gợi ý, và bài toán hay sáng kiến nào nó nhắc tới đều kèm nguồn. Chuyện chưa có bài toán nào gần thì trợ lý nói rõ, rồi vẫn cùng bạn phát triển nó thành ý tưởng.</p></div>
+  <div class="lam-dau"><h2>Trợ lý tìm trước rồi mới nói.</h2><p>Trợ lý không đoán. Nghe bạn kể xong, trợ lý tìm trong dữ liệu của chương trình rồi mới gợi ý, và bài toán hay sáng kiến nào được nhắc tới đều kèm nguồn để bạn mở xem. Chưa có bài toán nào gần thì trợ lý nói thật, rồi vẫn cùng bạn nghĩ tiếp thành ý tưởng.</p></div>
   <ol>
-    <li><h3>Tra bài toán đang mở</h3><p>Từ điều bạn kể, trợ lý tìm các bài toán mà chính quyền và doanh nghiệp đang cần lời giải.</p></li>
-    <li><h3>Đối chiếu Bảng vàng và Kho tri thức</h3><p>Sáng kiến xứ Nghệ đã có và các phương pháp làm việc được đưa ra để bạn tham khảo, kèm đường dẫn.</p></li>
-    <li><h3>Soạn bản nháp, bạn quyết định</h3><p>Trợ lý gom câu trả lời của bạn thành bản nháp ý tưởng. Bạn đọc lại, sửa và đi tiếp trong không gian làm việc.</p></li>
+    <li><h3>Tìm bài toán đang mở</h3><p>Từ chuyện bạn kể, trợ lý tìm các bài toán mà chính quyền và doanh nghiệp đang cần người giúp.</p></li>
+    <li><h3>Xem người đi trước đã làm gì</h3><p>Trợ lý chỉ cho bạn sáng kiến xứ Nghệ đã có và vài cách làm hay, kèm đường dẫn để bạn mở xem.</p></li>
+    <li><h3>Viết bản nháp, bạn quyết định</h3><p>Trợ lý ghi câu trả lời của bạn thành bản nháp ý tưởng. Bạn đọc lại, sửa và viết tiếp trong mục Ý tưởng của tôi.</p></li>
   </ol>
   <p class="lam-ghi">Ở bản thử nghiệm này, trợ lý chạy theo kịch bản và tra trong dữ liệu mẫu của trang. Bản chính thức sẽ dùng mô hình AI tra cứu trên cùng các nguồn đó.</p>
 </section>
@@ -78,12 +78,12 @@
 <section class="hanh" id="hanh-trinh">
   <div class="hanh-dau"><h2>Từ ý tưởng tới sản phẩm, qua bốn bước.</h2><p>Sau cuộc trò chuyện, bản nháp nằm sẵn ở bước đầu tiên. Mỗi bước có gợi ý riêng và lưu lại trong hồ sơ của bạn.</p></div>
   <ol>
-    <li><a href="/#brainstorm"><small>Bước 1</small><h3>Phát triển ý tưởng</h3><p>Nêu vấn đề, hướng giải quyết và người hưởng lợi.</p></a></li>
-    <li><a href="/#research"><small>Bước 2</small><h3>Nghiên cứu &amp; phản biện</h3><p>Kiểm chứng giả định, thu thập bằng chứng, nhìn thẳng vào rủi ro.</p></a></li>
+    <li><a href="/#brainstorm"><small>Bước 1</small><h3>Phát triển ý tưởng</h3><p>Kể rõ chuyện gì đang xảy ra, ai hay gặp và bạn muốn thử gì.</p></a></li>
+    <li><a href="/#research"><small>Bước 2</small><h3>Nghiên cứu &amp; phản biện</h3><p>Hỏi thêm người trong cuộc, tìm bằng chứng, xem chỗ nào dễ hỏng.</p></a></li>
     <li><a href="/#plan"><small>Bước 3</small><h3>Lập kế hoạch</h3><p>Đặt mục tiêu đo được, mốc thực hiện và nguồn lực.</p></a></li>
     <li><a href="/#production"><small>Bước 4</small><h3>Hiện thực hóa</h3><p>Làm ra sản phẩm, thử nghiệm và gửi hồ sơ.</p></a></li>
   </ol>
-  <div class="san-co"><p><b>Đã có tài liệu mô tả sáng kiến?</b>Đặt tên, đính kèm tài liệu rồi gửi, không cần đi qua bốn bước.</p><a class="nut nut-nghe hut" href="/#submit">Nộp hồ sơ có sẵn</a></div>
+  <div class="san-co"><p><b>Bạn đã có tài liệu viết về sáng kiến?</b>Đặt tên, đính kèm tài liệu rồi gửi, không cần đi qua bốn bước.</p><a class="nut nut-nghe hut" href="/#submit">Nộp hồ sơ có sẵn</a></div>
 </section>
 
 <section class="dat" id="noi-bat-dau">
@@ -138,10 +138,10 @@
 </section>
 
 <section class="de" id="bai-toan">
-  <div class="de-dau"><h2>Mỗi thách thức, một cơ hội sáng tạo.</h2><p>Năm đề bài mẫu trong số các bài toán đang mở. Chọn một đề, đọc bối cảnh, hoặc kể với trợ lý điều bạn quan tâm để tìm đề gần nhất.</p></div>
+  <div class="de-dau"><h2>Mỗi thách thức, một cơ hội sáng tạo.</h2><p>Năm đề bài mẫu trong số các bài toán đang mở. Chọn một đề để đọc kỹ, hoặc kể với trợ lý chuyện bạn quan tâm để tìm đề gần nhất.</p></div>
   <ul>
       <li><a href="/#challenge/na15"><h3>Cảnh báo sạt lở và lũ quét đến từng bản</h3><p>Đưa cảnh báo đến đúng người, đúng lúc, kèm hướng dẫn rõ phải đi đâu.</p></a></li>
-      <li><a href="/#challenge/dn08"><h3>Cảnh báo sớm chất lượng nước ao tôm</h3><p>Phát hiện biến động oxy, độ mặn và nhiệt độ trước khi tôm bị ảnh hưởng.</p></a></li>
+      <li><a href="/#challenge/dn08"><h3>Cảnh báo sớm chất lượng nước ao tôm</h3><p>Phát hiện biến động oxy, độ mặn và nhiệt độ trước khi hại tới tôm.</p></a></li>
       <li><a href="/#challenge/na20"><h3>Thiết kế mới từ hoa văn thổ cẩm mà vẫn giữ bản sắc</h3><p>Kết nối người dệt với nhà thiết kế, làm rõ câu chuyện hoa văn và chia sẻ lợi ích công bằng.</p></a></li>
       <li><a href="/#challenge/dn18"><h3>Giảm xe chạy rỗng chiều về</h3><p>Ghép hàng chiều về theo tuyến, loại xe và thời gian, đủ tin cậy để chủ hàng sử dụng.</p></a></li>
       <li><a href="/#challenge/in1"><h3>Ý tưởng kinh tế tuần hoàn từ phụ phẩm nông nghiệp</h3><p>Tìm cơ hội tạo sản phẩm, dịch vụ hoặc mô hình kinh doanh mới từ phụ phẩm và chất thải nông nghiệp.</p></a></li>
@@ -151,7 +151,7 @@
 
 <section class="moi">
   <div class="moi-anh"><img src="assets/nguoi-tre.webp?v=1" srcset="assets/nguoi-tre-nho.webp?v=1 720w, assets/nguoi-tre.webp?v=1 1200w" sizes="(min-width:900px) 55vw, 100vw" width="1200" height="800" alt="Minh họa người trẻ Việt Nam phát triển ý tưởng trong không gian đổi mới sáng tạo" loading="lazy"></div>
-  <div class="moi-chu"><h2>Bắt đầu bằng một câu chuyện.</h2><p>Mỗi cá nhân mang đến một góc nhìn, mỗi sáng kiến đóng góp một giá trị. Tham gia miễn phí.</p><div class="nhom"><a class="nut nut-cham hut" href="#mo">Trò chuyện với trợ lý</a><a class="nut nut-vien" href="#tro-ly" id="moi-ky">Đăng ký tham gia</a></div></div>
+  <div class="moi-chu"><h2>Bắt đầu bằng một câu chuyện.</h2><p>Chuyện nhỏ quanh mình cũng đáng kể ra. Tham gia miễn phí.</p><div class="nhom"><a class="nut nut-cham hut" href="#mo">Trò chuyện với trợ lý</a><a class="nut nut-vien" href="#tro-ly" id="moi-ky">Đăng ký tham gia</a></div></div>
 </section>
 </main>
 <footer class="cuoi"><a class="ten" href="/"><span class="hoa" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span><b>InnovationWorks</b><small>Nghệ An</small></span></a><p>Không gian đổi mới sáng tạo Nghệ An</p><details class="nguon-anh"><summary>Nguồn ảnh</summary><ul><li><b>Biên giới Kỳ Sơn</b> <a href="https://commons.wikimedia.org/wiki/File:M%C6%B0%E1%BB%9Dng_L%E1%BB%91ng,_M%C6%B0%E1%BB%9Dng_X%C3%A9n,_Ngh%E1%BB%87_An.jpg" target="_blank" rel="noopener">Nguyễn Thanh Hải Hà Tĩnh</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Đã cắt và đổi kích thước.</li><li><b>Đại ngàn Pù Mát</b> <a href="https://www.vietnamairlines.com/at/vi/plan-book/travel/travel-guide/du-lich-nghe-an" target="_blank" rel="noopener">Vietnam Airlines</a>. Đã cắt và đổi kích thước.</li><li><b>Sông Lam</b> <a href="https://commons.wikimedia.org/wiki/File:Lam_river-hong_mountain.jpg" target="_blank" rel="noopener">Nhcuong81</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Đã cắt và đổi kích thước, chỉnh màu.</li><li><b>Biển xanh Cửa Lò</b> <a href="https://commons.wikimedia.org/wiki/File:Cualovedem.jpg" target="_blank" rel="noopener">Lê Nguyễn Nhật Long</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Đã cắt và đổi kích thước.</li></ul></details><p>Powered by <a href="https://theprismate.com/" target="_blank" rel="noopener">Prismate</a>. Built with <a href="https://ititan.prismate.online/corporate/ititan/" target="_blank" rel="noopener">iTitan</a>.</p></footer>

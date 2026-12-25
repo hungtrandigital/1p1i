@@ -149,14 +149,14 @@ if (fine && motion) $$('.hut').forEach(b => {
   /* Chuyển sang cổng: ghi vào sessionStorage rồi mở cổng; cổng tự kiểm lại từng ô trước khi dùng. */
   function handOff(payload, href, button) {
     button.disabled = true; // trang được trình duyệt khôi phục khi bấm Quay lại vẫn giữ nút tắt, không tạo bản thứ hai
-    try { sessionStorage.setItem(HANDOFF_KEY, JSON.stringify(payload)); } catch (e) { button.disabled = false; return answer({steps: [], sources: [], choices: [], text: 'Trình duyệt đang chặn lưu tạm nên chưa chuyển được bản nháp. Bạn hãy chép nội dung ở trên rồi vào không gian làm việc.'}); }
+    try { sessionStorage.setItem(HANDOFF_KEY, JSON.stringify(payload)); } catch (e) { button.disabled = false; return answer({steps: [], sources: [], choices: [], text: 'Trình duyệt đang chặn lưu tạm nên chưa chuyển được bản nháp. Bạn chép nội dung ở trên lại rồi thử mở bằng trình duyệt khác nhé.'}); }
     location.href = href;
   }
   function draftCard(d) {
-    const card = el('div', 'nhap'), list = el('dl'), actions = el('div', 'nhap-viec'), keep = el('button', 'chinh', 'Lưu thành bản nháp và soạn tiếp'), again = el('button', '', 'Làm lại'), other = el('p', 'nhap-khac', 'Đã có sẵn tài liệu mô tả sáng kiến, không cần bản nháp này? '), send = el('a', '', 'Nộp hồ sơ có sẵn');
-    if (d.fresh) card.append(el('p', 'nhap-moi', 'Bài toán do bạn nêu'));
+    const card = el('div', 'nhap'), list = el('dl'), actions = el('div', 'nhap-viec'), keep = el('button', 'chinh', 'Mở bản nháp để viết tiếp'), again = el('button', '', 'Làm lại'), other = el('p', 'nhap-khac', 'Bạn đã có sẵn tài liệu viết về sáng kiến, không cần bản nháp này? '), send = el('a', '', 'Nộp hồ sơ có sẵn');
+    if (d.fresh) card.append(el('p', 'nhap-moi', 'Chuyện do chính bạn nêu'));
     card.append(el('h3', '', d.title));
-    for (const [name, value] of d.rows || [['Vấn đề', d.problem], ['Người chịu ảnh hưởng', d.users], ['Hướng giải quyết', d.solution], ['Bài toán liên quan', d.challengeTitle || 'Ý tưởng tự do']]) list.append(el('dt', '', name), el('dd', '', value));
+    for (const [name, value] of d.rows || [['Chuyện gì đang xảy ra', d.problem], ['Ai hay gặp', d.users], ['Bạn muốn thử gì', d.solution], ['Gắn với bài toán', d.challengeTitle || 'Ý tưởng tự do']]) list.append(el('dt', '', name), el('dd', '', value));
     keep.type = again.type = 'button'; send.href = '/#submit';
     keep.addEventListener('click', () => handOff({title: d.title, problem: d.problem, users: d.users, solution: d.solution, challenge: d.challenge}, '/#brainstorm', keep));
     again.addEventListener('click', () => { start(); box.focus({preventScroll: true}); });
@@ -165,22 +165,22 @@ if (fine && motion) $$('.hut').forEach(b => {
   async function answer(reply, mine = round) {
     const item = el('li', 'may-noi'); log.append(item);
     if (reply.steps.length) {
-      const steps = el('ol', 'buoc-tra'); steps.setAttribute('aria-label', 'Trợ lý đang làm'); item.append(steps);
+      const steps = el('ol', 'buoc-tra'); steps.setAttribute('aria-label', 'Trợ lý vừa làm'); item.append(steps);
       for (const s of reply.steps) { const li = el('li', '', s); steps.append(li); bottom(); await pause(520); if (mine !== round) return; li.className = 'xong'; }
     }
     item.append(el('p', '', reply.text));
     if (reply.sources.length) {
-      const list = el('ol', 'nguon'); list.setAttribute('aria-label', 'Nguồn trợ lý đã dùng');
+      const list = el('ol', 'nguon'); list.setAttribute('aria-label', 'Trợ lý đã xem ở đây');
       reply.sources.forEach((s, k) => { const li = el('li'), a = el('a'); a.href = s.href; a.append(el('b', '', String(k + 1)), el('small', '', s.type), el('strong', '', s.title), el('span', '', s.line), el('em', '', s.open)); li.append(a); list.append(li); });
       item.append(list);
     }
     if (reply.draft) item.append(draftCard(reply.draft));
-    if (reply.tip) { const tip = el('p', 'doc-them', 'Gợi ý đọc thêm trước khi viết tiếp: '), a = el('a', '', reply.tip.title); a.href = reply.tip.href; tip.append(a, el('span', '', ' trong Kho tri thức. ' + reply.tip.line)); item.append(tip); }
-    offer(reply.choices); bottom();
+    if (reply.tip) { const tip = el('p', 'doc-them', 'Nếu muốn đọc thêm trước khi viết tiếp: '), a = el('a', '', reply.tip.title); a.href = reply.tip.href; tip.append(a, el('span', '', ' trong Kho tri thức. ' + reply.tip.line)); item.append(tip); }
+    offer(reply.choices); if (reply.link) { const a = el('a', '', reply.link.text); a.href = reply.link.href; chips.prepend(a); } bottom();
   }
   async function turn() {
     const mine = round; busy = true; ask.querySelector('button').disabled = true;
-    let reply; try { reply = await assistant.reply(conversation, {name: who}); } catch (e) { reply = {steps: [], sources: [], choices: [], text: 'Trợ lý chưa trả lời được. Bạn hãy thử gửi lại.'}; }
+    let reply; try { reply = await assistant.reply(conversation, {name: who, ideas: saved}); } catch (e) { reply = {steps: [], sources: [], choices: [], text: 'Trợ lý chưa trả lời được. Bạn hãy thử gửi lại.'}; }
     if (mine !== round) return;
     conversation.push({role: 'assistant', text: reply.text}); await answer(reply, mine);
     if (mine === round) { busy = false; ask.querySelector('button').disabled = false; }
@@ -192,8 +192,15 @@ if (fine && motion) $$('.hut').forEach(b => {
   function start() { round++; conversation = []; busy = false; log.replaceChildren(); chips.replaceChildren(); turn(); }
   ask.addEventListener('submit', e => { e.preventDefault(); say(box.value); });
 
+  /* Chỉ đọc, không ghi. Tài khoản thường: bản lưu trên máy chủ. Tài khoản xem thử dùng chung nên cổng để nháp trên máy này (STATE_KEY trong account.js); ở đây cũng chỉ đếm bản trên máy. */
+  let saved = 0, entered = 0;
+  async function countIdeas(user) {
+    try { const s = user.demo ? JSON.parse(localStorage.getItem('innovationworks-na-v1') || 'null') : (await api('GET', '/state')).state; return Array.isArray(s?.ideas) ? s.ideas.filter(i => i && typeof i === 'object').length : 0; } catch (e) { return 0; }
+  }
   function open(user, focus) { who = typeof user.name === 'string' ? user.name.trim().slice(0, 60) : ''; waiting.hidden = login.hidden = signup.hidden = true; chat.hidden = false;
-    $('#dau-vao').hidden = $('#dau-ky').hidden = true; $('#dau-ten').textContent = who; $('#dau-ten').hidden = !who; $('#dau-viec').hidden = false; start(); if (focus) box.focus({preventScroll: true}); }
+    $('#dau-vao').hidden = $('#dau-ky').hidden = true; $('#dau-ten').textContent = who; $('#dau-ten').hidden = !who;
+    // Số ý tưởng đã lưu chỉ để nhắc trong lời chào: đọc xong mới chào, đọc không được thì coi như chưa có.
+    const mine = ++entered; saved = 0; countIdeas(user).then(n => { if (mine !== entered) return; saved = n; start(); if (focus) box.focus({preventScroll: true}); }); }
   form.addEventListener('submit', async e => {
     e.preventDefault(); const button = form.querySelector('button'), email = form.elements.email.value.trim(), password = form.elements.password.value;
     const tell = text => { fail.textContent = text; fail.hidden = !text; };

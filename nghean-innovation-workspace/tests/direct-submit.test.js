@@ -6,13 +6,13 @@ const MB = 1024 * 1024, long = 'Nội dung đủ dài để hợp lệ';
 
 /* ---------- Cổng: các hàm của app.js chạy với phần còn lại của trang được thay bằng hàm giả ---------- */
 const line = name => { const m = new RegExp('^(?:const|let|function) ' + name + '\\b.*$', 'm').exec(app); assert.ok(m, 'thiếu ' + name); return m[0]; };
-const LOGIC = ['xpInfo', 'FILE_TYPES', 'FILE_JUNK', 'ideaFiles', 'pickFiles', 'canSend', 'fileSize', 'fileWhy', 'filesList', 'filesBox', 'freshDirect', 'direct', 'clearDirect', 'filesNow', 'setFiles', 'showFiles', 'addFiles', 'dropFile', 'maySend', 'PHONE_RE', 'cleanPhone', 'hasPhone', 'phoneThen', 'needPhone', 'sendIdea', 'sendDirect', 'fieldConfig'];
+const LOGIC = ['xpInfo', 'FILE_TYPES', 'FILE_JUNK', 'ideaFiles', 'pickFiles', 'canSend', 'fileSize', 'fileWhy', 'filesList', 'filesBox', 'freshDirect', 'direct', 'clearDirect', 'filesNow', 'setFiles', 'showFiles', 'addFiles', 'dropFile', 'maySend', 'PHONE_RE', 'cleanPhone', 'hasPhone', 'phoneThen', 'needPhone', 'phoneConfirm', 'closeModal', 'sendIdea', 'sendDirect', 'fieldConfig'];
 function portal({account = {id: 'u1'}, demo = '', route = 'submit', ideas = [], contact = {phone: '0912345678', confirmedAt: '2026-12-25T00:00:00.000Z'}} = {}) {
   const said = [], went = [], els = {}, el = id => els[id] ??= {id, textContent: '', innerHTML: '', hidden: true, focused: 0, disabled: false, focus() { this.focused++; }, querySelector: () => els.send ??= {disabled: false}};
   const start = app.indexOf('const fieldConfig={'), fields = app.slice(start, app.indexOf('\n};', start) + 3);
   const page = vm.createContext({console, said, went, T: (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]), LOCALE: 'vi-VN', fmt: n => Number(n).toLocaleString('vi-VN'), escapeHTML: s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'),
-    today: () => '24/12/2026', uid: () => 'moi-1', notify: m => said.push(m), go: r => went.push(r), requireAccount: () => !!account || (went.push('login'), false), demoNote: () => demo, $: s => el(s)});
-  vm.runInContext(`var route=${JSON.stringify(route)},saves=0,state={ideas:${JSON.stringify(ideas)},selected:${JSON.stringify(ideas[0]?.id ?? null)},notifs:[],profile:{name:'Lam'},contact:${JSON.stringify(contact)}};var phoneAsked=0,phoneModal=()=>{phoneAsked++};
+    today: () => '24/12/2026', uid: () => 'moi-1', notify: m => said.push(m), go: r => went.push(r), requireAccount: () => !!account || (went.push('login'), false), demoNote: () => demo, $: s => el(s), document: {activeElement: null}});
+  vm.runInContext(`var account=${JSON.stringify(account)},previousFocus=null,route=${JSON.stringify(route)},saves=0,state={ideas:${JSON.stringify(ideas)},selected:${JSON.stringify(ideas[0]?.id ?? null)},notifs:[],profile:{name:'Lam'},contact:${JSON.stringify(contact)}};var phoneAsked=0,phoneModal=()=>{phoneAsked++};
     var save=()=>{saves++},touch=i=>{i.mtime=1},getIdea=()=>state.ideas.find(x=>x.id===state.selected);` + fields + '\n' + LOGIC.filter(n => n !== 'fieldConfig').map(line).join('\n') + '\n;var peek=()=>({direct,state,saves})', page);
   return {page, said, went, els, run: js => vm.runInContext(js, page), get direct() { return vm.runInContext('direct', page); }, get state() { return vm.runInContext('state', page); }, get saves() { return vm.runInContext('saves', page); }};
 }
@@ -170,6 +170,16 @@ test('danh sách tài liệu trong bản gửi tới được sổ nhận của 
   assert.ok(!require('../server/experts.js').CASE_FIELDS.includes('files'), 'files không phải ô chữ: máy chủ làm sạch riêng rồi mới trả cho chuyên gia');
 });
 
+test('màn nộp hồ sơ có sẵn qua bước số điện thoại: xác nhận thì tạo đúng một hồ sơ và xóa nội dung đang nhập; đóng hộp thoại thì không tạo gì', () => {
+  const p = portal({contact: null}); p.page.form = {querySelector: () => p.els.send ??= {disabled: false}};
+  p.run('direct.title="Lò sấy nông sản";addFiles([{name:"de-an.pdf",size:2048}])'); p.run('sendDirect(form)');
+  assert.equal(p.run('phoneAsked'), 1); assert.equal(p.state.ideas.length, 0, 'chưa có số: chưa tạo hồ sơ'); assert.equal(p.direct.title, 'Lò sấy nông sản');
+  p.run('$("#overlay").hidden=false'); p.run('closeModal()'); assert.equal(p.state.ideas.length, 0, 'Escape hoặc Hủy: không tạo hồ sơ nào'); assert.equal(p.direct.title, 'Lò sấy nông sản'); assert.deepEqual(plain(p.direct.files), [{name: 'de-an.pdf', size: 2048}]); assert.equal(p.state.contact, null);
+  p.run('phoneConfirm("0912345678")'); assert.equal(p.state.ideas.length, 0, 'đã hủy thì xác nhận muộn không gửi gì');
+  p.run('state.contact=null;sendDirect(form)'); assert.equal(p.run('phoneAsked'), 2); p.run('$("#overlay").hidden=false'); p.run('phoneConfirm("0912345678")');
+  assert.equal(p.state.ideas.length, 1, 'đúng một hồ sơ'); assert.ok(p.state.ideas[0].submitted); assert.equal(p.state.ideas[0].submission.author.phone, '0912345678'); assert.deepEqual(plain(p.direct), {title: '', challenge: '', links: '', files: []}); assert.deepEqual(p.went, ['records']);
+  p.run('sendDirect(form)'); assert.equal(p.state.ideas.length, 1, 'mẫu đã trống: bấm lại không tạo thêm'); assert.equal(p.run('phoneAsked'), 2);
+});
 /* ---------- Tài khoản thật (account.js) với máy chủ thật: nội dung đang nhập ở màn nộp hồ sơ có sẵn ---------- */
 async function signedPage(t) {
   const server = createServer({dbFile: ':memory:'}); await new Promise(r => server.listen(0, '127.0.0.1', r)); t.after(() => { server.close(); server.closeAllConnections(); });
@@ -214,4 +224,27 @@ test('khung tài khoản xem thử: có ở cả hai form đăng nhập, ở c�
   assert.equal(portal.form.elements.email.value, demo.email); assert.equal(portal.form.elements.password.value, demo.password);
   assert.equal(staff.box.hidden, false); assert.doesNotMatch(staff.box.innerHTML, /chỉ để xem/);
   for (const none of [{}, {email: 'a@example.test'}, null]) assert.equal((await show(none, true)).box.hidden, true);
+});
+
+test('số điện thoại đã xác nhận đi theo tài khoản: khách không trao lại cho tài khoản mới, người sau trên cùng tab không thấy', async t => {
+  const p = await signedPage(t), contact = {phone: '0912345678', confirmedAt: '2026-12-25T00:00:00.000Z'}, an = {...lam, name: 'Trần Văn An', email: 'an@example.com'};
+  const join = who => p.run('(async()=>useAccount((await api("POST","/register",' + JSON.stringify(who) + ')).user))()'), enter = who => p.run('(async()=>useAccount((await api("POST","/login",' + JSON.stringify({email: who.email, password: who.password}) + ')).user))()');
+  // Dữ liệu của khách (trình duyệt cũ, hoặc ai đó sửa tay) có sẵn số điện thoại và một bản nháp.
+  p.run('localStorage.setItem(STATE_KEY, JSON.stringify({...freshState(), ideas:[{id:"khach-1",title:"Nháp của khách"}], contact:' + JSON.stringify(contact) + '}))');
+  await p.run('startAccounts()'); await join(lam);
+  assert.equal(p.run('state.ideas[0].title'), 'Nháp của khách', 'nháp của khách vẫn theo sang tài khoản mới'); assert.equal(p.run('state.contact'), undefined, 'số điện thoại thì không');
+  assert.equal(p.run('JSON.parse(localStorage.getItem(STATE_KEY)).contact'), undefined);
+  p.run('state.contact=' + JSON.stringify(contact) + ';save()'); await p.run('pushState()'); await p.run('logout()');
+  assert.equal(p.run('state.contact'), undefined, 'đăng xuất: tab không còn số'); assert.equal(p.run('localStorage.getItem(STATE_KEY)'), null);
+  await join(an); assert.equal(p.run('account.email'), an.email); assert.equal(p.run('state.contact'), undefined, 'tài khoản khác trên cùng tab không có số của người trước');
+  await p.run('logout()'); await enter(lam); assert.deepEqual(plain(p.run('state.contact')), contact, 'chủ của số đăng nhập lại thì số vẫn còn, lấy từ máy chủ');
+});
+test('gộp dữ liệu hai thiết bị: số điện thoại ở một bên thì giữ, ở cả hai bên thì lấy trọn một bên', async t => {
+  const p = await signedPage(t), a = {phone: '0912345678', confirmedAt: '2026-12-24T00:00:00.000Z'}, b = {phone: '0351234567', confirmedAt: '2026-12-25T00:00:00.000Z'}, s = more => ({ideas: [], customChallenges: [], bookmarks: [], ...more});
+  const merge = (local, remote, base) => plain(p.run('mergeState(' + [local, remote, base].map(x => JSON.stringify(x ?? null)).join(',') + ')')).contact;
+  for (const base of [null, s()]) {
+    assert.deepEqual(merge(s({contact: a}), s(), base), a, 'chỉ máy này có số'); assert.deepEqual(merge(s(), s({contact: b}), base), b, 'chỉ máy kia có số');
+    const both = merge(s({contact: a}), s({contact: b}), base); assert.ok([a, b].some(x => JSON.stringify(x) === JSON.stringify(both)), 'không trộn số của bên này với giờ xác nhận của bên kia');
+  }
+  assert.deepEqual(merge(s({contact: a}), s({contact: b}), s({contact: a})), b, 'máy kia đổi số sau: lấy số mới');
 });
