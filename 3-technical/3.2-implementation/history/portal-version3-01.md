@@ -166,3 +166,13 @@
 - Not run in the browser: a failed write, a blocked hand-off, the account-changed reload, the offline lookup, a phone keyboard, a screen reader, reduced motion, a real phone. The first four are covered by tests.
 - Review: none yet for this checkpoint. Deployment: none.
 - Next action / owner: coordinator review, then staging at the owner's request.
+
+## Checkpoint 2026-12-25 17:03 ICT: staging deployment of the chat-app conversations
+
+- Requested by the owner on 2026-12-25: build the illustration with sessions like a chat app and deploy to stg when done.
+- Done: PR 98 merged to `main` (merge commit `20c0055`, after merging the then-current `main` into the branch without conflicts); `deploy/deploy.sh stg` ran from that commit, reran `node --test` (285 passed, 0 failed), backed up, and did not restart the container (no server change).
+- Verification on the live site at 1024 px with the demo account: script ended with "Xong: 20c0055eea đang chạy trên stg"; the chat screen with sidebar opened; two conversations were started and both listed with "Đang kể"; switching back to the first restored its pending question; the allowance line went 20 → 19 → 18 with a return time; the note input opened; the "Thêm lượt" sheet listed the three tiers and the illustration notice; the demo account's data sat in sessionStorage only; no sideways scroll.
+- Not run on the live site: a normal account, saving a note, hand-off and "Mở hồ sơ", put away/delete, running the allowance to zero and topping up, phone width.
+- The second commit of PR 98 (review fixes) has had no independent review.
+- Backup: `~/apps/1p1ip/backups/20261225-170317-before-20c0055eea`.
+- Next action / owner: owner tries it on stg and settles the reset period (5 h used), the tiers (9k/19k/49k used) and whether conversations must follow the account across devices (needs server work).
