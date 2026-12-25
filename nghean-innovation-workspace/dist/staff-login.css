@@ -1,0 +1,20 @@
+:root{--font:'Google Sans','Noto Sans',system-ui,-apple-system,'Segoe UI',sans-serif;--ink:#17342f;--muted:#566b63;--line:#d8e5dc;--green:#17694f;--deep:#0d3228;--pale:#eaf4ec;--gold:#deaf41}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;display:grid;grid-template-columns:minmax(280px,38%) minmax(0,1fr);color:var(--ink);background:#fff;font:400 16px/1.55 var(--font);-webkit-font-smoothing:antialiased}
+h1,h2,p,dl,dd{margin:0}h1{font-size:32px;font-weight:700;letter-spacing:-.02em;line-height:1.2}h2{font-size:15px;font-weight:600}
+a{color:var(--green)}button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid #56b894;outline-offset:2px}
+/* Dải ô thoi như hoa văn thổ cẩm, đặt ở chân cột xanh. */
+header{background:var(--deep);color:#dcebe3;padding:40px clamp(24px,4vw,56px);display:flex;flex-direction:column;gap:28px;position:relative;overflow:hidden}
+header::after{content:'';position:absolute;inset:auto 0 0;height:120px;opacity:.9;background:conic-gradient(from 45deg at 50% 50%,#17463a 25%,#0000 0 50%,#17463a 0 75%,#0000 0) 0 0/40px 40px,conic-gradient(from 45deg at 50% 50%,#0000 25%,#25a279 0 50%,#0000 0 75%,var(--gold) 0) 14px 14px/40px 40px}
+.brand{display:flex;align-items:center;gap:12px;color:#fff;font-size:20px;letter-spacing:-.02em}.brand em{font-style:normal;color:#8fdcb8}
+.mark{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:34px;height:34px;transform:rotate(-9deg);flex:none}.mark i{border-radius:5px 2px;background:#3f9b78}.mark i:nth-child(2){background:#b6eacc}.mark i:nth-child(3){background:#25a279}.mark i:nth-child(4){background:var(--gold)}
+.who{font-size:22px;line-height:1.4;font-weight:500;max-width:20ch;color:#fff;text-wrap:pretty}
+main{width:min(100%,472px);margin:auto;padding:40px 24px}.lead{color:var(--muted);margin:10px 0 26px}
+form{display:grid}label{font-size:15px;font-weight:600;margin-bottom:6px}
+input{width:100%;min-height:48px;padding:10px 14px;border:1px solid #9fb8aa;border-radius:8px;background:#fff;margin-bottom:18px}[aria-invalid=true]{border-color:#97291a}
+.password{position:relative}.password input{padding-right:72px}#show{position:absolute;right:4px;top:4px;height:40px;padding:0 12px;border:0;background:none;color:var(--green);font-size:15px;font-weight:600}
+.primary,.secondary{min-height:48px;border-radius:8px;border:1px solid var(--green);padding:8px 18px;font-weight:600}.primary{background:var(--green);color:#fff}.primary:hover{background:#0f543e}.primary:disabled{opacity:.6;cursor:progress}.secondary{background:#fff;color:var(--green);min-height:42px;font-size:15px}.secondary:hover{background:var(--pale)}
+.error{color:#97291a;font-weight:500;margin-bottom:14px}.notice{background:#fdf5df;border:1px solid #eedca9;border-radius:8px;padding:12px 16px;margin-bottom:22px;font-size:15px}
+.demo{background:var(--pale);border-radius:8px;padding:16px 18px;margin-bottom:24px;display:grid;gap:10px;justify-items:start}.demo dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 16px;font-size:15px}.demo dt{color:var(--muted)}.demo dd{font-weight:600;overflow-wrap:anywhere}
+.foot{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:22px;font-size:15px}
+@media(max-width:800px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}header{padding:20px 24px 44px;gap:10px}header::after{height:20px;background-size:20px 20px;background-position:0 0,7px 7px}.who{font-size:16px;max-width:none}main{margin:0 auto;padding:28px 24px 48px}h1{font-size:28px}}

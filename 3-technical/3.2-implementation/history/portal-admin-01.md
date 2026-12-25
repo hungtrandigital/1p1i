@@ -81,3 +81,19 @@
 - Problem `context` paragraphs (` // `): the admin page neither stores nor shows this field, so no change was needed.
 - Not done: real expert accounts. The role switcher is still a simulation; staff access opens every role.
 - Deployment: not yet.
+
+## Checkpoint 2026-12-24 (ICT): officer per step
+
+- Requested by the owner on 2026-12-24: more coordinator actions on a case, such as assigning who handles which step.
+- Done: command `assignSteps` ("Phân công theo khâu") for the coordinator; one officer per working step (received, review, eligible, evaluating, decided, follow-up), stored as `stepHandlers` on the case; steps already passed are locked; each change is logged. `handlerNow` gives the officer of the current step and falls back to the overall owner; the case list column, the owner filter and the case header use it, and the progress tracker shows the name under each step. Sample cases m1, m3 and m6 carry assignments. `setHandler` still sets the overall owner.
+- Files: `dist/admin-core.js`, `dist/admin.js`, `dist/admin.css`, `tests/admin-core.test.js`. No server change; the field is not in the parts of the store copied to experts or authors.
+- Not done: the officer list is still the three sample officers; no notification to the assigned officer.
+- Branch: `ui/quick-submit`, together with PORTAL-DIRECT-SUBMIT-01.
+- Review: independent read-only review found no security, data-loss or exposure defect and two demo-visible gaps, both fixed: stores saved before this change now receive the sample assignments (unless the user already assigned that case), and the list cell names the overall owner too when it differs from the officer of the current step. Also fixed: no officer name under a skipped step; `setHandler` rejects ids that are not officers. Not fixed: in browser-only mode a stale second tab can overwrite another tab's assignment (logged, not silent).
+- Tests: `node --test`, 232 passed, 0 failed.
+- Browser (local server, shared store, one portal case): dialog, assignment of three steps, names under the tracker, log line, locked passed step, removal, no-change error, header, list column and filter; dialog at 375 px. Sample cases are absent in shared-store mode, so their assignments are covered by tests only.
+
+## Checkpoint 2026-12-24 16:46 ICT: staging deployment of officer per step
+
+- Deployed to stg-1p1ip.prismate.online with PR 87 (`e663de6`); details and verification in [PORTAL-DIRECT-SUBMIT-01](portal-direct-submit-01.md).
+- Not run on the live site: the case view behind sign-in, including sample case m1.

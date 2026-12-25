@@ -1,6 +1,8 @@
 /* Lớp nghiệp vụ của trang quản trị: danh mục, phân quyền, chuyển trạng thái, gợi ý, dữ liệu minh họa.
    Không đụng tới DOM. Quy trình bám theo mục 3–7 của đề án Portal ĐMST v0.1. */
-const ADMIN_KEY = 'innovationworks-admin-v1', PORTAL_KEY = 'innovationworks-na-v1', DAY = 864e5;
+/* demo: tài khoản xem thử công khai, do máy chủ báo. Dùng dữ liệu mẫu ở ngăn lưu riêng, không đọc dữ liệu có sẵn của trang hay của cổng. */
+let ADMIN_KEY = 'innovationworks-admin-v1', demo = false;
+const PORTAL_KEY = 'innovationworks-na-v1', DAY = 864e5;
 
 const OFFICERS = [
   {id: 'coord', role: 'coord', name: 'Điều phối viên TT ĐMST'},
@@ -72,14 +74,14 @@ const DEFAULT_CONFIG = {
 };
 
 const clone = v => JSON.parse(JSON.stringify(v));
-const text = v => String(v ?? '').trim();
+const text = v => typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '';
 /* Bản chuyên gia và người có thẩm quyền đọc: đúng phiên bản đang/đã được chấm. */
 const versionFor = (c, actor) => (actor.role !== 'coord' && c.evalSetup && c.versions.find(v => v.n === c.evalSetup.version)) || current(c);
 const everRecused = c => [c.assignments, ...c.rounds.map(r => r.assignments)].flat().filter(a => a.state === 'recused').map(a => a.expert);
 const EXPERT_FIELDS = {name: 'Họ tên', title: 'Học vị, chức danh', org: 'Đơn vị', field: 'Chuyên môn', email: 'Email'};
 const EXPERT_STATUS = {active: 'Đang tham gia', paused: 'Tạm ngừng tham gia'};
 const findExpert = id => db.experts.find(e => e.id === id);
-const actors = () => [OFFICERS[0], ...db.experts, ...OFFICERS.slice(1)];
+const actors = () => remote?.expert ? db.experts : [OFFICERS[0], ...db.experts, ...OFFICERS.slice(1)];
 const findActor = id => actors().find(a => a.id === id);
 const freeExperts = c => db.experts.filter(a => a.status === 'active' && !c.assignments.some(x => x.expert === a.id && x.state !== 'withdrawn') && !everRecused(c).includes(a.id));
 const isPublished = p => ['published', 'testing'].includes(p.status);
@@ -88,7 +90,7 @@ const isOpen = c => !['decided', 'followup', 'closed'].includes(c.status);
 /* ---------- Kho dữ liệu ---------- */
 let db;
 const readJSON = key => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
-const persist = () => localStorage.setItem(ADMIN_KEY, JSON.stringify(db));
+const persist = () => { if (!remote) localStorage.setItem(ADMIN_KEY, JSON.stringify(db)); };
 function loadStore() {
   db = readJSON(ADMIN_KEY);
   if (db?.v === 1) migrateV1();
@@ -121,6 +123,8 @@ const OLD_ORGS = {
 };
 function renameSamples() {
   for (const c of db.cases.filter(x => x.source === 'sample')) {
+    // Kho lưu trước khi có phân công theo khâu: thêm phân công mẫu, trừ khi người dùng đã tự phân công hồ sơ đó.
+    if (SAMPLE_STEPS[c.id] && !('stepHandlers' in c) && !db.log.some(l => l.ref === c.id && l.action === COMMANDS.assignSteps.label)) c.stepHandlers = clone(SAMPLE_STEPS[c.id]);
     if (c.author.org === 'Đơn vị mẫu' && SAMPLE_AUTHORS[c.id]) [c.author.name, c.author.org] = SAMPLE_AUTHORS[c.id];
     const [oldRef, newRef] = OLD_SEED.decision[c.id] || [];
     for (const round of [c, ...c.rounds]) {
@@ -163,45 +167,317 @@ function setStatus(c, status, at = new Date().toISOString()) { c.status = status
 
 /* Nhận hồ sơ và bài toán người dùng đã gửi trên cổng (cùng trình duyệt). Chỉ đọc kho của cổng. */
 function syncPortal() {
+  if (demo) return 0;
   const portal = readJSON(PORTAL_KEY);
-  if (!portal) return 0;
-  let changes = 0;
-  for (const p of portal.customChallenges || []) {
-    if (findProblem(p.id)) continue;
-    db.problems.unshift(newProblem({...p, source: 'portal'}));
-    addLog('system', p.id, findProblem(p.id).code, 'Tiếp nhận bài toán từ cổng');
+  return portal ? importPortal(fromBrowser(portal)).changes : 0;
+}
+/* Nhận hồ sơ, bài toán từ cổng. Có userId khi đọc từ sổ nhận của máy chủ: mã do trình duyệt tác giả tạo nên chỉ duy nhất trong một tài khoản.
+   Nội dung (data) do người dùng gửi, có thể sai kiểu: chỉ lấy các ô có tên. Người gửi, số phiên bản, giờ nhận lấy ở phần máy chủ gắn. */
+const KINDS = ['government', 'enterprise', 'inspiration'], SAFE_ID = /^[\w-]{1,80}$/;
+const LIMIT = {store: 6e6}; // chừa chỗ cho thao tác của cán bộ trong 8 MB máy chủ nhận
+const isData = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const items = v => (Array.isArray(v) ? v : []).filter(x => isData(x) && typeof x.id === 'string' && SAFE_ID.test(x.id));
+const pastDate = v => { const t = typeof v === 'string' ? Date.parse(v) : NaN; return new Date(t <= Date.now() ? t : Date.now()).toISOString(); };
+const bytes = v => new TextEncoder().encode(JSON.stringify(v)).length;
+/* Kho chung chỉ giữ tham chiếu tới nội dung trong sổ nhận: mọi phiên bản hồ sơ, và bài toán chưa ai xử lý (xử lý rồi thì kho giữ bản đã chuẩn hóa). */
+const slimItem = ({lost, ...x}) => {
+  if (!x.userId) return x;
+  if (x.versions) return {...x, versions: x.versions.map(({data, ...v}) => v)};
+  if (x.status !== 'proposed') return x;
+  const {data, ...b} = x; return b;
+};
+const slim = store => ({...store, cases: store.cases.map(slimItem), problems: store.problems.map(slimItem)});
+/* Chưa cán bộ nào rà soát: bản gửi lại thay bản cũ thay vì cộng thêm phiên bản. */
+const isUnseen = c => !!c.userId && !c.evalSetup && !c.rounds.length && (c.status === 'received' || (c.status === 'closed' && !c.firstResponseAt));
+/* Tác giả từ dữ liệu trình duyệt: chỉ lấy bốn ô trang quản trị dùng, để thứ khác cổng ghi kèm (số điện thoại) không vào kho quản trị. */
+const pickAuthor = a => a && typeof a === 'object' ? Object.fromEntries(['name', 'org', 'role', 'email'].filter(k => a[k] !== undefined).map(k => [k, a[k]])) : a;
+const fromBrowser = ({customChallenges, ideas, profile}) => ({
+  problems: items(customChallenges).map(p => ({id: p.id, at: pastDate(p.at), data: p})),
+  ideas: items(ideas).filter(i => i.submitted).map(i => [i, i.submission || {version: 1, author: profile, data: i}]).filter(([, s]) => isData(s.data))
+    .map(([i, s]) => ({id: i.id, author: pickAuthor(s.author), versions: [{n: Number.isInteger(s.version) && s.version > 0 ? s.version : 1, at: pastDate(s.at), data: s.data}]}))
+});
+/* room: số byte còn được nhận vào kho chung; bỏ trống khi đọc từ trình duyệt. */
+function importPortal({userId = '', author, problems, ideas}, room = Infinity) {
+  const own = userId ? 'p-' + userId + '-' : '', skipped = [];
+  let changes = 0, added = 0;
+  const fits = (x, title) => {
+    if (!userId) return true;
+    const n = bytes(slimItem(x)) + 300; if (added + n > room) { skipped.push({title: text(title), author: text(author?.name)}); return false; } // 300: dòng nhật ký đi kèm
+    added += n; return true;
+  };
+  for (const p of problems) {
+    const known = findProblem(own + p.id);
+    if (known) { if (!known.data) known.data = problemData(p.data); continue; }
+    const b = newProblem({...problemData(p.data), id: own + p.id, source: 'portal', kind: KINDS.includes(p.data.kind) ? p.data.kind : undefined, status: 'proposed', at: p.at});
+    if (userId) Object.assign(b, {userId, portalId: p.id});
+    if (!fits(b, b.data.title)) { db.seq.problem--; continue; }
+    db.problems.unshift(b);
+    addLog('system', b.id, b.code, 'Tiếp nhận bài toán từ cổng');
     changes++;
   }
-  for (const idea of portal.ideas || []) {
-    if (!idea.submitted) continue;
-    const sub = idea.submission || {version: 1, at: new Date().toISOString(), author: portal.profile, data: {...idea}};
-    let c = db.cases.find(x => x.ideaId === idea.id);
+  for (const idea of ideas) {
+    const own1 = v => ({...v, data: pickData(v.data)}), last = idea.versions.at(-1), who = (userId ? author : idea.author) || {}, wanted = text(last.data.challenge);
+    let c = db.cases.find(x => x.ideaId === idea.id && (x.userId || '') === userId);
     if (!c) {
-      c = newCase({id: 'p-' + idea.id, ideaId: idea.id, source: 'portal', problemId: sub.data.challenge || '', author: sub.author || {}, at: sub.at});
-      c.versions.push({n: sub.version, at: sub.at, data: pickData(sub.data)});
+      c = newCase({id: own ? own + idea.id : 'p-' + idea.id, ideaId: idea.id, source: 'portal', problemId: [own + wanted, wanted].find(findProblem) || '', author: who, at: last.at});
+      if (userId) c.userId = userId;
+      c.versions.push(own1(last));
+      if (!fits(c, last.data.title)) { db.seq.case--; continue; }
       db.cases.unshift(c);
-      addLog('system', c.id, c.code, 'Tiếp nhận hồ sơ từ cổng', 'Phiên bản ' + sub.version, sub.at);
-      changes++;
-    } else if (sub.version > current(c).n) {
-      c.versions.push({n: sub.version, at: sub.at, data: pickData(sub.data)});
-      addLog('author', c.id, c.code, 'Gửi phiên bản mới', 'Phiên bản ' + sub.version, sub.at);
-      c.author = sub.author || c.author;
-      if (['supplement', 'eligible'].includes(c.status)) { c.supplement = null; setStatus(c, 'review', sub.at); }
+      addLog('system', c.id, c.code, 'Tiếp nhận hồ sơ từ cổng', 'Phiên bản ' + last.n, last.at);
+      changes++; continue;
+    }
+    if (userId) for (const v of c.versions) if (!v.data) { const kept = idea.versions.find(x => x.n === v.n); if (kept) v.data = pickData(kept.data); }
+    const unseen = isUnseen(c);
+    for (const v of unseen ? [last] : idea.versions) {
+      if (v.n <= current(c).n) continue;
+      if (!unseen && !fits(v, last.data.title)) break;
+      if (unseen) c.versions = [];
+      c.versions.push(own1(v));
+      if (!unseen) addLog('author', c.id, c.code, 'Gửi phiên bản mới', 'Phiên bản ' + v.n, v.at); // bản thay khi chưa ai xem không ghi, để nhật ký không phình
+      c.author = who;
+      if (['supplement', 'eligible'].includes(c.status)) { c.supplement = null; setStatus(c, 'review', v.at); }
       changes++;
     }
   }
-  return changes;
+  return {changes, skipped, added};
 }
-const pickData = d => Object.fromEntries(['title', 'type', ...Object.keys(CASE_FIELDS)].map(k => [k, text(d[k])]));
+
+/* ---------- Kho dùng chung trên máy chủ ----------
+   Có máy chủ tài khoản: mọi cán bộ dùng chung một kho, không ghi hồ sơ thật vào trình duyệt.
+   Phục vụ tĩnh (không có /api): giữ kho trong trình duyệt như trước.
+   Ở chế độ này db không bao giờ bị sửa tại chỗ: thao tác chạy trên bản sao, máy chủ nhận rồi mới thay db. */
+let remote = null, queue = Promise.resolve(), apart = false; // apart: trang quản trị có địa chỉ và phiên đăng nhập riêng
+const fail = (status, code) => Object.assign(new Error('api ' + status), {status, code});
+async function request(method, path, body, wait = 30000) {
+  let res;
+  try {
+    res = await fetch('/api' + path, {method, cache: 'no-store', signal: globalThis.AbortSignal?.timeout?.(wait), headers: {...(body && {'Content-Type': 'application/json'}), ...(remote && {'X-Account': remote.user})}, ...(body && {body: JSON.stringify(body)})});
+  } catch (e) { throw fail(0); }
+  if (!res.ok) { const p = await res.json().catch(() => null), e = Object.assign(fail(res.status, p?.error), {field: p?.field}); if (remote && ([401, 403].includes(e.status) || switched(e))) remote.denied = e; throw e; }
+  // Máy chủ tĩnh có thể trả trang HTML cho mọi đường dẫn.
+  if (path === '/me' && !/json/.test(res.headers.get('content-type') || '')) throw fail(404);
+  try { return await res.json(); } catch (e) { throw fail(0); }
+}
+const switched = e => e.code === 'account_changed';
+/* Lý do máy chủ từ chối, theo mã trong server/EXPERT-API.md. */
+const REFUSED = {
+  expert_sheet: 'Chuyên gia này có tài khoản riêng, nên chỉ họ được xác nhận, chấm hoặc sửa phiếu của mình.',
+  expert_only: 'Tài khoản này không còn quyền chuyên gia. Liên hệ điều phối viên nếu bạn cần tiếp tục.',
+  own_case: 'Bạn là tác giả của hồ sơ này nên chỉ có thể khai báo xung đột lợi ích.',
+  case: 'Hồ sơ này không còn được giao cho bạn.', step: 'Phân công vừa chuyển bước nên thao tác này không còn dùng được.',
+  sheet_changed: 'Hồ sơ đã sang phiên bản hoặc vòng thẩm định khác. Mở lại hồ sơ để chấm bản mới.',
+  sheet: 'Phiếu còn thiếu hoặc sai ở một ô.', reason: 'Lý do cần từ 10 đến 5.000 ký tự, riêng lý do tạm ngừng tối đa 500 ký tự.',
+  expert: 'Không tìm thấy hồ sơ chuyên gia này trong kho chung.', expert_linked: 'Chuyên gia này đã có tài khoản.'
+};
+const explain = e => REFUSED[e.code] ? REFUSED[e.code] : switched(e) ? 'Trình duyệt đã chuyển sang tài khoản khác. Tải lại trang rồi làm tiếp.' : ({0: 'Mất kết nối với máy chủ.', 401: 'Phiên đăng nhập đã hết. Đăng nhập lại rồi mở lại trang này.', 404: 'Máy chủ chưa sẵn sàng cho trang quản trị. Báo người vận hành.', 403: 'Tài khoản này không có quyền vào trang quản trị.', 409: 'Nhiều người đang lưu cùng lúc. Thử lại sau ít giây.', 429: 'Thao tác quá nhanh. Thử lại sau ít phút.', 413: 'Kho dữ liệu đã đầy. Báo người vận hành.'})[e.status] || 'Máy chủ chưa xử lý được yêu cầu.';
+/* Việc xếp hàng cho một phiên thì không chạy khi phiên đó đã kết thúc: trang sắp hoặc vừa bỏ remote. */
+const serial = job => {
+  const own = remote, run = async () => { if (own && (own.out || remote !== own)) throw Object.assign(fail(401), {over: true}); try { return await job(); } finally { await settle(); } };
+  return queue = queue.then(run, run);
+};
+/* Trình duyệt còn đúng tài khoản đã mở trang này không. ok, ended: đã đăng xuất, switched: người khác, gone: mất quyền, unknown: chưa hỏi được. */
+async function session() {
+  let me; try { me = await request('GET', '/me', undefined, 8000); } catch (e) { return e.status === 401 ? 'ended' : 'unknown'; }
+  if (!me.user) return me.ended === 'removed' ? 'gone' : 'ended';
+  if (me.user.id !== remote.user) return 'switched';
+  return (remote.expert ? me.user.expert === remote.expert : me.user.staff) ? 'ok' : 'gone';
+}
+/* Máy chủ vừa từ chối: hỏi lại đang là ai rồi mới kết luận, vì "không phải chuyên gia" cũng là câu trả lời khi người khác đăng nhập.
+   remote.out có giá trị thì màn hình phải bỏ hết dữ liệu (xem lock trong admin.js). */
+async function settle() {
+  const e = remote?.denied; if (!e) return;
+  const now = await session(); remote.denied = null;
+  remote.out ||= !['ok', 'unknown'].includes(now) ? now : e.code === 'expert_only' ? 'gone' : now === 'ok' ? undefined : e.status === 401 ? 'ended' : switched(e) ? 'switched' : undefined;
+}
+/* Trả kết quả của session. unknown: chưa hỏi được máy chủ, chưa kết luận gì. */
+const verify = () => serial(async () => { const now = await session(); if (!['ok', 'unknown'].includes(now)) remote.out ||= now; return now; }).catch(() => 'over'); // lượt trước đã kết luận
+/* Kho trong trình duyệt chỉ dùng trên máy phát triển. Trên trang thật, thiếu máy chủ là lỗi. */
+const isLocal = () => location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname || '');
+async function connect() {
+  if (location.protocol === 'file:') return loadStore();
+  let me;
+  try { me = await request('GET', '/me'); } catch (e) { if (e.status === 404 && isLocal()) return loadStore(); throw e; }
+  apart = me.apart === true;
+  if (!me.user) throw fail(401);
+  if (!me.user.staff && !me.user.expert) throw fail(403);
+  if (me.user.demo === true) { demo = true; ADMIN_KEY = 'innovationworks-admin-demo'; return loadStore(); } // chỉ tin cờ này, không suy từ lỗi mạng hay 403
+  remote = {rev: 0, user: me.user.id, account: me.user.name || me.user.email, warning: '', skipped: [], inbox: emptyInbox(), accounts: null, ...(!me.user.staff && {expert: me.user.expert})};
+  try { await serial(pull); } catch (e) {
+    remote = null; db = undefined; throw e; // đã biết là cán bộ thì mọi lỗi đều là lỗi, không quay về kho trình duyệt
+  }
+}
+const LOST = 'Chưa tải được nội dung';
+/* Sổ nhận của máy chủ, giữ trong bộ nhớ và chỉ xin phần mới. Máy chủ không báo khi tài khoản bị xóa, nên có dấu hiệu đó thì tải lại từ đầu. */
+const emptyInbox = () => ({seq: 0, users: new Map()});
+async function readInbox() {
+  const box = remote.inbox, r = await request('GET', '/submissions?after=' + box.seq);
+  if (!Array.isArray(r.submissions) || !Number.isInteger(r.seq)) throw fail(500);
+  const now = new Date().toISOString();
+  for (const s of r.submissions) {
+    if (typeof s?.userId !== 'string' || !SAFE_ID.test(s.userId)) continue;
+    if (!box.users.has(s.userId)) box.users.set(s.userId, {problems: new Map(), ideas: new Map()});
+    const u = box.users.get(s.userId); u.author = s.author;
+    for (const p of items(s.customChallenges)) if (isData(p.data)) u.problems.set(p.id, {id: p.id, at: now, data: p.data});
+    for (const i of items(s.ideas)) {
+      if (!u.ideas.has(i.id)) u.ideas.set(i.id, {id: i.id, versions: []});
+      const list = u.ideas.get(i.id).versions;
+      /* Thời hạn tính từ lúc nhận vào kho. sentAt: giờ máy chủ ghi; claimedAt: ngày tác giả khai, chỉ dùng khi máy chủ không biết. */
+      for (const v of Array.isArray(i.versions) ? i.versions : []) if (Number.isInteger(v?.n) && isData(v.data) && !list.some(x => x.n === v.n))
+        list.push({n: v.n, at: now, ...(v.receivedAt ? {sentAt: pastDate(v.receivedAt)} : v.claimedAt ? {claimedAt: pastDate(v.claimedAt)} : {}), data: v.data});
+      list.sort((a, b) => a.n - b.n);
+    }
+  }
+  box.seq = r.seq;
+}
+/* Chỉ việc xóa tài khoản mới làm mục từ cổng biến mất khỏi kho hoặc mất userId. */
+const someoneLeft = (old, store) => { const has = new Set([...store.cases, ...store.problems].filter(x => x.userId).map(x => x.id)); return [...old.cases, ...old.problems].some(x => x.userId && !has.has(x.id)); };
+/* ---------- Tài khoản chuyên gia ----------
+   Chuyên gia không đọc, không ghi kho chung: máy chủ chỉ trả phần của họ và tự ghi từng thao tác. Điền các ô bị lược bỏ để dùng lại màn hình sẵn có. */
+function ownStore(r) {
+  if (r?.state?.v !== 2 || r.expert !== remote.expert || r.state.experts?.length !== 1 || r.state.experts[0].id !== remote.expert) throw fail(500);
+  const s = r.state;
+  return {...emptyStore(), config: {...DEFAULT_CONFIG, ...s.config, ai: false}, log: [], ops: [],
+    experts: s.experts.map(e => ({sectors: [], ...e, role: 'expert'})),
+    problems: (s.problems || []).map(p => ({responses: [], note: '', ...p, data: problemData(p.data || {})})),
+    cases: (s.cases || []).map(c => ({...blankCase(), ...c, author: {...c.author}, versions: c.versions.map(v => ({...v, data: pickData(v.data)})), rounds: (c.rounds || []).map(x => ({assignments: [], ...x}))}))};
+}
+async function pullOwn() {
+  const r = await request('GET', '/expert/state'); if (r.user !== remote.user) throw remote.denied = fail(409, 'account_changed');
+  const next = ownStore(r), changed = !db || face(next) !== face(db); // bản nháp không làm rev tăng, nên so nội dung
+  const added = db ? next.cases.filter(c => !db.cases.some(x => x.id === c.id)).length : 0;
+  if (changed) db = next;
+  remote.rev = r.rev; return {changed, added};
+}
+/* Thao tác chạy thử tại trang để báo lỗi ngay, rồi máy chủ kiểm lại và ghi. Gửi lại y nguyên thì máy chủ không ghi hai lần. */
+async function act(run) {
+  const base = db; let r; remote.action = null;
+  try { db = clone(base); r = run(); } finally { db = base; }
+  if (r.error || !remote.action) return r;
+  for (let i = 0; ; i++) {
+    try { const res = await request('POST', '/expert/action', {user: remote.user, ...remote.action}); db = ownStore({...res, user: remote.user, expert: remote.expert}); remote.rev = res.rev; /* phản hồi thao tác không kèm user, expert; máy chủ đã đối chiếu user */ return {...r, ...(res.at && {at: res.at})}; }
+    catch (e) {
+      if (!e.status || e.status >= 500) { if (!i) continue; return {error: explain(e) + ' Chưa rõ thao tác đã được lưu chưa. Khi có kết nối, bấm lại: thao tác không bị ghi hai lần.', unsure: true}; }
+      if (!switched(e) && [404, 409].includes(e.status)) await pullOwn().catch(() => {});
+      if (e.status === 429 && /^(pause|resume)Expert$/.test(remote.action.name)) return {error: 'Bạn đã đổi trạng thái tham gia quá nhiều lần. Thử lại sau tối đa một giờ.'};
+      return e.code === 'draft_newer' ? NEWER : {error: explain(e), ...(e.field && {at: e.field})};
+    }
+  }
+}
+/* Cán bộ: tài khoản và lời mời của từng chuyên gia. Không đọc được thì trang vẫn dùng bình thường, chỉ phần tài khoản báo lỗi. */
+async function readAccounts() {
+  try { const r = await request('GET', '/expert-accounts'), next = new Map(r.accounts.map(x => [x.expert, x])), changed = JSON.stringify([...next]) !== JSON.stringify([...(remote.accounts || [])]); remote.accounts = next; return changed; }
+  catch (e) { const had = !!remote.accounts; remote.accounts = null; return had; }
+}
+const hasAccount = id => !!remote?.accounts?.get(id)?.account;
+const ACCOUNT_STATE = {linked: ['Đã nhận', 'green'], pending: ['Đang chờ nhận', 'amber'], expired: ['Lời mời hết hạn', 'gray'], revoked: ['Đã thu hồi lời mời', 'gray'], unlinked: ['Đã gỡ quyền', 'gray'], none: ['Chưa mời', 'gray']};
+function accountState(id, now = Date.now()) {
+  const x = remote?.accounts?.get(id), i = x?.invite;
+  if (x?.account) return 'linked';
+  if (i && (i.state || 'pending') === 'pending') return Date.parse(i.expiresAt) > now ? 'pending' : 'expired';
+  return i ? i.state : x?.unlinkedAt ? 'unlinked' : 'none';
+}
+/* Tạo, thu hồi lời mời và gỡ quyền: máy chủ ghi thẳng, không đi qua kho. */
+const manage = (path, expert) => serial(async () => {
+  let r; try { r = await request('POST', path, {user: remote.user, expert}); } catch (e) { r = {error: explain(e)}; }
+  await pull().catch(() => {});
+  return r;
+});
+
+/* Tải kho mới nhất rồi nhận hồ sơ mới. Trả {changed, added}. */
+async function pull() {
+  if (remote.expert) return pullOwn();
+  const r = await pullStore();
+  return await readAccounts() ? {...r, changed: true} : r;
+}
+async function pullStore() {
+  let full = false; // kho đầy: vẫn mở dữ liệu đã lưu, không nhận mục mới
+  for (let i = 0; i < 5; i++) {
+    const store = await request('GET', '/admin-state');
+    if (store.state && store.state.v !== 2) throw fail(500);
+    if (store.rev < remote.rev || (db && store.state && someoneLeft(db, store.state))) remote.inbox = emptyInbox(); // số lùi lại: máy chủ vừa khôi phục bản sao lưu
+    await readInbox(); // đọc sau kho, để không thiếu nội dung của mục đã có trong kho
+    const old = db, known = remote.rev;
+    let next, missing = 0, changes = store.state ? 0 : 1, before;
+    const skipped = [];
+    try {
+      db = store.state || emptyStore(); before = db.cases.length;
+      for (const c of baseChallenges) if (!findProblem(c.id)) { db.problems.push(sampleProblem(c)); changes++; }
+      let room = full ? 0 : LIMIT.store - bytes(db);
+      for (const [userId, u] of remote.inbox.users) {
+        const r = importPortal({userId, author: u.author, problems: [...u.problems.values()], ideas: [...u.ideas.values()].filter(x => x.versions.length)}, room);
+        changes += r.changes; room -= r.added; skipped.push(...r.skipped);
+      }
+      for (const c of db.cases) for (const v of c.versions) if (!v.data) { v.data = pickData({title: LOST}); c.lost = true; missing++; }
+      for (const b of db.problems) if (!b.data) { b.data = problemData({title: LOST}); b.lost = true; missing++; }
+      next = db;
+    } finally { db = old; }
+    if (missing && i < 4) { remote.inbox = emptyInbox(); continue; } // tác giả vừa xóa tài khoản giữa hai lần đọc
+    const warning = skipped.length ? 'Kho gần đầy: ' + skipped.length + ' mục gửi từ cổng chưa được nhận. Báo người vận hành.' : ''; remote.skipped = skipped;
+    if (!changes || full) { db = next; remote.rev = store.rev; remote.warning = warning; return {changed: store.rev !== known || !old, added: 0}; }
+    try {
+      const {rev} = await request('PUT', '/admin-state', {user: remote.user, rev: store.rev, state: slim(next)});
+      db = next; remote.rev = rev; remote.warning = warning;
+      return {changed: true, added: next.cases.length - before};
+    } catch (e) {
+      if (e.status === 409 && !switched(e)) continue;
+      if (e.status !== 413 || !store.state || full) throw e;
+      full = true;
+    }
+  }
+  throw fail(409);
+}
+/* Thao tác chỉ thêm hoặc chỉ đụng phần của chính người làm: chạy được dù hồ sơ vừa có thay đổi khác. */
+const INDEPENDENT = ['acceptReview', 'recuse', 'saveDraft', 'submitReview', 'addNote'];
+const targetIn = (store, name, id) => { const on = COMMANDS[name]?.on; return on === 'config' ? store.config : on === 'new' ? null : store[{case: 'cases', problem: 'problems', expert: 'experts'}[on]]?.find(x => x.id === id); };
+/* base là kho lúc người dùng nhìn thấy trang: mục đang sửa đã khác thì dừng, để không duyệt hay ghi đè thứ họ chưa xem. */
+/* Ghi chú nội bộ chỉ thêm vào cuối, không đổi thứ người dùng đang duyệt. */
+const face = x => JSON.stringify(x, (k, v) => k === 'notes' ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v); // không phụ thuộc thứ tự trường
+const differs = (base, name, id) => !!remote && face(targetIn(base, name, id)) !== face(targetIn(db, name, id));
+const outdated = (base, name, id) => !INDEPENDENT.includes(name) && differs(base, name, id);
+const MOVED = {error: 'Người khác hoặc tác giả vừa thay đổi mục này. Bạn cần xem bản mới trước khi làm tiếp.', moved: true};
+/* Chạy thao tác rồi lưu. Người khác vừa lưu trước: tải bản mới và chạy lại đúng thao tác đó, không ghi đè.
+   op: mã của một lần gửi, lưu cùng thay đổi. Mất phản hồi rồi gửi lại thì nhận ra là đã lưu, không tạo hai lần.
+   sent: nội dung của lần gửi. Lần đã lưu có nội dung khác thì trả changed, để không báo nhầm phần sửa thêm là đã lưu. */
+const mark = s => { let h = 5381; for (const ch of String(s ?? '')) h = (h * 33 ^ ch.codePointAt(0)) >>> 0; return h.toString(36); };
+const doneBefore = op => op && db.ops?.find(x => x.op === op);
+function change(run, op, sent) {
+  if (!remote) return Promise.resolve(run());
+  const over = e => { if (e.over) return {error: explain(e)}; throw e; }; // phiên kết thúc khi việc này còn chờ
+  if (remote.expert) return serial(() => act(run)).catch(over);
+  return serial(async () => {
+    for (let i = 0; i < 6; i++) {
+      const old = doneBefore(op); if (old) return {...old.result, repeated: true, changed: old.sent !== mark(sent)};
+      const base = db; let r, next;
+      try { db = clone(base); r = run(); next = db; } finally { db = base; }
+      if (r.error) return r;
+      if (op) next.ops = [...(next.ops || []), {op, sent: mark(sent), result: r}].slice(-200);
+      try { const {rev} = await request('PUT', '/admin-state', {user: remote.user, rev: remote.rev, state: slim(next)}); db = next; remote.rev = rev; return r; }
+      catch (e) {
+        if (switched(e) || [401, 403].includes(e.status)) return {error: explain(e)}; // máy chủ đã từ chối, không phải mất kết nối
+        if (e.status === 409 && i) await new Promise(r => setTimeout(r, Math.random() * 100 * 2 ** i)); // nhiều người cùng lưu: chờ lệch nhau rồi mới tải bản mới
+        try { await pullStore(); } catch (e2) { return {error: explain(e2) + ' Chưa rõ thao tác đã được lưu chưa. Khi có kết nối, bấm lại: thao tác không bị ghi hai lần.', unsure: true}; }
+        if (e.status !== 409 && !doneBefore(op)) return {error: explain(e) + ' Thao tác chưa được lưu, bạn có thể làm lại.'};
+      }
+    }
+    return {error: explain({status: 409})};
+  }).catch(over);
+}
+/* Tài liệu tác giả liệt kê trên cổng. Bản thử nghiệm chỉ có tên và dung lượng do trình duyệt khai: máy chủ không nhận và không giữ tài liệu. */
+/* Tên bỏ ký tự điều khiển, ký tự vô hình và ký tự ép chiều chữ; dung lượng là số nguyên từ 0 đến 20 MB, khác thì ghi 0. Cùng quy tắc ở dist/app.js và server/experts.js. */
+const FILE_MAX = 5, FILE_BYTES = 20 * 1024 * 1024, FILE_JUNK = /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/g;
+const listedFiles = d => (Array.isArray(d?.files) ? d.files : []).map(f => isData(f) ? {name: text(f.name).replace(FILE_JUNK, '').trim().slice(0, 200), size: Number.isSafeInteger(f.size) && f.size >= 0 && f.size <= FILE_BYTES ? f.size : 0} : {}).filter(f => f.name).slice(0, FILE_MAX);
+const pickData = d => { const files = listedFiles(d); return {...Object.fromEntries(['title', 'type', ...Object.keys(CASE_FIELDS)].map(k => [k, text(d[k])])), ...(files.length && {files})}; };
+const problemData = p => Object.fromEntries(Object.keys(PROBLEM_FIELDS).map(k => [k, text(p[k])]));
+const blankCase = () => ({versions: [], cls: {}, similar: {}, supplement: null, supplementCount: 0, assignments: [], evalSetup: null, minutes: null, decision: null,
+  records: [], follow: [], rounds: [], closing: null});
 function newCase({id, ideaId = null, source, problemId = '', author, at}) {
-  return {id, ideaId, source, problemId, author, code: nextCode('case'), status: 'received', receivedAt: at, statusAt: at, firstResponseAt: null,
-    versions: [], cls: {}, similar: {}, supplement: null, supplementCount: 0, assignments: [], evalSetup: null, minutes: null, decision: null,
-    records: [], follow: [], rounds: [], closing: null};
+  return {id, ideaId, source, problemId, author, code: nextCode('case'), status: 'received', receivedAt: at, statusAt: at, firstResponseAt: null, ...blankCase()};
 }
 function newProblem(p) {
   const at = p.at || new Date().toISOString();
   return {id: p.id, code: nextCode('problem'), source: p.source, kind: p.kind, status: p.status || 'proposed', statusAt: at, createdAt: at, note: '', responses: [],
-    data: Object.fromEntries(Object.keys(PROBLEM_FIELDS).map(k => [k, text(p[k])]))};
+    data: problemData(p)};
 }
 
 /* ---------- Tính toán ---------- */
@@ -211,7 +487,9 @@ function dueInfo(c, now = Date.now()) {
   const left = Math.ceil((Date.parse(c.statusAt) + days * DAY - now) / DAY);
   return {left, at: new Date(Date.parse(c.statusAt) + days * DAY).toISOString(), overdue: Date.parse(c.statusAt) + days * DAY < now};
 }
-const missingFields = c => REQUIRED.filter(k => !text(current(c).data[k]));
+/* Bản có tài liệu đính kèm: nội dung nằm trong tài liệu, chỉ bắt buộc có tên. */
+const requiredFor = d => d?.files?.length ? ['title'] : REQUIRED;
+const missingFields = c => requiredFor(current(c).data).filter(k => !text(current(c).data[k]));
 const missingDims = c => Object.keys(DIMS).filter(k => !c.cls[k]);
 const missingProblem = p => PROBLEM_REQUIRED.filter(k => !text(p.data[k]));
 const reviewScore = (r, w) => CRITERIA.reduce((s, k) => s + r.scores[k.id].score * w[k.id], 0) / 5;
@@ -224,7 +502,7 @@ const sheetProgress = (p, w) => ({done: CRITERIA.filter(k => criterionDone(p, k)
 const sheetKey = (c, a) => a.at + '|' + c.evalSetup?.version;
 function sheetError(c, a, p, state) {
   if (a?.state !== 'accepted') return state;
-  return p.sheet !== undefined && p.sheet !== sheetKey(c, a) ? 'Hồ sơ đã sang phiên bản hoặc vòng thẩm định khác. Mở lại hồ sơ để chấm bản mới.' : '';
+  return p.sheet !== undefined && p.sheet !== sheetKey(c, a) ? REFUSED.sheet_changed : '';
 }
 function readSheet(p) {
   const scores = {};
@@ -238,6 +516,8 @@ function readSheet(p) {
   return {review: {scores, recommend: p.recommend, comment: text(p.comment)}};
 }
 const activeAssignments = c => c.assignments.filter(a => !['recused', 'withdrawn'].includes(a.state));
+/* Phiếu trong kho chung không do tài khoản chuyên gia gửi là do cán bộ nhập thay. Kho trong trình duyệt không có tài khoản nên không phân biệt. */
+const standIn = a => !!remote && a.state === 'submitted' && a.via !== 'account';
 const submittedReviews = c => c.assignments.filter(a => a.state === 'submitted');
 function evaluation(c) {
   const done = submittedReviews(c), w = c.evalSetup?.weights;
@@ -307,6 +587,18 @@ function caseSteps(c) {
   return order.map((k, i) => ({key: k, label: k === 'review' && c.status === 'supplement' ? STATUS.supplement : STATUS[k], state: i === at ? 'now' : i < at && (c.status !== 'closed' && k !== 'followup' || passed[k]) ? 'done' : i < at ? 'skipped' : 'next'}));
 }
 
+/* ---------- Phân công theo khâu ----------
+   handler là cán bộ phụ trách chung của hồ sơ. stepHandlers giao riêng từng khâu xử lý cho một cán bộ: {khâu: mã cán bộ}, khâu chưa giao riêng thì không có mục.
+   Hồ sơ chưa phân công theo khâu không có trường này. Chỉ dùng trong trang quản trị: máy chủ không chép trường này cho tác giả hay chuyên gia. */
+const STEP_WORK = {received: 'Tiếp nhận', review: 'Rà soát, phân loại', eligible: 'Xác nhận đủ điều kiện', evaluating: 'Điều phối thẩm định', decided: 'Ghi nhận kết quả', followup: 'Theo dõi sau đánh giá'};
+const stepOf = c => c.status === 'supplement' ? 'review' : c.status; // chờ tác giả bổ sung vẫn là việc của khâu rà soát
+const staffId = v => typeof v === 'string' && Object.hasOwn(STAFF, v) ? v : '';
+const stepHandler = (c, step) => isData(c.stepHandlers) && Object.hasOwn(STEP_WORK, step) && Object.hasOwn(c.stepHandlers, step) ? staffId(c.stepHandlers[step]) : '';
+/* Người đang lo hồ sơ lúc này: cán bộ của khâu hiện tại, khâu chưa giao riêng thì cán bộ phụ trách chung. Mọi nơi hiện hoặc lọc người phụ trách đều dùng hàm này. */
+const handlerNow = c => stepHandler(c, stepOf(c)) || staffId(c.handler);
+/* Khâu đã qua hoặc bị bỏ qua thì không phân công lại. */
+const stepLocked = (c, step) => ['done', 'skipped'].includes(caseSteps(c).find(x => x.key === step)?.state);
+
 /* ---------- Trợ lý AI (mô phỏng bằng quy tắc) ----------
    Mỗi gợi ý kèm căn cứ và chờ người xác nhận hoặc bác bỏ. Kết quả gắn với phiên bản hồ sơ: có bản mới thì rà lại từ đầu.
    Khi có máy chủ AI, thay phần thân của draftSummary và aiFindings; luồng xác nhận giữ nguyên. */
@@ -325,14 +617,14 @@ function draftSummary(c) {
 }
 function aiFindings(c) {
   const d = current(c).data, out = [], all = ['title', ...Object.keys(CASE_FIELDS)], add = (key, level, field, note, ask, quote = '') => out.push({key, level, field, note, ask, quote});
-  for (const k of REQUIRED) if (!text(d[k])) add('missing-' + k, 'Thiếu bắt buộc', k, 'Mục bắt buộc đang trống.', QUESTIONS[k]);
+  for (const k of requiredFor(d)) if (!text(d[k])) add('missing-' + k, 'Thiếu bắt buộc', k, 'Mục bắt buộc đang trống.', QUESTIONS[k]);
   if (text(d.outcome) && !/\d|một nửa|gấp đôi/i.test(d.outcome)) add('weak-outcome', 'Cần làm rõ', 'outcome', 'Mục tiêu chưa có con số hoặc mức đạt để đo.', QUESTIONS.outcome, firstSentence(d.outcome));
   if (text(d.solution) && text(d.solution).length < 40) add('weak-solution', 'Cần làm rõ', 'solution', 'Mô tả giải pháp rất ngắn, khó đánh giá điểm khác biệt.', QUESTIONS.solution, d.solution);
   const health = all.find(k => /sức khỏe|khám|bệnh án|người bệnh/i.test(d[k] || '')), guarded = all.some(k => /bảo mật|bảo vệ (thông tin|dữ liệu)|ẩn danh|đồng ý/i.test(d[k] || ''));
   if (health && !guarded) add('privacy-health', 'Rủi ro dữ liệu', health, 'Có liên quan đến sức khỏe nhưng chưa nêu cách bảo vệ thông tin cá nhân.', 'Nhóm thu thập, lưu giữ và bảo vệ thông tin cá nhân của người tham gia thế nào?', firstSentence(d[health]));
-  const personal = all.find(k => /[\w.+-]+@[\w-]+\.\w+|(?<!\d)0\d{9}(?!\d)|(?<!\d)\d{12}(?!\d)/.test(d[k] || ''));
+  const personal = all.find(k => /(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}\.\w|(?<!\d)0\d{9}(?!\d)|(?<!\d)\d{12}(?!\d)/.test(d[k] || ''));
   if (personal) add('privacy-contact', 'Rủi ro dữ liệu', personal, 'Nội dung có vẻ chứa email, số điện thoại hoặc số định danh. Nên bỏ trước khi chuyển chuyên gia.', 'Đề nghị bỏ thông tin liên hệ cá nhân khỏi mục “' + fieldLabel(personal) + '”.');
-  for (const k of ['evidence', 'tests', 'risks', 'resources', 'milestones']) if (!text(d[k])) add('optional-' + k, 'Nên bổ sung', k, 'Mục tùy chọn đang trống, chuyên gia thường cần khi chấm điểm.', QUESTIONS[k]);
+  if (!d.files?.length) for (const k of ['evidence', 'tests', 'risks', 'resources', 'milestones']) if (!text(d[k])) add('optional-' + k, 'Nên bổ sung', k, 'Mục tùy chọn đang trống, chuyên gia thường cần khi chấm điểm.', QUESTIONS[k]);
   return out;
 }
 const similarVerdict = (c, id) => c.similar[id]?.version === current(c).n ? c.similar[id].verdict : '';
@@ -414,6 +706,7 @@ function visibleReviews(c, actor) {
 }
 
 /* ---------- Lệnh nghiệp vụ: vai trò, trạng thái cho phép, xử lý ---------- */
+const PAUSE_MAX = 500; // máy chủ cũng giới hạn như vậy với chuyên gia
 const need = (v, label, min = 10) => text(v).length < min ? label + ' cần ít nhất ' + min + ' ký tự.' : '';
 const archiveRound = (c, reason) => {
   if (c.assignments.length || c.decision) c.rounds.push({at: new Date().toISOString(), reason, version: c.evalSetup?.version, evalSetup: c.evalSetup, assignments: c.assignments, minutes: c.minutes, decision: c.decision});
@@ -436,6 +729,7 @@ function readExpert(p, self) {
   if ((twin || mail) && p.same !== 'yes') return {error: twin ? 'Đã có ' + twin.name + (twin.org ? ' ở ' + twin.org : ', chưa ghi đơn vị') + ' trong danh sách.' : 'Email này đang dùng cho ' + mail.name + '.', duplicate: true};
   return {data};
 }
+const NEWER = {error: 'Tab hoặc máy khác đã lưu một bản nháp mới hơn. Mở lại hồ sơ để xem bản đó.', newer: true};
 const COMMANDS = {
   createExpert: {on: 'new', roles: ['coord'], label: 'Thêm chuyên gia', run(_, p) {
     const {data, ...stop} = readExpert(p); if (!data) return stop;
@@ -453,7 +747,7 @@ const COMMANDS = {
   }},
   /* Chuyên gia tự tạm ngừng và tự mở lại phần của mình; điều phối viên đã tạm ngừng thì chỉ điều phối viên mở lại. */
   pauseExpert: {on: 'expert', roles: ['coord', 'expert'], own: true, from: ['active', 'paused'], label: 'Tạm ngừng tham gia', run(e, p, actor) {
-    const stop = need(p.reason, 'Lý do'); if (stop) return {error: stop};
+    const stop = need(p.reason, 'Lý do') || (text(p.reason).length > PAUSE_MAX ? 'Lý do tạm ngừng tối đa ' + PAUSE_MAX + ' ký tự.' : ''); if (stop) return {error: stop};
     e.status = 'paused'; e.pause = {by: actor.id, reason: text(p.reason), at: new Date().toISOString()}; return {detail: text(p.reason)};
   }},
   resumeExpert: {on: 'expert', roles: ['coord', 'expert'], own: true, from: ['paused'], label: 'Tham gia trở lại', run(e) { e.status = 'active'; e.pause = null; }},
@@ -475,8 +769,23 @@ const COMMANDS = {
     c.similar[o.id] = {verdict: p.verdict, version: current(c).n};
     return {detail: o.code + ': ' + (p.verdict === 'related' ? 'có liên quan' : 'không liên quan')};
   }},
+  /* p: {khâu: mã cán bộ, hoặc '' để bỏ giao riêng}. Khâu không gửi lên thì giữ nguyên. */
+  assignSteps: {on: 'case', roles: ['coord'], from: ['received', 'review', 'supplement', 'eligible', 'evaluating', 'decided', 'followup'], label: 'Phân công theo khâu', run(c, p) {
+    if (Object.keys(p).some(k => !Object.hasOwn(STEP_WORK, k))) return {error: 'Khâu không hợp lệ.'};
+    const next = {}, changed = [];
+    for (const k of Object.keys(STEP_WORK)) {
+      const was = stepHandler(c, k), want = Object.hasOwn(p, k) ? p[k] : was;
+      if (typeof want !== 'string' || want && !Object.hasOwn(STAFF, want)) return {error: 'Chọn cán bộ trong danh sách.'};
+      if (want !== was && stepLocked(c, k)) return {error: 'Khâu “' + STEP_WORK[k] + '” đã qua nên không phân công lại.'};
+      if (want !== was) changed.push(STEP_WORK[k] + ': ' + (want ? STAFF[want] : 'bỏ giao riêng'));
+      if (want) next[k] = want;
+    }
+    if (!changed.length) return {error: 'Chưa có thay đổi nào.'};
+    if (Object.keys(next).length) c.stepHandlers = next; else delete c.stepHandlers;
+    return {detail: changed.join('; ')};
+  }},
   setHandler: {on: 'case', roles: ['coord'], from: ['received', 'review', 'supplement', 'eligible', 'evaluating', 'decided', 'followup'], label: 'Giao cán bộ phụ trách', run(c, p) {
-    if (!STAFF[p.handler]) return {error: 'Chọn cán bộ phụ trách.'};
+    if (!staffId(p.handler)) return {error: 'Chọn cán bộ phụ trách.'};
     c.handler = p.handler; c.urgent = p.urgent === undefined ? !!c.urgent : p.urgent === 'yes';
     return {detail: STAFF[c.handler] + (c.urgent ? ', ưu tiên' : '')};
   }},
@@ -519,9 +828,10 @@ const COMMANDS = {
   saveDraft: {on: 'case', roles: ['expert'], from: ['evaluating'], label: 'Lưu nháp phiếu đánh giá', run(c, p, actor) {
     const a = assignmentOf(c, actor);
     const stop = sheetError(c, a, p, 'Chỉ lưu nháp khi đang chấm.'); if (stop) return {error: stop};
-    if (p.base !== undefined && p.base !== (a.draftAt || '')) return {error: 'Tab khác đã lưu một bản nháp mới hơn.', newer: true};
+    if (p.base !== undefined && p.base !== (a.draftAt || '')) return NEWER;
     a.draft = Object.fromEntries([...CRITERIA.flatMap(k => ['s_' + k.id, 'r_' + k.id]), 'recommend', 'comment'].map(k => [k, text(p[k])]));
     a.draftAt = new Date().toISOString();
+    return {at: a.draftAt};
   }},
   createCase: {on: 'new', roles: ['coord'], label: 'Nhập hồ sơ nộp trực tiếp', run(_, p) {
     if (text(p.title).length < 5) return {error: 'Tên sáng kiến cần ít nhất 5 ký tự.'};
@@ -549,7 +859,7 @@ const COMMANDS = {
     if (c.source !== 'sample') return {error: 'Chỉ mô phỏng được với hồ sơ minh họa.'};
     const v = clone(current(c)), added = OLD_SEED.supplement[1];
     v.n++; v.at = new Date().toISOString();
-    for (const k of REQUIRED) if (!text(v.data[k])) v.data[k] = added;
+    for (const k of requiredFor(v.data)) if (!text(v.data[k])) v.data[k] = added;
     v.data.evidence = [v.data.evidence, added].filter(Boolean).join('\n');
     c.versions.push(v); c.supplement = null; setStatus(c, 'review');
     return {detail: 'Phiên bản ' + v.n};
@@ -582,18 +892,22 @@ const COMMANDS = {
   acceptReview: {on: 'case', roles: ['expert'], from: ['evaluating'], label: 'Xác nhận không xung đột lợi ích', run(c, p, actor) {
     const a = assignmentOf(c, actor);
     if (a?.state !== 'pending') return {error: 'Phân công không còn chờ xác nhận.'};
+    if (c.own) return {error: REFUSED.own_case};
+    if (p.sheet !== undefined && p.sheet !== sheetKey(c, a)) return {error: REFUSED.sheet_changed};
     a.state = 'accepted';
   }},
   recuse: {on: 'case', roles: ['expert'], from: ['evaluating'], label: 'Khai báo xung đột lợi ích', run(c, p, actor) {
     const a = assignmentOf(c, actor), e = need(p.reason, 'Lý do');
     if (!['pending', 'accepted'].includes(a?.state)) return {error: 'Không thể khai báo ở bước này.'};
     if (e) return {error: e};
+    if (p.sheet !== undefined && p.sheet !== sheetKey(c, a)) return {error: REFUSED.sheet_changed};
     a.state = 'recused'; a.reason = text(p.reason);
     return {detail: a.reason};
   }},
   submitReview: {on: 'case', roles: ['expert'], from: ['evaluating'], label: 'Gửi phiếu đánh giá', run(c, p, actor) {
     const a = assignmentOf(c, actor);
     const stop = sheetError(c, a, p, 'Cần xác nhận không xung đột lợi ích trước khi chấm.'); if (stop) return {error: stop};
+    if (p.base !== undefined && p.base !== (a.draftAt || '')) return NEWER; // phiếu gửi đi không sửa được nữa
     const sheet = readSheet(p); if (sheet.error) return sheet;
     delete a.draft; delete a.draftAt; a.state = 'submitted'; a.review = {...sheet.review, at: new Date().toISOString()};
   }},
@@ -645,9 +959,10 @@ const COMMANDS = {
     return {detail: FOLLOW[p.result]};
   }},
   reopen: {on: 'case', roles: ['coord'], from: ['decided', 'closed'], label: 'Mở lại để xem xét', run(c, p) {
+    if (c.authorGone) return {error: 'Hồ sơ không còn nội dung nên không mở lại được.'};
     const e = need(p.reason, 'Lý do'); if (e) return {error: e};
     if (c.records.some(r => r.type === 'recognition')) return {error: 'Hồ sơ đã có quyết định công nhận, không thể mở lại.'};
-    archiveRound(c, text(p.reason)); c.closing = null; setStatus(c, 'review');
+    archiveRound(c, text(p.reason)); c.closing = null; c.firstResponseAt ??= new Date().toISOString(); setStatus(c, 'review');
     return {detail: text(p.reason)};
   }},
   closeCase: {on: 'case', roles: ['coord'], from: ['received', 'review', 'supplement', 'eligible', 'evaluating', 'decided', 'followup'], label: 'Kết thúc hồ sơ', run(c, p) {
@@ -718,20 +1033,29 @@ function allowed(name, target, actor) {
 }
 /* Mọi thay đổi đều đi qua đây: kiểm tra quyền, trạng thái, chạy lệnh, ghi nhật ký, lưu. */
 function execute(name, id, payload, actor) {
-  const latest = readJSON(ADMIN_KEY);
+  const latest = remote ? null : readJSON(ADMIN_KEY);
   if (latest?.v === 2) db = latest; // tab khác có thể vừa ghi
   actor = findActor(actor?.id);
   const k = COMMANDS[name], target = {case: findCase, problem: findProblem, expert: findExpert}[k?.on]?.(id) || null;
   if (!allowed(name, target, actor)) return {error: 'Vai trò hiện tại không thực hiện được thao tác này ở trạng thái của hồ sơ.'};
-  const backup = clone(db), result = k.run(target, payload || {}, actor) || {};
+  if (target?.lost) return {error: LOST + ' của mục này. Tải lại trang rồi thử lại.'};
+  const logged = db.log.length, backup = clone(db), result = k.run(target, payload || {}, actor) || {};
   if (result.error) { db = backup; return result; }
+  if (remote?.expert) remote.action = {name, id, payload: payload || {}};
   const done = target || result.target;
   addLog(actor.id, done?.id || 'config', done ? done.code || done.name : 'Cấu hình', k.label, result.detail);
+  if (remote) for (const l of db.log.slice(logged)) if (l.actor === actor.id) l.account = remote.account;
   persist();
-  return {ok: true, label: k.label, id: done?.id};
+  return {ok: true, label: k.label, id: done?.id, ...(result.at && {at: result.at})};
 }
 
+/* Một thao tác cho nhiều hồ sơ: từng hồ sơ được kiểm riêng, hồ sơ vừa đổi so với bản đang nhìn thấy thì bỏ qua. */
+function bulk(base, name, ids, payload, actor) {
+  const moved = ids.filter(id => outdated(base, name, id)), failed = ids.filter(id => !moved.includes(id) && execute(name, id, payload, actor).error);
+  return moved.length + failed.length === ids.length && remote ? {failed, moved, error: moved.length ? 'Các hồ sơ đã chọn vừa có thay đổi. Hãy xem lại rồi chọn lại.' : 'Không hồ sơ nào ở bước phù hợp.'} : {ok: true, failed, moved};
+}
 /* ---------- Dữ liệu minh họa: mọi tên người, đơn vị đều là hư cấu ---------- */
+const SAMPLE_STEPS = {m1: {received: 'cb2', review: 'cb1', evaluating: 'cb3'}, m3: {review: 'cb1'}, m6: {evaluating: 'cb3', decided: 'cb1'}};
 const SAMPLE_AUTHORS = {
   m1: ['Nhóm Phố Sáng (Trần Gia Hưng)', 'Câu lạc bộ Sinh viên Công nghệ Sông Cả'], m2: ['Nhóm Lắng Nghe (Lê Thảo Vy)', 'Câu lạc bộ Dữ liệu trẻ Tân Lam'],
   m3: ['Phan Thị Thu Hiên', 'Tổ dân phố Tân Lam 3'], m4: ['Nhóm Bạn Già (Nguyễn Đức Khoa)', 'Câu lạc bộ Tình nguyện An Lam'],
@@ -762,6 +1086,8 @@ function addSampleExperts() {
   if (!Array.isArray(db.experts)) db.experts = [];
   for (const e of SAMPLE_EXPERTS) if (!findExpert(e.id)) db.experts.push({...clone(e), role: 'expert', email: '', status: 'active', source: 'sample'});
 }
+/* Kho dùng chung bắt đầu không có hồ sơ và chuyên gia hư cấu; danh mục bài toán được thêm khi tải. */
+const emptyStore = () => ({v: 2, seq: {case: 0, problem: 0}, cases: [], problems: [], log: [], experts: [], ops: [], config: clone(DEFAULT_CONFIG)});
 function seedStore() {
   const now = Date.now(), ago = d => new Date(now - d * DAY).toISOString();
   db = {v: 2, seq: {case: 0, problem: 0}, cases: [], problems: [], log: [], experts: [], config: clone(DEFAULT_CONFIG)};
@@ -800,6 +1126,8 @@ function seedStore() {
   add('m10', 'na3', 'followup', 40, 12, 'Quy trình / phương pháp', {title: 'Phiếu hẹn một lần cho thủ tục liên thông', problem: 'Người dân đi lại nhiều nơi cho các thủ tục liên quan nhau.', solution: 'Gộp lịch hẹn và phiếu theo dõi chung giữa các bộ phận.', users: 'Người dân, cán bộ một cửa', outcome: 'Giảm số lần đi lại', deliverables: 'Mẫu phiếu và hướng dẫn phối hợp', evidence: 'Kết quả thử tại một điểm tiếp nhận'}, {cls: cls('Dịch vụ công', 'Toàn tỉnh', 'Người dân', 'Quy trình / phương pháp', 'Giải pháp đã kiểm chứng', 'Kết nối đơn vị ứng dụng'), evalSetup: setup(), assignments: [review('ex4', [5, 3, 5, 4, 5], 'approved', 22), review('ex6', [4, 4, 4, 4, 4], 'approved', 21)], minutes: {summary: 'Đề xuất chấp thuận và mở rộng thử nghiệm.', recommend: 'approved', at: ago(19)}, decision: {outcome: 'approved', reason: 'Giải pháp đã có kết quả thử và đơn vị sẵn sàng tiếp nhận.', ref: 'KQ-MH-02', at: ago(15)}, records: [{type: 'recognition', ref: 'QD-MH-01', date: ago(13).slice(0, 10), note: 'Dữ liệu minh họa', by: 'auth'}, {type: 'onep', ref: '1P1IP-MH-01', date: ago(11).slice(0, 10), note: 'Dữ liệu minh họa', by: 'coord'}], follow: [{result: 'note', note: 'Kết nối điểm tiếp nhận thứ hai để thử nghiệm.', at: ago(12)}, {result: 'verified', note: 'Hoàn thành đợt thử tại điểm thứ hai.', at: ago(4)}]});
   add('m11', '', 'closed', 30, 24, 'Ứng dụng số', {title: 'Ứng dụng tìm nhóm học tập', problem: 'Sinh viên khó tìm nhóm học cùng môn.', solution: 'Ghép nhóm theo lịch học.', users: 'Sinh viên', outcome: 'Có 5 nhóm dùng thử', deliverables: 'Mẫu thử'}, {closing: {kind: 'withdrawn', reason: 'Tác giả rút hồ sơ để gộp với nhóm khác.', at: ago(24)}});
   ['m2', 'm3', 'm5', 'm7'].forEach((id, i) => { findCase(id).handler = Object.keys(STAFF)[i % 3]; });
+  // Phân công theo khâu: m1 chưa có cán bộ phụ trách chung, m3 có cán bộ rà soát khác cán bộ phụ trách chung.
+  for (const [id, steps] of Object.entries(SAMPLE_STEPS)) findCase(id).stepHandlers = clone(steps);
   findCase('m3').urgent = true;
   findProblem('na2').responses.push({note: 'Chủ bài toán đã xem hai phương án, đề nghị ưu tiên thử nghiệm tại một phường.', at: ago(2)});
   findProblem('na3').status = 'testing'; findProblem('na3').testCase = 'm10'; findProblem('na3').responses.push({note: 'Đồng ý thử nghiệm phương án phiếu hẹn một lần.', at: ago(14)});

@@ -10,9 +10,16 @@ services:
       PORT: "80"
       TRUST_PROXY: "1"
       DB_FILE: /data/innovationworks.db
-      SITE_URL: https://stg-1p1ip.prismate.online
+      # Hai địa chỉ đặt trong .env của từng môi trường, phải khớp với deploy.sh.
+      SITE_URL: ${SITE_URL:-https://stg-1p1ip.prismate.online}
+      # Địa chỉ quản trị riêng. Trống: trang admin nằm chung với cổng.
+      STAFF_URL: ${STAFF_URL:-}
+      # 1: không cho công cụ tìm kiếm lập chỉ mục.
+      NOINDEX: ${NOINDEX:-}
+      DEMO_EMAIL: ${DEMO_EMAIL:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
     ports:
-      - "127.0.0.1:18171:80"
+      - "127.0.0.1:${WEB_PORT:-18171}:80"
     volumes:
       - ./dist:/app/dist:ro
       - ./server:/app/server:ro

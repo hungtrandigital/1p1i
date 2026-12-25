@@ -15,22 +15,24 @@
   <aside class="side">
     <a class="brand" href="#dashboard" aria-label="InnovationWorks Nghệ An, trang quản trị"><span class="mark"><i></i><i></i><i></i><i></i></span><span><b>Innovation<em>Works</em></b><small>Ban tổ chức</small></span></a>
     <nav id="nav" aria-label="Điều hướng quản trị"></nav>
-    <a class="portal-link" href="index.html">Về cổng công khai</a>
+    <div class="side-foot"><a class="portal-link" href="index.html">Về cổng công khai</a><button type="button" class="portal-link" id="signout" data-act="signout" hidden>Đăng xuất</button></div>
   </aside>
   <div class="content">
     <header class="top">
-      <p class="poc">Dữ liệu minh họa, tên người và đơn vị là hư cấu. Thao tác chỉ lưu trên trình duyệt này.</p>
+      <p class="poc">Đang tải dữ liệu</p>
       <label class="role">Đang xem với vai trò <select id="actor"></select></label>
     </header>
     <main id="main" tabindex="-1"></main>
   </div>
 </div>
 <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+<dialog id="cover" aria-labelledby="cover-title"></dialog>
 <div id="toast" role="status"></div>
 <script src="data-province.js?v=20261222-16"></script>
 <script src="data-business.js?v=20261222-16"></script>
 <script src="data.js?v=20261222-16"></script>
 <script src="admin-core.js?v=20261222-12"></script>
 <script src="admin.js?v=20261222-12"></script>
+<script src="logo.js?v=20261222-12"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
-# Làm việc và deploy staging
+# Làm việc và deploy
 
-Mã đi theo một đường: nhánh riêng → PR → `main` trên GitHub → staging. Không sửa trong thư mục gốc của repo và không chép tay lên máy chủ.
+Mã đi theo một đường: nhánh riêng → PR → `main` trên GitHub → dev. Không sửa trong thư mục gốc của repo và không chép tay lên máy chủ.
 
 ## Mỗi phiên làm một nhánh ngắn
 
@@ -30,7 +30,7 @@ Gửi số PR cho phiên DevOps. PR xung đột thì phiên mở PR tự rebase 
 
 ```bash
 gh pr merge <số> --squash --delete-branch
-nghean-innovation-workspace/deploy/staging.sh
+nghean-innovation-workspace/deploy/deploy.sh dev
 ```
 
 Script lấy mã từ commit trên `origin/main`, chạy `node --test`, sao lưu `dist`, `server`, `compose.yaml` và cơ sở dữ liệu, chép lên, chỉ khởi động lại khi `server/` hoặc `compose.yaml` đổi, rồi so từng file trên trang thật. Máy chủ mới không chạy được thì script tự trả lại bản cũ.
@@ -38,10 +38,69 @@ Script lấy mã từ commit trên `origin/main`, chạy `node --test`, sao lưu
 - Bản đang chạy: file `DEPLOYED` trong thư mục ứng dụng trên máy chủ.
 - Máy chạy script cần khóa SSH và `git config staging.ssh <user@host>`. Địa chỉ máy chủ không ghi trong repo.
 
+- `deploy/deploy.sh <môi trường> --try` mở thử máy chủ với `.env` hiện tại trong một container tạm, cơ sở dữ liệu trống. Dùng sau khi sửa `.env`, trước `docker compose up -d`. Mỗi lần deploy cũng tự chạy bước này với bản mới.
+- `deploy/deploy.sh <môi trường> --check` chỉ so trang thật với bản đang chạy, không đổi gì. Dùng sau `docker compose up -d`.
+
+## Hai môi trường
+
+Backend mới có bộ vận hành riêng, xem [backend/README.md](backend/README.md).
+
+| | Cổng | Quản trị và chuyên gia | Thư mục trên máy chủ | Cổng máy chủ |
+|---|---|---|---|---|
+| `dev` | https://dev-1p1i.prismate.online | https://dev-admin-1p1i.prismate.online | `~/apps/1p1i-dev` | 18172 và 18173 |
+| `stg` | https://stg-1p1ip.prismate.online | chung với cổng | `~/apps/1p1ip` | 18171 |
+
+- `dev` là nơi làm thật, việc mới lên đây. `stg` để bên ĐMST xem, chỉ deploy khi chủ dự án yêu cầu.
+- Hai môi trường tách hẳn: container, `.env`, cơ sở dữ liệu và bản sao lưu riêng. Không chép dữ liệu hay tài khoản giữa hai bên.
+- Địa chỉ ghi ở đầu `deploy.sh` và trong `.env`. Hai nơi khác nhau thì script dừng, vì sai `SITE_URL` làm liên kết đặt lại mật khẩu dẫn sang môi trường khác.
+- Có `STAFF_URL` thì `check.sh` kiểm từng file ở cả hai địa chỉ: cổng không phục vụ file admin nào, địa chỉ quản trị chỉ phục vụ trang đăng nhập và các file dùng chung cho khách, API cán bộ và khung tài khoản xem thử chỉ có ở địa chỉ quản trị.
+- Trên Cloudflare không đặt HTTP Host Header: máy chủ phân biệt hai địa chỉ bằng Host.
+
+Mỗi thư mục có `.env` (quyền 600). `dev` gồm `SITE_URL`, `STAFF_URL` (dạng `https://ten-mien`, không có `/` cuối), `WEB_PORT=18172`, `NOINDEX=1` (chặn công cụ tìm kiếm lập chỉ mục), và thêm file `compose.override.yaml` cho cổng thứ hai:
+
+```yaml
+services:
+  web:
+    ports:
+      - "127.0.0.1:18173:80"
+```
+
+Hai file này chỉ có trên máy chủ; script không đọc hay ghi chúng.
+
+Đổi địa chỉ hay `.env`: sửa `.env`, chạy `deploy.sh <môi trường> --try`. Chưa đạt thì **không** chạy `up -d`: máy chủ từ chối khởi động với giá trị sai, và cả cổng cũng ngừng. Đạt rồi thì chạy `docker compose up -d` (`restart` không nạp lại `.env`) và `deploy.sh <môi trường> --check`.
+
+## Tài khoản xem thử trên staging
+
+`DEMO_EMAIL` và `DEMO_PASSWORD` nằm trong file `.env` ở thư mục ứng dụng trên máy chủ (quyền 600), không nằm trong repo. Script deploy không đọc hay ghi file này. Sửa `.env` xong thì chạy `docker compose up -d`.
+
+Đặt hai biến là công khai một tài khoản vào được trang quản trị cho bất kỳ ai có link.
+
+Máy chủ chỉ chặn tài khoản này khi `DEMO_EMAIL` còn đặt. Gỡ biến trước thì nó thành tài khoản cán bộ thường, với mật khẩu ai cũng biết.
+
+Chủ dự án đồng ý (22/12/2026) giữ tài khoản này công khai trên staging cả khi trang quản trị nhận hồ sơ thật (PR 16 và PR 24). Quyết định này chỉ dành cho staging. Điều kiện kèm theo, phải thử trên bản sao cơ sở dữ liệu trước khi deploy hai PR: mọi API cán bộ trả 403 cho tài khoản này, trang quản trị chỉ hiện dữ liệu mẫu, và hồ sơ của nó không vào bảng nhận.
+
+### Gỡ tài khoản xem thử
+
+Làm đúng thứ tự, trong thư mục ứng dụng trên máy chủ:
+
+```bash
+cli() { docker compose exec -T web node --disable-warning=ExperimentalWarning server/cli.js "$@" </dev/null; }
+cli staff <email> off      # 1. gỡ quyền cán bộ, có hiệu lực ngay với cả phiên đang mở
+cli reset <email>          # 2. chủ tài khoản mở liên kết, đặt mật khẩu mới; mọi phiên cũ bị đăng xuất
+```
+
+3. Kiểm tra tài khoản có hồ sơ hay bài toán đã gửi không. Từ PR 29 tài khoản này chỉ đọc nên thường không có gì mới.
+   - **Chưa có PR 24:** gỡ biến trước rồi dọn, và dọn xong mới deploy PR 24.
+   - **Đã có PR 24:** kiểm tra trước khi gỡ biến, vì mục đã gửi sẽ vào bảng nhận thật ngay khi biến mất. Còn mục nào thì dừng và hỏi chủ dự án.
+4. Xóa hai biến khỏi `.env` rồi chạy `docker compose up -d`.
+5. Kiểm tra: `/api/demo-login` trả `{}`, mật khẩu cũ không đăng nhập được, và `cli users` ghi `staff` là 0 cho tài khoản này.
+
+Khi `DEMO_EMAIL` còn đặt, máy chủ không cho lưu hay xóa tài khoản này. Xóa tài khoản là vĩnh viễn: phải hỏi chủ dự án trước và để họ chép lại ý tưởng muốn giữ. Chỉ cấp lại quyền cán bộ khi chủ dự án yêu cầu và cả năm bước đã xong.
+
 ## Quay lại bản cũ
 
 ```bash
-nghean-innovation-workspace/deploy/staging.sh --rollback <commit>
+nghean-innovation-workspace/deploy/deploy.sh <môi trường> --rollback <commit>
 ```
 
 **Lệnh này chỉ đổi mã, không đổi cơ sở dữ liệu.** Tài khoản và dữ liệu tạo sau lần deploy đó vẫn còn. Khi máy chủ mới không chạy được, script tự trả lại mã cũ và cũng không đụng tới dữ liệu.
@@ -51,6 +110,12 @@ nghean-innovation-workspace/deploy/staging.sh --rollback <commit>
 - PR đổi cấu trúc chỉ nên thêm bảng hoặc cột có giá trị mặc định, để mã cũ vẫn đọc và ghi được. Mô tả PR phải ghi mã của commit ngay trước đó có chạy được với cấu trúc mới không, và đã thử chưa.
 - Chạy được: chỉ quay lại mã. Để nguyên cột và bảng mới.
 - Không chạy được (đã xóa, đổi tên hoặc đổi nghĩa cột): sửa tiếp bằng một PR mới nếu có thể. Nếu buộc phải quay lại thì quay lại mã rồi khôi phục cơ sở dữ liệu như dưới đây.
+
+### Khi lùi về bản chưa có tài khoản chuyên gia
+
+- Chuyên gia không vào được trang thẩm định. Liên kết tài khoản vẫn còn trong cơ sở dữ liệu, lên lại bản mới là vào được.
+- Phiếu chuyên gia đã nộp vẫn còn, nhưng **không còn được khóa trước cán bộ**: cán bộ sửa được điểm và nhận xét. Vì vậy dặn cán bộ không sửa phiếu trong lúc chạy bản cũ, và lên lại bản mới sớm nhất có thể.
+- Không cần khôi phục cơ sở dữ liệu; bản cũ bỏ qua các bảng `expert_*`.
 
 ### Khôi phục cơ sở dữ liệu
 
@@ -65,7 +130,9 @@ install -m 600 "$b/innovationworks.db" data/innovationworks.db
 docker compose start web
 ```
 
-Kiểm tra `/healthz` và đăng nhập thử. Chưa xóa `data/before-restore-*` cho tới khi chắc chắn không cần nữa.
+Kiểm tra `/healthz` và đăng nhập thử. Báo mọi cán bộ tải lại trang quản trị đang mở: trang chưa tải lại có thể vẫn hiện nội dung hồ sơ trước lúc khôi phục. Chưa xóa `data/before-restore-*` cho tới khi chắc chắn không cần nữa.
+
+Nếu `docker logs 1p1ip-web-1` có dòng "Kho của ban tổ chức bị hỏng, chưa dọn được" thì cần khôi phục từ bản sao lưu. Trong lúc chờ, cổng vẫn chạy và vẫn nhận hồ sơ, nhưng trang quản trị không tải được kho và người dùng không xóa được tài khoản. Hồ sơ gửi sau bản sao lưu sẽ mất khi khôi phục, nên hỏi chủ dự án trước.
 
 ### Đã diễn tập ngày 22/12/2026
 

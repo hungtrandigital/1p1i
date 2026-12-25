@@ -6,7 +6,7 @@ function boot(portal) {
   const store = new Map();
   if (portal) store.set('innovationworks-na-v1', JSON.stringify(portal));
   const localStorage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k)};
-  const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + `;loadStore();({get db(){return db},sheetKey,dueInfo,expertTasks,readSheet,sheetProgress,allowed,assignmentOf,execute,findCase,findProblem,canView,visibleReviews,evaluation,similarCases,suggest,syncPortal,persist,actors,findActor,findExpert,freeExperts,rankExperts,expertLoad,workload,actorName,CRITERIA,DIMS,current,similarVerdict,versionFor,freeExperts,dueInfo,aiFindings,aiState,aiPending,aiStats,acceptedAsks,draftSummary,rankExperts,expertLoad,indicators,pipeline,weeklyIntake,caseSteps})`, {localStorage, console});
+  const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + `;loadStore();({get db(){return db},sheetKey,dueInfo,expertTasks,readSheet,sheetProgress,allowed,assignmentOf,execute,findCase,findProblem,canView,visibleReviews,evaluation,similarCases,suggest,syncPortal,persist,actors,findActor,findExpert,freeExperts,rankExperts,expertLoad,workload,actorName,CRITERIA,DIMS,current,similarVerdict,versionFor,freeExperts,dueInfo,aiFindings,aiState,aiPending,aiStats,acceptedAsks,draftSummary,rankExperts,expertLoad,indicators,pipeline,weeklyIntake,caseSteps,handlerNow,stepHandler,stepLocked,STEP_WORK,STAFF})`, {localStorage, console});
   const as = id => api.findActor(id);
   return {api, store, run: (who, cmd, id, p) => api.execute(cmd, id, p, as(who)), as,
     ok(who, cmd, id, p) { const r = api.execute(cmd, id, p, as(who)); assert.equal(r.error, undefined, cmd + ': ' + r.error); },
@@ -165,7 +165,7 @@ test('thống kê gợi ý không mất khi có bản mới, tóm tắt nhiều 
 
 test('dữ liệu bản 1 được giữ khi nâng cấp', () => {
   const old = JSON.parse(JSON.stringify(boot().api.db)); old.v = 1; old.cases[0].status = 'closed'; old.problems.find(p => p.id === 'na1').data.area = 'Cũ';
-  const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db,findProblem})', {console, localStorage: {getItem: k => k.includes('admin') ? JSON.stringify(old) : null, setItem() {}}});
+  const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db,findProblem})', {console, TextEncoder, localStorage: {getItem: k => k.includes('admin') ? JSON.stringify(old) : null, setItem() {}}});
   assert.deepEqual([api.db.v, api.db.cases[0].status, api.findProblem('na1').data.area], [2, 'closed', 'Toàn tỉnh']);
 });
 
@@ -208,7 +208,7 @@ test('chỉ số có mẫu số khớp dữ liệu', () => {
 test('danh mục mới được thêm vào dữ liệu đã lưu mà không ghi đè', () => {
   const t = boot(), db = JSON.parse(JSON.stringify(t.api.db));
   db.problems = db.problems.filter(p => p.id !== 'na28'); db.problems.find(p => p.id === 'na1').data.title = 'Đã sửa';
-  const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({findProblem})', {console, localStorage: {getItem: k => k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
+  const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({findProblem})', {console, TextEncoder, localStorage: {getItem: k => k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
   assert.ok(api.findProblem('na28')); assert.equal(api.findProblem('na1').data.title, 'Đã sửa');
 });
 
@@ -220,7 +220,7 @@ test('tên minh họa mới thay tên cũ mà không đụng dữ liệu ngườ
   m('m3').author = {name: 'Cá nhân mẫu 03', org: 'Đơn vị mẫu', email: ''}; m('m9').decision.ref = 'KQ-MAU-01'; m('m9').assignments[0].review.scores.fit.reason = 'Nhận xét mẫu cho tiêu chí mức độ đáp ứng.';
   p('na1').data.contact = 'Đầu mối mẫu'; p('na2').data.contact = 'Người đã sửa'; p('bt-m1').data.org = 'Đơn vị hạ tầng (mẫu)';
   log('Phân công chuyên gia', 'Chuyên gia 1, Chuyên gia 2'); log('Thu hồi phân công', 'Chuyên gia 3: Chuyên gia 1 thay thế'); log('Giao cán bộ phụ trách', 'Cán bộ 2 (mẫu), ưu tiên');
-  const load = db => vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db,findCase,findProblem,actorName,STAFF})', {console, localStorage: {getItem: k => k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
+  const load = db => vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db,findCase,findProblem,actorName,STAFF})', {console, TextEncoder, localStorage: {getItem: k => k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
   const api = load(old), details = api.db.log.slice(-3).map(l => l.detail);
   assert.equal(api.findCase('m3').author.name, 'Phan Thị Thu Hiên'); assert.equal(api.findCase('m1').status, 'review');
   assert.deepEqual([api.findCase(id).author.name, api.findCase(id).author.org, api.findProblem('na2').data.contact], ['Cá nhân mẫu 03', 'Đơn vị mẫu', 'Người đã sửa']);
@@ -232,7 +232,7 @@ test('tên minh họa mới thay tên cũ mà không đụng dữ liệu ngườ
 
 test('danh sách chuyên gia: hồ sơ, lĩnh vực, khối lượng việc', () => {
   const src = read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({actors,DIMS,expertLoad,expertCases,workload,execute,db})';
-  const api = vm.runInNewContext(src, {console, localStorage: {getItem: () => null, setItem() {}}}), experts = api.actors().filter(a => a.role === 'expert');
+  const api = vm.runInNewContext(src, {console, TextEncoder, localStorage: {getItem: () => null, setItem() {}}}), experts = api.actors().filter(a => a.role === 'expert');
   assert.equal(experts.length, 10); assert.equal(new Set(experts.map(e => e.name)).size, 10);
   for (const e of experts) { assert.ok(e.title && e.org && e.field); assert.ok(e.sectors.length && e.sectors.every(s => api.DIMS.sector[1].includes(s))); }
   const load = Object.fromEntries(api.expertLoad().map(x => [x.expert.id, x]));
@@ -243,7 +243,7 @@ test('danh sách chuyên gia: hồ sơ, lĩnh vực, khối lượng việc', ()
 });
 
 test('đổi tên mẫu cũ chỉ khớp nguyên văn dữ liệu minh họa, giữ chữ người dùng tự nhập', () => {
-  const src = read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db,findCase})', load = db => vm.runInNewContext(src, {console, localStorage: {getItem: k => db && k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
+  const src = read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db,findCase})', load = db => vm.runInNewContext(src, {console, TextEncoder, localStorage: {getItem: k => db && k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
   const old = JSON.parse(JSON.stringify(load().db)), m = i => old.cases.find(c => c.id === i), added = '(Dữ liệu mẫu) Nội dung tác giả bổ sung theo yêu cầu.';
   const own = {reason: 'Nhận xét mẫu cho tiêu chí này do tôi tự viết khi chạy thử', ref: 'QD-MAU-2026/15', decision: 'KQ-MAU-77/UBND', note: 'Dữ liệu mẫu'};
   m('m7').assignments[0].review.scores.fit.reason = own.reason; m('m7').assignments[1].review.scores.fit.reason = 'Nhận xét mẫu cho tiêu chí mức độ đáp ứng.';
@@ -270,7 +270,7 @@ test('thời hạn trung bình tính cả gia hạn, theo dõi tính theo kết 
 });
 
 test('tên đơn vị ra đề đã lưu theo tên mới trong danh mục, trừ khi người dùng đã sửa', () => {
-  const load = (db, rename = '') => vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + rename + read('admin-core.js') + ';loadStore();({db,findProblem,OLD_ORGS,baseChallenges})', {console, localStorage: {getItem: k => db && k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
+  const load = (db, rename = '') => vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + rename + read('admin-core.js') + ';loadStore();({db,findProblem,OLD_ORGS,baseChallenges})', {console, TextEncoder, localStorage: {getItem: k => db && k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
   const first = load(), old = JSON.parse(JSON.stringify(first.db)), p = id => old.problems.find(x => x.id === id), {na, dn} = first.OLD_ORGS;
   assert.deepEqual([na.length, dn.length], [28, 45]);
   p('na1').data.org = na[0]; p('na2').data.org = 'Người dùng đã sửa'; p('na3').data.org = na[0]; p('dn01').data.org = dn[0];
@@ -325,7 +325,7 @@ test('kiểm tra nhập và cảnh báo trùng', () => {
   assert.deepEqual(t.run('coord', 'createExpert', '', person({name: 'Tên Khác', email: '', sectors: 'Giáo dục'})).error, undefined);
 });
 test('kho cũ chưa có danh sách chuyên gia: thêm đủ mười người mẫu, giữ người đã thêm và đã sửa', () => {
-  const load = saved => { let out = saved; const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db})', {console, localStorage: {getItem: k => k.includes('admin') ? out : null, setItem: (k, v) => { out = v; }}}); return {db: api.db, out: () => out}; };
+  const load = saved => { let out = saved; const api = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db})', {console, TextEncoder, localStorage: {getItem: k => k.includes('admin') ? out : null, setItem: (k, v) => { out = v; }}}); return {db: api.db, out: () => out}; };
   const old = JSON.parse(load(null).out()); delete old.experts;
   const up = load(JSON.stringify(old));
   assert.deepEqual([...up.db.experts.map(e => e.id)], Array.from({length: 10}, (_, i) => 'ex' + (i + 1)));
@@ -387,4 +387,79 @@ test('điều phối viên đặt tạm ngừng đè lên phần chuyên gia t�
   t.ok('ex4', 'pauseExpert', 'ex4', {reason: long}); t.no('ex4', 'pauseExpert', 'ex4', {reason: long});
   t.ok('coord', 'pauseExpert', 'ex4', {reason: long}); t.no('ex4', 'resumeExpert', 'ex4'); t.no('coord', 'pauseExpert', 'ex4', {reason: long});
   const c = api.findCase('m5'); c.statusAt = 'hỏng'; assert.equal(api.dueInfo(c), null);
+});
+
+/* ---------- Phân công theo khâu ---------- */
+const plain = v => JSON.parse(JSON.stringify(v)), lastLog = api => { const l = api.db.log.at(-1); return [l.action, l.detail]; };
+test('phân công theo khâu: giao, đổi và bỏ từng khâu; khâu lạ, cán bộ lạ và lần gửi không đổi gì bị từ chối', () => {
+  const t = boot(), {api} = t, id = t.run('coord', 'createCase', '', {title: 'Hồ sơ giấy', author: 'A', problem: 'P'}).id, c = () => api.findCase(id), before = JSON.stringify(c());
+  assert.deepEqual(Object.keys(api.STEP_WORK), ['received', 'review', 'eligible', 'evaluating', 'decided', 'followup']); assert.equal('stepHandlers' in c(), false);
+  for (const p of [undefined, {}, {review: ''}, {review: 'cb9'}, {review: 'constructor'}, {review: 5}, {review: null}, {review: ['cb1']}, {closed: 'cb1'}, {supplement: 'cb1'}, {handler: 'cb1'}, {review: 'cb1', la: ''}]) t.no('coord', 'assignSteps', id, p);
+  t.ok('coord', 'assignSteps', id, {received: 'cb2', review: 'cb1', eligible: '', evaluating: 'cb3', decided: '', followup: ''});
+  assert.deepEqual(plain(c().stepHandlers), {received: 'cb2', review: 'cb1', evaluating: 'cb3'}, 'khâu để trống không có mục');
+  assert.deepEqual(lastLog(api), ['Phân công theo khâu', 'Tiếp nhận: Trương Quốc Bảo; Rà soát, phân loại: Nguyễn Hoài An; Điều phối thẩm định: Đậu Thị Minh Châu']);
+  t.no('coord', 'assignSteps', id, {received: 'cb2', review: 'cb1', eligible: '', evaluating: 'cb3', decided: '', followup: ''});
+  t.ok('coord', 'assignSteps', id, {review: 'cb3', evaluating: ''}); assert.deepEqual(plain(c().stepHandlers), {received: 'cb2', review: 'cb3'}, 'khâu không gửi lên thì giữ nguyên');
+  assert.deepEqual(lastLog(api), ['Phân công theo khâu', 'Rà soát, phân loại: Đậu Thị Minh Châu; Điều phối thẩm định: bỏ giao riêng']);
+  t.ok('coord', 'assignSteps', id, {received: '', review: ''}); assert.equal('stepHandlers' in c(), false, 'bỏ hết thì không còn trường này'); assert.equal(JSON.stringify(c()), before, 'hồ sơ trở lại đúng như lúc chưa phân công');
+  c().stepHandlers = {review: 'x', la: 'cb1', eligible: 7}; assert.equal(api.stepHandler(c(), 'review'), ''); assert.equal(api.stepHandler(c(), 'la'), '');
+  t.ok('coord', 'assignSteps', id, {decided: 'cb1'}); assert.deepEqual(plain(c().stepHandlers), {decided: 'cb1'}, 'mục hỏng trong kho bị bỏ khi ghi lại');
+});
+test('phân công theo khâu: khâu đã qua bị khóa, chỉ điều phối viên làm được và không làm được ở hồ sơ đã kết thúc', () => {
+  const t = boot(), {api} = t, id = t.run('coord', 'createCase', '', {title: 'Hồ sơ giấy', author: 'A', problem: 'P'}).id, c = () => api.findCase(id);
+  for (const who of ['ex1', 'auth', 'tech']) { assert.equal(api.allowed('assignSteps', c(), t.as(who)), false, who); t.no(who, 'assignSteps', id, {review: 'cb1'}); }
+  assert.equal(api.allowed('assignSteps', c(), t.as('coord')), true);
+  t.ok('coord', 'assignSteps', id, {received: 'cb2', review: 'cb1'}); t.ok('coord', 'startReview', id);
+  assert.deepEqual(Object.keys(api.STEP_WORK).filter(k => api.stepLocked(c(), k)), ['received']);
+  t.no('coord', 'assignSteps', id, {received: 'cb1'}); t.no('coord', 'assignSteps', id, {received: ''}); t.no('coord', 'assignSteps', id, {received: 'cb3', eligible: 'cb1'});
+  t.ok('coord', 'assignSteps', id, {received: 'cb2', eligible: 'cb3'}); assert.deepEqual(plain(c().stepHandlers), {received: 'cb2', review: 'cb1', eligible: 'cb3'}, 'khâu đã qua gửi đúng giá trị cũ thì bỏ qua');
+  t.ok('coord', 'closeCase', id, {kind: 'done', reason: long}); assert.equal(api.allowed('assignSteps', c(), t.as('coord')), false); t.no('coord', 'assignSteps', id, {followup: 'cb1'});
+  assert.equal(api.allowed('assignSteps', api.findCase('m11'), t.as('coord')), false);
+});
+test('người đang lo hồ sơ: cán bộ của khâu hiện tại, chờ bổ sung tính là khâu rà soát, chưa giao riêng thì cán bộ phụ trách chung', () => {
+  const t = boot(), {api} = t, id = t.run('coord', 'createCase', '', {title: 'Hồ sơ giấy', author: 'A', problem: 'P'}).id, c = () => api.findCase(id), now = () => api.handlerNow(c());
+  assert.equal(now(), '');
+  t.ok('coord', 'setHandler', id, {handler: 'cb3'}); assert.equal(now(), 'cb3');
+  t.ok('coord', 'assignSteps', id, {received: 'cb2', review: 'cb1'}); assert.equal(now(), 'cb2'); assert.equal(c().handler, 'cb3', 'cán bộ phụ trách chung giữ nguyên');
+  t.ok('coord', 'startReview', id); assert.equal(now(), 'cb1');
+  t.ok('coord', 'requestSupplement', id, {message: long}); assert.equal(c().status, 'supplement'); assert.equal(now(), 'cb1');
+  t.ok('coord', 'assignSteps', id, {review: ''}); assert.equal(now(), 'cb3');
+  t.ok('coord', 'setHandler', id, {handler: 'cb2'}); assert.equal(now(), 'cb2'); assert.deepEqual(plain(c().stepHandlers), {received: 'cb2'}, 'giao phụ trách chung không đụng tới phân công theo khâu');
+  c().handler = 'la'; assert.equal(now(), '', 'mã cán bộ lạ trong kho không hiện thành người phụ trách');
+  assert.deepEqual(Object.fromEntries(['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm9', 'm10', 'm11'].map(k => [k, api.handlerNow(api.findCase(k))])), {m1: 'cb2', m2: 'cb1', m3: 'cb1', m4: '', m5: 'cb3', m6: 'cb3', m7: 'cb1', m9: '', m10: '', m11: ''});
+  assert.equal(api.findCase('m3').handler, 'cb2'); assert.deepEqual(plain(api.findCase('m1').stepHandlers), {received: 'cb2', review: 'cb1', evaluating: 'cb3'}); assert.equal('stepHandlers' in api.findCase('m2'), false);
+});
+test('danh sách hồ sơ: cột và bộ lọc Phụ trách theo người đang lo hồ sơ', () => {
+  const admin = read('admin.js'), pieces = [/^const NO_FILTER = .*$/m, /^const filters = .*$/m, /^const esc = .*$/m, /^function filteredCases\(\) \{[\s\S]*?^\}/m, /^const inCharge = .*$/m].map(re => re.exec(admin)[0]).join('\n');
+  const store = new Map(), localStorage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k)};
+  const page = vm.runInNewContext(read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();let actor=OFFICERS[0];const periodCases=()=>db.cases,caseSorts={"":()=>0};' + pieces + ';({filters,filteredCases,inCharge,findCase,execute})', {localStorage, console});
+  const by = who => { page.filters.handler = who; return plain(page.filteredCases().map(c => c.id)).sort(); };
+  assert.deepEqual(by('cb1'), ['m2', 'm3', 'm7']); assert.deepEqual(by('cb2'), ['m1'], 'm3 do cán bộ khác rà soát nên không còn trong danh sách của cán bộ phụ trách chung');
+  assert.deepEqual(by('cb3'), ['m5', 'm6']); assert.deepEqual(by('none'), ['m10', 'm11', 'm4', 'm8', 'm9']); assert.equal(by('').length, 11);
+  assert.equal(page.inCharge(page.findCase('m3')), 'Nguyễn Hoài An<small>Rà soát, phân loại</small><small>Phụ trách chung: Trương Quốc Bảo</small>', 'cán bộ phụ trách chung khác người của khâu thì hiện cả hai'); assert.equal(page.inCharge(page.findCase('m1')), 'Trương Quốc Bảo<small>Tiếp nhận</small>'); assert.equal(page.inCharge(page.findCase('m2')), 'Nguyễn Hoài An'); assert.match(page.inCharge(page.findCase('m4')), /Chưa giao/);
+  assert.equal(page.execute('assignSteps', 'm4', {review: 'cb2'}, page.findCase && {id: 'coord'}).error, undefined); assert.deepEqual(by('cb2'), ['m1', 'm4'], 'hồ sơ chờ bổ sung theo cán bộ rà soát');
+});
+
+/* Cùng một quy tắc làm sạch ở cổng (dist/app.js), trang quản trị và máy chủ (server/experts.js): ba nơi phải cho cùng kết quả. */
+test('tài liệu tác giả khai: cổng, trang quản trị và máy chủ làm sạch tên và dung lượng như nhau', () => {
+  const MB = 1024 * 1024, raw = [null, 'a.pdf', [1], {size: 3}, {name: ' De\u200e-\u061can\u202e\u2028\u2029\u200b\u200c\u200d\u2060\ufeff\u0085\u0007.pdf ', size: 1200, id: 'x', url: 'https://la.example'}, {name: '\u200f\u2060', size: 5}, {name: 'am.docx', size: -1}, {name: 'le.pdf', size: 1.5}, {name: 'chu.png', size: '9'}, {name: 'to.pdf', size: 20 * MB + 1}, {name: 'vua.pdf', size: 20 * MB}, {name: 'thua.pdf', size: 6}];
+  const want = [{name: 'De-an.pdf', size: 1200}, {name: 'am.docx', size: 0}, {name: 'le.pdf', size: 0}, {name: 'chu.png', size: 0}, {name: 'to.pdf', size: 0}];
+  const core = vm.runInNewContext(read('admin-core.js').replace(/^loadStore\(\);?$/m, '') + ';listedFiles', {localStorage: {getItem: () => null, setItem() {}, removeItem() {}}, console});
+  assert.deepEqual(plain(core({files: raw})), want);
+  const app = read('app.js'), portal = vm.runInNewContext(['FILE_TYPES', 'FILE_JUNK', 'ideaFiles'].map(n => new RegExp('^const ' + n + '\\b.*$', 'm').exec(app)[0]).join('\n') + ';ideaFiles');
+  assert.deepEqual(plain(portal({files: raw})), want);
+  const rule = s => /FILE_JUNK = (\/.*?\/g)/.exec(s)[1]; assert.equal(rule(read('admin-core.js')), rule(fs.readFileSync(path.join(__dirname, '../server/experts.js'), 'utf8')), 'máy chủ dùng đúng bộ ký tự bị bỏ của trang quản trị');
+  assert.equal(/FILE_JUNK=(\/.*?\/g)/.exec(app)[1], rule(read('admin-core.js')));
+});
+
+test('kho minh họa lưu từ trước nhận phân công theo khâu mẫu, trừ hồ sơ người dùng đã tự phân công; tên phụ trách chung sai mã bị từ chối', () => {
+  const src = read('data-province.js') + read('data-business.js') + read('data.js') + read('admin-core.js') + ';loadStore();({db,findCase,execute,findActor,COMMANDS})', load = db => vm.runInNewContext(src, {console, TextEncoder, localStorage: {getItem: k => db && k.includes('admin') ? JSON.stringify(db) : null, setItem() {}}});
+  const plain = v => JSON.parse(JSON.stringify(v)), fresh = load(), seeded = id => plain(fresh.findCase(id).stepHandlers), old = plain(fresh.db);
+  for (const c of old.cases) delete c.stepHandlers;
+  old.log.push({at: new Date().toISOString(), actor: 'cb1', ref: 'm3', code: 'x', action: fresh.COMMANDS.assignSteps.label, detail: ''});
+  const now = load(old);
+  assert.deepEqual(plain(now.findCase('m1').stepHandlers), seeded('m1')); assert.deepEqual(plain(now.findCase('m6').stepHandlers), seeded('m6'));
+  assert.equal('stepHandlers' in now.findCase('m3'), false, 'người dùng đã bỏ phân công thì không thêm lại'); assert.equal('stepHandlers' in now.findCase('m2'), false);
+  const kept = plain(fresh.db); kept.cases.find(c => c.id === 'm1').stepHandlers = {review: 'cb3'}; assert.deepEqual(plain(load(kept).findCase('m1').stepHandlers), {review: 'cb3'}, 'phân công đang có giữ nguyên');
+  for (const handler of ['constructor', 'toString', '__proto__', 'cb9']) assert.ok(now.execute('setHandler', 'm2', {handler}, now.findActor('coord')).error, handler);
 });
