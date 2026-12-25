@@ -17,7 +17,7 @@
 <a class="bo-qua" href="#noi-dung">Tới nội dung chính</a>
 <header class="dau">
   <a class="ten" href="/" aria-label="InnovationWorks Nghệ An, trang chính"><span class="hoa" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span><b>InnovationWorks</b><small>Nghệ An</small></span></a>
-  <nav aria-label="Điều hướng chính"><a href="/#challenges">Bài toán</a><a href="/#records">Bảng vàng</a><a href="/#login">Đăng nhập</a><a class="nut nut-cham" href="/#register">Đăng ký</a></nav>
+  <nav aria-label="Điều hướng chính"><a href="/#challenges">Bài toán</a><a href="/#records">Bảng vàng</a><a href="/#login" id="dau-vao">Đăng nhập</a><a class="nut nut-cham" href="/#register" id="dau-ky">Đăng ký</a><span class="dau-ten" id="dau-ten" hidden></span><a class="nut nut-cham" href="/" id="dau-viec" hidden>Vào không gian làm việc</a></nav>
 </header>
 <main id="noi-dung">
 <section class="mo" id="mo">
@@ -25,7 +25,7 @@
   <div class="mo-chu">
     <h1 aria-label="Kể điều bạn trăn trở. Cùng tìm ra ý tưởng."><span aria-hidden="true" class="hang"><span><i>Kể điều bạn</i></span></span> <span aria-hidden="true" class="hang"><span><i>trăn trở.</i></span></span> <span aria-hidden="true" class="hang"><span><i>Cùng tìm ra ý tưởng.</i></span></span></h1>
     <p>Đăng nhập rồi trò chuyện với trợ lý. Trợ lý hỏi lại cho rõ, tra các bài toán đang mở và những sáng kiến xứ Nghệ đã có, rồi soạn giúp bạn bản nháp đầu tiên.</p>
-    <ul class="mo-ba"><li>Không cần biết viết hồ sơ, chỉ cần kể chuyện của mình.</li><li>Mỗi gợi ý đều kèm nguồn để bạn mở ra xem.</li><li>Bản nháp là của bạn, sửa tiếp trong không gian làm việc.</li></ul>
+    <ul class="mo-ba"><li>Không cần biết viết hồ sơ, chỉ cần kể chuyện của mình.</li><li>Bài toán và sáng kiến trợ lý nhắc tới đều kèm nguồn để bạn mở ra xem.</li><li>Bản nháp là của bạn, sửa tiếp trong không gian làm việc.</li></ul>
   </div>
   <div class="khung" id="tro-ly">
     <noscript><h2>Trợ lý cần JavaScript</h2><p class="khung-loi">Trình duyệt đang tắt JavaScript nên chưa trò chuyện được. Bạn vẫn có thể <a href="/#login">đăng nhập</a> và <a href="/#challenges">xem các bài toán</a>.</p></noscript>
@@ -44,16 +44,16 @@
     </section>
     <section class="tro" id="tro" aria-labelledby="tro-ten" hidden>
       <div class="tro-dau"><h2 id="tro-ten">Trợ lý ý tưởng</h2><a href="/">Vào không gian làm việc</a></div>
-      <p class="tro-ghi">Bản minh họa: trợ lý trả lời theo kịch bản và tra trong dữ liệu mẫu của trang, chưa nối mô hình AI.</p>
-      <ol class="loi" id="loi" role="log" aria-live="polite" aria-label="Cuộc trò chuyện với trợ lý" tabindex="0"></ol>
+      <div class="loi-khung" id="loi-khung" role="log" aria-live="polite" aria-label="Cuộc trò chuyện với trợ lý" tabindex="0"><ol class="loi" id="loi"></ol></div>
       <div class="goi-y" id="goi-y" role="group" aria-label="Gợi ý trả lời"></div>
       <form class="tro-nhap" id="tro-form"><label class="an" for="tro-o">Câu trả lời của bạn</label><input id="tro-o" maxlength="300" autocomplete="off" placeholder="Viết câu trả lời của bạn"><button class="nut nut-cham" type="submit">Gửi</button></form>
     </section>
+    <p class="tro-ghi">Bản minh họa: trợ lý trả lời theo kịch bản và tra trong dữ liệu mẫu của trang, chưa nối mô hình AI.</p>
   </div>
 </section>
 
 <section class="lam" id="tro-ly-lam-gi">
-  <div class="lam-dau"><h2>Một trợ lý biết tra cứu trước khi trả lời.</h2><p>Trợ lý không đoán. Mỗi lượt, nó tìm trong dữ liệu của chương trình rồi mới gợi ý, và chỉ cho bạn nguồn nó đã dùng.</p></div>
+  <div class="lam-dau"><h2>Một trợ lý biết tra cứu trước khi trả lời.</h2><p>Trợ lý không đoán. Mỗi lượt, nó tìm trong dữ liệu của chương trình rồi mới gợi ý, và bài toán hay sáng kiến nào nó nhắc tới đều kèm nguồn.</p></div>
   <ol>
     <li><h3>Tra bài toán đang mở</h3><p>Từ điều bạn kể, trợ lý tìm các bài toán mà chính quyền và doanh nghiệp đang cần lời giải.</p></li>
     <li><h3>Đối chiếu Bảng vàng và Kho tri thức</h3><p>Sáng kiến xứ Nghệ đã có và các phương pháp làm việc được đưa ra để bạn tham khảo, kèm đường dẫn.</p></li>

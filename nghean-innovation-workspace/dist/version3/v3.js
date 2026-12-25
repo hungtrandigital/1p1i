@@ -38,7 +38,7 @@ function motif(seed, colors) {
   return (x, y) => { x = Math.abs(x); y = Math.abs(y); if (x === y && x % step === step - 1) return colors[cross]; return colors[rings[(x + y) % len]]; };
 }
 
-/* ---------- 1. Mở trang: dải thổ cẩm ở chân màn hình, mũi chỉ nhấc lên theo con trỏ ---------- */
+/* ---------- Mở trang: dải thổ cẩm ở chân màn hình, mũi chỉ nhấc lên theo con trỏ ---------- */
 {
   const canvas = $('.mo-vai'), hero = $('.mo'), ROWS = 9, TILE = 21, BANDS = [[CHAM, NGHE, KIEN, TRANG], [LA, NGHE, NON, TRANG], [CHAM, NON, NGHE, KIEN], [LA, TRANG, NGHE, CHAM]], picks = BANDS.map((p, k) => motif(5 + k * 8, p));
   let g, c = 12, cols = 0, heat = new Float32Array(0); const mouse = {x: -1e4, y: -1e4};
@@ -59,7 +59,7 @@ function motif(seed, colors) {
   }, size);
 }
 
-/* ---------- 4. Xuôi dòng Lam: màn rộng là năm cảnh ghim nối nhau, điện thoại vuốt bằng tay ---------- */
+/* ---------- Xuôi dòng Lam: màn rộng là năm cảnh ghim nối nhau, điện thoại vuốt bằng tay ---------- */
 {
   const river = $('.dong-song'), stage = $('.dong-ghim'), lands = $$('.vung'), images = lands.map(l => $('img', l)), clouds = $$('.may i'), left = $('.la-trai'), right = $('.la-phai'), night = $('.dem'), svg = $('.song'), base = $('.song-nen'), line = $('.song-ve'); let wide = false, len = 1;
   if (motion) {
@@ -92,7 +92,7 @@ function motif(seed, colors) {
   }
 }
 
-/* ---------- 5. Dấu ấn: tấm vải nghiêng theo con trỏ, lật để đọc ---------- */
+/* ---------- Dấu ấn: tấm vải nghiêng theo con trỏ, lật để đọc ---------- */
 $$('.tam canvas').forEach((canvas, k) => {
   const P = [[CHAM, NGHE, KIEN, TRANG], [LA, NGHE, NON, TRANG], [KIEN, NGHE, CHAM, TRANG], [NGHE, CHAM, LA, TRANG]][(k + (k >> 2)) % 4], pick = motif(+canvas.dataset.hoa * 97, P);
   const paint = () => { const {ctx, w, h} = fit(canvas), c = Math.max(8, w / 32), nx = Math.ceil(w / c / 2), ny = Math.ceil(h / c / 2); ctx.fillStyle = P[0]; ctx.fillRect(0, 0, w, h); for (let j = -ny; j <= ny; j++) for (let i = -nx; i <= nx; i++) { ctx.fillStyle = pick(i, j); ctx.fillRect(w / 2 + (i - .45) * c, h / 2 + (j - .45) * c, c * .9, c * .9); } };
@@ -135,27 +135,29 @@ if (fine && motion) $$('.hut').forEach(b => {
     let r; try { r = await fetch('/api' + path, {method, headers: body ? {'Content-Type': 'application/json'} : {}, body: body && JSON.stringify(body)}); } catch (e) { throw {code: 'offline'}; }
     const data = await r.json().catch(() => null);
     if (!data) throw {code: 'offline'};
-    if (!r.ok) throw {code: data.error || 'server', minutes: Math.max(1, Math.ceil(Number(r.headers.get('Retry-After') || 900) / 60))};
+    if (!r.ok) { const wait = Number(r.headers.get('Retry-After')); throw {code: data.error || 'server', minutes: wait > 0 ? Math.ceil(wait / 60) : 0}; }
     return data;
   }
   // Cùng lời báo với trang đăng nhập của cổng (errorText trong account.js).
-  const errorText = e => e.code === 'too_many' ? `Bạn đã thử quá nhiều lần. Hãy đợi khoảng ${e.minutes} phút rồi thử lại.` : ({login: 'Email hoặc mật khẩu chưa đúng.', email: 'Email chưa đúng định dạng, ví dụ ten@truong.edu.vn.', demo_moved: 'Tài khoản xem thử đăng nhập ở trang quản trị.', offline: 'Chưa kết nối được máy chủ. Nội dung bạn nhập vẫn còn, hãy thử lại.', busy: 'Máy chủ đang bận. Hãy thử lại sau vài giây.'})[e.code] || 'Có lỗi ở máy chủ. Hãy thử lại sau ít phút.';
+  const errorText = e => e.code === 'too_many' ? (e.minutes ? `Bạn đã thử quá nhiều lần. Hãy đợi khoảng ${e.minutes} phút rồi thử lại.` : 'Bạn đã thử quá nhiều lần. Hãy đợi ít phút rồi thử lại.') : ({login: 'Email hoặc mật khẩu chưa đúng.', email: 'Email chưa đúng định dạng, ví dụ ten@truong.edu.vn.', demo_moved: 'Tài khoản xem thử đăng nhập ở trang quản trị.', offline: 'Chưa kết nối được máy chủ. Nội dung bạn nhập vẫn còn, hãy thử lại.', busy: 'Máy chủ đang bận. Hãy thử lại sau vài giây.'})[e.code] || 'Có lỗi ở máy chủ. Hãy thử lại sau ít phút.';
 
   /* Trò chuyện. Chữ người dùng gõ và chữ lấy từ dữ liệu đều đưa vào trang bằng textContent. */
   let conversation = [], who = '', busy = false, round = 0;
-  const bottom = () => { log.scrollTop = log.scrollHeight; };
-  function offer(choices) { chips.replaceChildren(...choices.map(c => { const b = el('button', '', c); b.type = 'button'; b.addEventListener('click', () => say(c)); return b; })); }
+  const scroller = $('#loi-khung'), bottom = () => { scroller.scrollTop = scroller.scrollHeight; };
+  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches; // bấm gợi ý trên điện thoại thì không gọi bàn phím lên lại
+  function offer(choices) { chips.replaceChildren(...choices.map(c => { const b = el('button', '', c); b.type = 'button'; b.addEventListener('click', () => say(c, true)); return b; })); }
   function draftCard(d) {
-    const card = el('div', 'nhap'), list = el('dl'), actions = el('div', 'nhap-viec'), keep = el('button', 'chinh', 'Lưu thành bản nháp và soạn tiếp'), send = el('a', '', 'Nộp hồ sơ có sẵn'), again = el('button', '', 'Làm lại');
+    const card = el('div', 'nhap'), list = el('dl'), actions = el('div', 'nhap-viec'), keep = el('button', 'chinh', 'Lưu thành bản nháp và soạn tiếp'), again = el('button', '', 'Làm lại'), other = el('p', 'nhap-khac', 'Đã có sẵn tài liệu mô tả sáng kiến, không cần bản nháp này? '), send = el('a', '', 'Nộp hồ sơ có sẵn');
     card.append(el('h3', '', d.title));
     for (const [name, value] of [['Vấn đề', d.problem], ['Người chịu ảnh hưởng', d.users], ['Hướng giải quyết', d.solution], ['Bài toán liên quan', d.challengeTitle || 'Ý tưởng tự do']]) list.append(el('dt', '', name), el('dd', '', value));
     keep.type = again.type = 'button'; send.href = '/#submit';
     keep.addEventListener('click', () => {
-      try { sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({title: d.title, problem: d.problem, users: d.users, solution: d.solution, challenge: d.challenge})); } catch (e) { return answer({steps: [], sources: [], choices: [], text: 'Trình duyệt đang chặn lưu tạm nên chưa chuyển được bản nháp. Bạn hãy chép nội dung ở trên rồi vào không gian làm việc.'}); }
+      keep.disabled = true; // trang được trình duyệt khôi phục khi bấm Quay lại vẫn giữ nút tắt, không tạo ý tưởng thứ hai
+      try { sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({title: d.title, problem: d.problem, users: d.users, solution: d.solution, challenge: d.challenge})); } catch (e) { keep.disabled = false; return answer({steps: [], sources: [], choices: [], text: 'Trình duyệt đang chặn lưu tạm nên chưa chuyển được bản nháp. Bạn hãy chép nội dung ở trên rồi vào không gian làm việc.'}); }
       location.href = '/#brainstorm';
     });
-    again.addEventListener('click', start);
-    actions.append(keep, send, again); card.append(list, actions); return card;
+    again.addEventListener('click', () => { start(); box.focus({preventScroll: true}); });
+    other.append(send); actions.append(keep, again); card.append(list, actions, other); return card;
   }
   async function answer(reply, mine = round) {
     const item = el('li', 'may-noi'); log.append(item);
@@ -166,10 +168,11 @@ if (fine && motion) $$('.hut').forEach(b => {
     item.append(el('p', '', reply.text));
     if (reply.sources.length) {
       const list = el('ol', 'nguon'); list.setAttribute('aria-label', 'Nguồn trợ lý đã dùng');
-      reply.sources.forEach((s, k) => { const li = el('li'), a = el('a'); a.href = s.href; a.append(el('b', '', String(k + 1)), el('small', '', s.type), el('strong', '', s.title), el('span', '', s.line)); li.append(a); list.append(li); });
+      reply.sources.forEach((s, k) => { const li = el('li'), a = el('a'); a.href = s.href; a.append(el('b', '', String(k + 1)), el('small', '', s.type), el('strong', '', s.title), el('span', '', s.line), el('em', '', s.open)); li.append(a); list.append(li); });
       item.append(list);
     }
     if (reply.draft) item.append(draftCard(reply.draft));
+    if (reply.tip) { const tip = el('p', 'doc-them', 'Gợi ý đọc thêm trước khi viết tiếp: '), a = el('a', '', reply.tip.title); a.href = reply.tip.href; tip.append(a, el('span', '', ' trong Kho tri thức. ' + reply.tip.line)); item.append(tip); }
     offer(reply.choices); bottom();
   }
   async function turn() {
@@ -179,14 +182,15 @@ if (fine && motion) $$('.hut').forEach(b => {
     conversation.push({role: 'assistant', text: reply.text}); await answer(reply, mine);
     if (mine === round) { busy = false; ask.querySelector('button').disabled = false; }
   }
-  function say(text) {
+  function say(text, chip) {
     text = String(text).replace(/\s+/g, ' ').trim().slice(0, MAX); if (!text || busy) return;
-    conversation.push({role: 'user', text}); log.append(el('li', 'ban', text)); chips.replaceChildren(); box.value = ''; bottom(); box.focus({preventScroll: true}); turn();
+    conversation.push({role: 'user', text}); log.append(el('li', 'ban', text)); chips.replaceChildren(); box.value = ''; bottom(); if (!(chip && touch)) box.focus({preventScroll: true}); turn();
   }
   function start() { round++; conversation = []; busy = false; log.replaceChildren(); chips.replaceChildren(); turn(); }
   ask.addEventListener('submit', e => { e.preventDefault(); say(box.value); });
 
-  function open(user, focus) { who = typeof user.name === 'string' ? user.name.trim().slice(0, 60) : ''; waiting.hidden = login.hidden = true; chat.hidden = false; start(); if (focus) box.focus({preventScroll: true}); }
+  function open(user, focus) { who = typeof user.name === 'string' ? user.name.trim().slice(0, 60) : ''; waiting.hidden = login.hidden = true; chat.hidden = false;
+    $('#dau-vao').hidden = $('#dau-ky').hidden = true; $('#dau-ten').textContent = who; $('#dau-ten').hidden = !who; $('#dau-viec').hidden = false; start(); if (focus) box.focus({preventScroll: true}); }
   form.addEventListener('submit', async e => {
     e.preventDefault(); const button = form.querySelector('button'), email = form.elements.email.value.trim(), password = form.elements.password.value;
     const tell = text => { fail.textContent = text; fail.hidden = !text; };
