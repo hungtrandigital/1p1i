@@ -121,3 +121,13 @@
 - Not run in the browser: the demo account wording, the phone dialog from the account page, a page restored from the back-forward cache, a screen reader, reduced motion, a real phone.
 - Review: none yet for this checkpoint. Deployment: none.
 - Next action / owner: coordinator review, then the owner decides on staging.
+
+## Checkpoint 2026-12-25 15:36 ICT: staging deployment of the start-to-finish assistant
+
+- Requested by the owner on 2026-12-25: deploy to stg once the review fixes are in.
+- Done: PR 95 merged to `main` (merge commit `5de5cbe`); `deploy/deploy.sh stg` ran from that commit, reran `node --test` (269 passed, 0 failed), backed up, and did not restart the container (no server change).
+- Verification on the live site at 1024 px with the demo account: script ended with "Xong: 5de5cbecad đang chạy trên stg"; the weaving story matched its brief and went through every leg by picking the first suggested answer each time (11 picks) to the dossier card; the progress line marked four legs done; the card listed all answers, said the required items were complete, that nothing had been sent and that the demo account can only view; no sideways scroll.
+- Not run on the live site: skips and the fill-in loop, stop-and-save, reload, opening the dossier in the portal, a normal account, phone width.
+- The second commit of PR 95 (review fixes) has had no independent review.
+- Backup: `~/apps/1p1ip/backups/20261225-153635-before-5de5cbecad`.
+- Next action / owner: owner tries the full conversation on stg and says whether /version3/ replaces the home page.
